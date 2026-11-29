@@ -1,0 +1,319 @@
+# Design — Nightglass
+
+An original one-night hidden-role social deduction game, played in person: every
+player on their phone, plus an optional shared table screen (TV/laptop).
+
+> Status: **agreed** (2026-11-29). Milestone 1 next.
+
+---
+
+## 1. Principles
+
+1. **The room is the game.** The app removes friction (dealing, narrating,
+   eyes-closed cheating, arguments about what happened) and gets out of the way
+   during discussion.
+2. **No tells.** Every phone does something at every night step, for a fixed
+   minimum time. Watching who taps reveals nothing.
+3. **Server-authoritative.** A phone only ever receives what its player is
+   allowed to know. DevTools reveals nothing.
+4. **Everything is an event.** The engine emits events; the end-of-game review,
+   replay and "what each person knew" view are just different readings of them.
+5. **Fluid over flashy.** Animation is there to explain what happened (cards
+   moving, votes flipping), never to slow the game down.
+
+---
+
+## 2. Game flow
+
+```
+Lobby ─► Deal ─► Role reveal ─► Night (step 1..n) ─► Day (timer) ─► Vote (15s) ─► Result ─► Review ─► next round (back to Lobby/Deal)
+```
+
+| Phase | Phone | Table screen |
+|---|---|---|
+| **Lobby** | Join with code/QR, enter name. Host picks roster (with presets + balance warnings) and arranges the seating ring. | QR code, room code, players joining, seating ring, roster. |
+| **Role reveal** | Slide-to-reveal card; hides again on release. Tap the card at any time for its info panel. | "Everyone, check your role." Ready count. |
+| **Night** | One step per role *in the roster* (including roles that end up in the center). Actor gets their real prompt; everyone else gets a same-shaped decoy prompt. Each step lasts a fixed minimum (default 8s) even if the actor is fast. | "Night — the Seer wakes" + step progress. Same info a narrator would announce. |
+| **Day** | Countdown, own role (slide-to-peek of *starting* role), role reference for the whole roster, night order. | Big countdown, roster, night order. |
+| **Vote** | 15s. Pick a player or **No one**, then lock. Locked votes are final. | Lock count only — no votes shown. |
+| **Result** | Deaths, death-trigger chains, winners. | Dramatic simultaneous vote reveal, death chain animation, final card flips. |
+| **Review** | Replay / Final-card table / "What I knew" views. Share as image. | Same, larger. |
+
+### Rules decisions so far
+
+- Center cards: always 3 (configurable later).
+- Day timer: default by player count, host-configurable, **floor 5:00**.
+  Proposed default: `5:00 + 0:30 × max(0, players − 5)` → 10 players = 7:30.
+- Voting: select and lock; locked votes can't change; votes are revealed only
+  when everyone has locked or the 15s run out.
+- Ties: every player tied for most votes dies.
+- **No one** is a vote option. Village wins with "No one" when no wolf is among
+  the players.
+- Session scoreboard: wins per player across rounds in the room (in memory).
+
+- If the 15s run out, your current selection auto-locks (no selection = abstain).
+
+**How "No one" counts (agreed):** "No one" is a candidate like any
+player. Most votes wins; every party tied for most is "killed" (killing No one
+does nothing). So No one outright → nobody dies; No one tied with Sam → Sam
+dies. (Rejected alternative: "nobody dies only if *everyone* votes No one". A
+single dissenting vote would then decide the kill, e.g. the Jester votes for
+themselves and wins.)
+
+### Win conditions (wave 1)
+
+Your **team is decided by your final card**, and your **night ability by your
+starting card**.
+
+- **Village** wins if at least one Werewolf dies, or if no player holds a
+  Werewolf and nobody dies.
+- **Wolves** (Werewolf, Henchman) win if a player holds a Werewolf and no
+  Werewolf dies. If no player holds a Werewolf, the Henchman wins if someone
+  other than the Henchman dies.
+- **Jester** wins only if they die. A Jester dying does *not* stop the wolves:
+  they still win as long as no Werewolf dies (house rule).
+
+These rules will live in one place in the engine (`WinResolver`) with a test
+for every combination listed here.
+
+---
+
+## 3. Roster
+
+The roster is original. Some abilities are genre staples (peek, swap); the set as
+a whole, its names and its rules text are ours. Order = wake order.
+
+### Wave 1 — launch (13 roles)
+
+| # | Role | Team | Night ability |
+|---|---|---|---|
+| 0 | **Mimic** | Copies | Wakes first. Look at another player's card and become that role: you join its team and take its night action in its normal slot. |
+| 1 | **Werewolf** ×2 | Wolves | See the other Werewolves. If you wake alone, you may look at one center card. |
+| 2 | **Henchman** | Wolves | See who the Werewolves are; they don't know you. |
+| 3 | **Siblings** ×2 | Village | See each other. |
+| 4 | **Seer** | Village | Look at one other player's card. |
+| 5 | **Gravedigger** | Village | Look at two center cards. |
+| 6 | **Pickpocket** | Village | Look at another player's card, then *choose* whether to swap it with yours. |
+| 7 | **Meddler** | Village | Swap two other players' cards without looking. |
+| 8 | **Sleepwalker** | Village | Your card is swapped with a random other player's card. You don't learn whose. |
+| 9 | **Night Watch** | Village | Last to wake. Look at any one player's card, your own included. |
+| — | **Hunter** | Village | No night action. If you die, the player you voted for dies too. |
+| — | **Jester** | Solo | No night action. You win only if you die. |
+| — | **Villager** ×3 | Village | No ability. |
+
+Why these: they cover information (Seer, Gravedigger, Night Watch), card
+movement (Pickpocket, Meddler, Sleepwalker), confirmed alliances (Siblings), a
+hidden ally for the wolves (Henchman), a day-phase death chain (Hunter),
+a solo goal (Jester), and the Mimic, which forces the engine to separate
+"which role am I acting as" from "which card do I hold" from day one.
+
+### Wave 2 — first expansion
+
+| Role | Team | Ability | Engine feature it adds |
+|---|---|---|---|
+| **Guardian** | Village | Wakes first. Wards one player's card: it can't be moved or looked at tonight. | Locks/immunity on cards |
+| **Spy** | Village | Wakes *with* the wolves and looks like a wolf to them, but is Village. | Misleading information |
+| **Wolf Shaman** | Wolves | After the wolf step, look at one player's card. | Per-team follow-up steps |
+| **Matchmaker** | Village | Bind two players: if one dies, so does the other. | Death links → chains |
+| **Protector** | Village | No night action. The player you vote for can't die. | Vote modifiers |
+| **Hermit** | Solo | Wins if they survive *and* nobody voted for them. | Vote-dependent solo win |
+
+### Wave 3 — complex and seating-dependent
+
+| Role | Ability | Why it waits |
+|---|---|---|
+| **Seating roles** (e.g. "swap with a neighbour", "your team is your left neighbour's final team") | — | Needs the seating ring, which the lobby will already collect (see §5). |
+
+### Setup help
+
+- Built-in **presets** per player count (e.g. "Classic 5", "Chaos 8").
+- Live validation: role count must equal players + 3. Warn about setups that
+  give no possible wolves, more than half wolves, Siblings without their pair,
+  etc.
+- The host's last roster is remembered in their browser.
+
+---
+
+## 4. Information design (role panels)
+
+- **Every role in the current roster** has a card you can tap anywhere: in the
+  lobby, on the day screen, on the table screen. Tapping opens a panel with:
+  - ability text (short version + exact rules)
+  - wake position (e.g. "Wakes 5th of 9") and a mini night-order strip that
+    highlights it
+  - team and win condition
+  - interactions ("If your card is swapped, you join the team of your new card
+    but you already acted as the Seer")
+- **Night order view**: every role in this game's roster in wake order. It
+  shows which roles are in the game, not who holds them.
+- **Your own card**: slide to peek, released = hidden. The day screen shows your
+  *starting* role and what you saw at night ("You looked at Sam: Werewolf"), so
+  nobody has to remember it.
+
+---
+
+## 5. Night phase mechanics
+
+- **Steps are generated from the roster**, not from who is playing. A role
+  that's in the center still gets its step, so the step lengths leak nothing.
+- **Fixed minimum duration** per step (default 8s, max 25s before the host gets
+  a "nudge/skip" button). Steps don't end early when the actor finishes.
+- **Decoy prompts**: non-actors get a prompt of the same shape ("Tap any two
+  cards to keep the night quiet"). Taps are discarded and never logged as
+  actions.
+- **Actor prompts** show results inline after acting ("Card 2 is the Seer").
+- **Seating ring**: the host arranges players in a circle in the lobby
+  (drag-and-drop on the host's phone or on the table screen). In wave 1 it's
+  only used for the table-screen layout; it's there for wave 3 roles.
+- **Disconnects during the night**: the step waits. After the minimum time the
+  host can force the step ("No action taken" goes in the log).
+
+---
+
+## 6. End-of-game review
+
+Three views, generated from the event log:
+
+1. **Replay**: a ring of player cards plus the 3 center cards. Step through
+   the night (or auto-play); each step animates the cards that moved and
+   highlights the ones that were looked at.
+2. **Card table**: Player | Starting card | Final card | Voted for | Died | Won.
+3. **What each person knew**: choose a player and see exactly what their phone
+   showed them at night. Good for catching lies ("you never looked at my card").
+
+**Share**: render the card table + outcome as a PNG on the phone (client-side,
+no upload) to send to a group chat.
+
+Only night events and the vote results are logged. Day discussion isn't.
+
+---
+
+## 7. Architecture
+
+### Stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| Rules engine | **C# class library** (`Nightglass.Engine`), deterministic, no I/O | Your preferred language; records + pattern matching suit a rules engine; easy to test thoroughly. |
+| Server | **ASP.NET Core + SignalR** (.NET 10 LTS) | SignalR handles WebSockets, reconnects and groups (one per room) for us. |
+| Frontend | **Blazor WebAssembly**, served as static files by ASP.NET | All C#. Server stays authoritative; the client renders projections only. |
+| Storage | **None in v1**, everything in memory | No accounts, no history. A restart ends running games (agreed). |
+| Tests | xUnit + seeded random-game simulations | Invariants: cards are conserved, a player never receives an event they shouldn't see. |
+| Deploy | One Docker image (multi-stage dotnet publish) | `docker run -p 8080:8080 nightglass` |
+
+**Frontend: Blazor WebAssembly (agreed).** All C# end to end. Blazor Server
+was rejected because phone screen locks kill its live connection. The client
+receives only its own projection (never the game state) and sends commands.
+Animation is CSS; slide-to-reveal may need a few lines of JS interop. DTOs live
+in a shared `Nightglass.Contracts` project used by server and client.
+
+### Engine shape (as built, milestone 1)
+
+```
+Game.Create(setup, seed) ─► game.Execute(Command) ─► Accepted(Event[]) | Rejected(reason)
+```
+
+- `Game` is a deterministic aggregate: no I/O, no clock, its own seeded RNG
+  (SplitMix64, stable across .NET versions). Same setup + seed + command log ⇒
+  same events (`Game.Replay`). Bug reports become test cases.
+- **Commands**: `ChoosePlayers`, `ChooseCenter`, `PickpocketDecide`,
+  `Acknowledge`, `Pass`, `SelectVote`, `LockVote` (from phones) and
+  `AdvanceNight`, `ForceAdvanceNight`, `StartVoting`, `CloseVoting` (from the
+  server's timers/host). Validated against the current step and the player's
+  *starting* role.
+- **Events** each carry a **visibility**: `Public`, `Private(seats)` or
+  `Hidden`. Everything becomes visible when the game ends.
+- **Projection**: `VisibleEvents(seat)`, `PublicEvents()` (table screen),
+  `GetPrompt(seat)` (real or decoy). These are the only things the server sends
+  to clients, which is how §1.3 is enforced.
+- **Mimic**: the Mimic card's effective role becomes the copied role, so
+  whoever holds it at the end is that role. The Mimic acts in the copied
+  role's step. For roles that move cards (Pickpocket, Meddler, Sleepwalker) it
+  acts after the original, so the order of moves is well defined.
+- **Review**: `Review.NightFrames` (card positions after each night event, for
+  the replay), `Review.Table`, `Review.WhatTheyKnew(seat)`.
+- **Self-votes are not allowed** (default; easy to flip).
+- **Tests**: per-role scenarios plus 2,000 random bot games per run, checking
+  that cards are conserved, outcomes are consistent, replays are deterministic
+  and the replay ends in the final positions.
+
+### Server shape
+
+- `RoomManager`: many rooms at once (4-letter codes), idle rooms expire after
+  e.g. 2h.
+- `GameHub` (SignalR): one group per room, plus per-connection private pushes
+  of the player's projection.
+- **Reconnect**: on join, the server issues a seat token stored in
+  `localStorage`. Reloading or relocking the phone puts you back in your seat.
+- **Host**: the first player to join; can hand host to someone else. Powers:
+  start, pause, restart, kick/replace, edit roster between rounds, force a
+  stalled step, adjust timers.
+- **Table screen**: `/table/{code}`. A read-only connection that receives the
+  public projection only.
+- Timers run server-side. Clients render the countdown from a deadline
+  timestamp (no drift).
+
+### Dev bots
+
+`/dev` mode only: fill empty seats with bots that take random legal actions
+and vote randomly, so a 10-player game can be tested alone in one browser
+(with a seat switcher). The same bots drive engine simulation tests (thousands
+of random games checking the invariants).
+
+### Repo layout
+
+```
+src/Nightglass.Engine/        rules, roles, win resolution (no ASP.NET dependency)
+src/Nightglass.Server/        ASP.NET Core host, SignalR hub, rooms, timers
+src/Nightglass.Contracts/     DTOs shared by server and client
+src/Nightglass.Web/           Blazor WebAssembly app (phone + table screen)
+tests/Nightglass.Engine.Tests/
+docs/                         this file, FUTURE.md
+Dockerfile
+```
+
+---
+
+## 8. Visual direction
+
+- **Mood**: a village at night. Deep ink-blue/near-black background, soft
+  film grain, a faint moon glow that dims as the night progresses and warms
+  to dawn on the day screen.
+- **Type**: an elegant serif for role names and headings (e.g. Fraunces or
+  Cormorant), a clean sans for rules text.
+- **Team colours**: Village = candle amber, Wolves = blood crimson, Solo =
+  violet. Always paired with an icon so colour isn't the only cue.
+- **Cards**: typographic cards: role name, a simple line icon, a team border.
+  CSS 3D flip for reveals.
+- **Motion**: the View Transitions API between phases; card swap/flip
+  animations in the replay; vote reveal as a quick staggered flip. Every
+  animation is under ~600ms, skippable, and honours `prefers-reduced-motion`.
+- **Mobile first**: one-hand reach (actions in the bottom third), large tap
+  targets, works on small phones in portrait. The table screen is a separate
+  landscape layout.
+
+---
+
+## 9. Hosting
+
+- Buy a domain (use the game's own name, not a trademarked one).
+- **Recommended: Cloudflare Tunnel** from the home server. HTTPS is automatic,
+  no ports are opened on your router, your home IP stays hidden, and WebSockets
+  work through it.
+- Alternative: Caddy as a reverse proxy with automatic Let's Encrypt
+  certificates (needs ports 80/443 forwarded).
+- No password: room codes are enough. Basic rate limiting on room creation.
+
+---
+
+## 10. Milestones
+
+1. **Engine core**: state, commands, events, wave-1 roles, win resolution,
+   projection, property tests. *No UI.*
+2. **Server**: rooms, SignalR, reconnect, timers, host powers, dev bots.
+3. **Phone UI**: join → lobby → reveal → night (with decoys) → day → vote →
+   result.
+4. **Table screen** + vote reveal and death-chain animations.
+5. **Review**: card table, "what I knew", replay, share image.
+6. **Polish**: setup presets and validation, visual pass, Docker, deploy guide.
+7. **Wave 2 roles**, then **wave 3**.
