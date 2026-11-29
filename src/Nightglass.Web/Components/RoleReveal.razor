@@ -35,6 +35,7 @@
 @code {
     [Parameter, EditorRequired] public RoleId Role { get; set; }
     [Parameter] public string Hint { get; set; } = "Slide to see your card";
+    // Keep hints short: the track is narrow so it stays clear of the screen edge (swipe-back).
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private const double ThumbSize = 52;

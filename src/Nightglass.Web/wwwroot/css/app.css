@@ -273,12 +273,14 @@ select.input { font-size: 1rem; }
 .role-card .front .role-team { font-size: 0.75rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--team); }
 .role-card .front .role-summary { font-size: 0.9rem; color: var(--text-dim); }
 
+/* Narrow and centred: a thumb at the screen's left edge starts the browser's swipe-back gesture instead. */
 .slider {
   position: relative; height: 58px; border-radius: 999px;
+  width: min(72%, 260px); margin-inline: auto;
   background: var(--ink-2); border: 1px solid var(--line-strong);
   touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden;
 }
-.slider .hint { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-faint); font-size: 0.9rem; letter-spacing: 0.04em; pointer-events: none; }
+.slider .hint { position: absolute; inset: 0 12px 0 58px; display: grid; place-items: center; text-align: center; color: var(--text-faint); font-size: 0.85rem; letter-spacing: 0.04em; pointer-events: none; }
 .slider .fill { position: absolute; inset: 0 auto 0 0; background: rgba(243, 236, 214, 0.08); pointer-events: none; }
 .slider .thumb {
   position: absolute; top: 4px; left: 4px; width: 48px; height: 48px; border-radius: 50%;
