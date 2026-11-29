@@ -80,6 +80,11 @@
     </div>
 }
 
+@if (_stage >= CardsStage)
+{
+    @After
+}
+
 @if (_stage < CardsStage)
 {
     <button class="btn btn-ghost btn-small skip" @onclick="SkipAll">Skip</button>
@@ -90,6 +95,10 @@
     [Parameter, EditorRequired] public IReadOnlyList<string> Names { get; set; } = [];
     /// <summary>Delay between beats; tests set 0 to show everything at once.</summary>
     [Parameter] public int BeatMs { get; set; } = 900;
+    /// <summary>Shown once everything has been revealed.</summary>
+    [Parameter] public RenderFragment? After { get; set; }
+    /// <summary>Skip the build-up (e.g. coming back from the replay).</summary>
+    [Parameter] public bool StartRevealed { get; set; }
 
     private int _stage;
     private Timer? _timer;
@@ -118,7 +127,7 @@
 
     protected override void OnInitialized()
     {
-        if (BeatMs <= 0)
+        if (BeatMs <= 0 || StartRevealed)
         {
             _stage = CardsStage;
             return;

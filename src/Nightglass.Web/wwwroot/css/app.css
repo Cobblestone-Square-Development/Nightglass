@@ -521,3 +521,45 @@ body.idle .screen-controls, body.idle .skip { opacity: 0; pointer-events: none; 
 
 button.link { background: none; border: 0; padding: 0; color: var(--moon); font: inherit; text-decoration: underline; cursor: pointer; margin-left: 0.4em; }
 .tv-status { color: var(--moon); }
+
+/* ── Review: replay, who knew what ─────────────────────────────────────── */
+
+.replay { display: grid; gap: 12px; }
+.replay-head { min-height: 4.6em; text-align: center; display: grid; gap: 4px; align-content: start; }
+.replay-line { margin: 0; font-size: 1rem; line-height: 1.4; }
+.replay-board { position: relative; width: 100%; aspect-ratio: 1 / 1.05; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.replay-seat {
+  position: absolute; transform: translate(-50%, -50%); font-size: 0.72rem; color: var(--text-dim); z-index: 3;
+  background: var(--ink-1); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px;
+  white-space: nowrap; max-width: 22%; overflow: hidden; text-overflow: ellipsis; transition: color .3s;
+}
+.replay-seat.actor { color: var(--moon); font-weight: 700; }
+.replay-card {
+  position: absolute; transform: translate(-50%, -50%);
+  width: 13%; aspect-ratio: 5 / 7; border-radius: 10px; padding: 4px;
+  display: grid; justify-items: center; align-content: center; gap: 2px; text-align: center;
+  background: linear-gradient(160deg, var(--ink-3), var(--ink-1));
+  border: 1px solid color-mix(in srgb, var(--team, var(--text)) 45%, transparent);
+  transition: left .9s var(--ease), top .9s var(--ease), box-shadow .4s, border-color .4s;
+}
+.replay-card .role-icon { width: 46%; height: auto; color: var(--team); }
+.replay-card .name { font-family: var(--serif); font-size: clamp(0.5rem, 2.6vw, 0.62rem); line-height: 1.1; max-width: 100%; overflow-wrap: anywhere; }
+.replay-card .mimic { font-size: 0.5rem; color: var(--text-faint); letter-spacing: 0.06em; text-transform: uppercase; }
+.replay-card.looked { box-shadow: 0 0 0 2px var(--moon), 0 0 24px rgba(243, 236, 214, 0.45); }
+.replay-card.moved { border-color: var(--moon); box-shadow: 0 0 22px rgba(243, 236, 214, 0.3); z-index: 2; }
+.replay-controls { display: flex; justify-content: center; gap: 10px; }
+
+.replay.large { font-size: 1.4em; }
+.replay.large .replay-board { aspect-ratio: 16 / 9; width: min(100%, 108vh); margin: 0 auto; }
+.replay.large .replay-card { width: 7.5%; }
+.replay.large .replay-card .name { font-size: 0.95rem; }
+.replay.large .replay-card .mimic { font-size: 0.7rem; }
+.replay.large .replay-seat { font-size: 1.05rem; padding: 2px 12px; }
+.replay.large .replay-line { font-size: 1.5em; font-family: var(--serif); }
+
+.who-picker { gap: 6px; }
+.chip-btn { border: 1px solid var(--line-strong); background: var(--ink-2); color: var(--text-dim); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.chip-btn.active { background: var(--moon); color: var(--ink-1); border-color: var(--moon); }
+.knew-list:empty::after { content: "Nothing: they didn't wake up."; color: var(--text-faint); }
+.share-results { margin-top: 8px; }
+.table-replay-actions { display: flex; justify-content: center; gap: 12px; margin-top: 1.5em; }

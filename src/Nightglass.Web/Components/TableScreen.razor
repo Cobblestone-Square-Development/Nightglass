@@ -91,13 +91,35 @@
         </div>
         break;
 
+    case RoomPhase.Results when View.Result is { } result && _replayRound == View.Round:
+        <NightReplay Result="result" Names="View.SeatNames" Autoplay Large />
+        <div class="table-replay-actions">
+            <button class="btn btn-ghost btn-small" @onclick="BackToResults">Back to the results</button>
+        </div>
+        break;
+
     case RoomPhase.Results when View.Result is { } result:
-        <VoteReveal @key="View.Round" Result="result" Names="View.SeatNames" />
+        <VoteReveal @key="View.Round" Result="result" Names="View.SeatNames" StartRevealed="_revealedRound == View.Round">
+            <After>
+                <div class="table-replay-actions">
+                    <button class="btn" @onclick="() => _replayRound = View.Round">Replay the night</button>
+                </div>
+            </After>
+        </VoteReveal>
         break;
 }
 
 @code {
     [Parameter, EditorRequired] public TableView View { get; set; } = default!;
+
+    private int? _replayRound;
+    private int? _revealedRound;
+
+    private void BackToResults()
+    {
+        _revealedRound = _replayRound;
+        _replayRound = null;
+    }
 
     private static readonly RenderFragment Locked = b => b.AddContent(0, "✓");
 

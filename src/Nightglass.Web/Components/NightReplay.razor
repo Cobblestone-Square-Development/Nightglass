@@ -1,0 +1,127 @@
+@implements IDisposable
+
+@* The night, replayed for everyone: a ring of seats with the center cards in the middle. Each card is rendered
+   by its identity, so when two cards swap they visibly slide to their new places. Cards that were looked at glow. *@
+
+<div class="replay @(Large ? "large" : "")">
+    <div class="replay-head">
+        <div class="eyebrow">@Current.Heading · @(_index + 1) of @Steps.Count</div>
+        <p class="replay-line">@Current.Line</p>
+    </div>
+
+    <div class="replay-board" @onclick="Next">
+        @for (var seat = 0; seat < Names.Count; seat++)
+        {
+            var (x, y) = SeatPosition(seat);
+            <div class="replay-seat @(Current.Actor == seat ? "actor" : "")" style="left:@Pct(x);top:@Pct(y + LabelOffset)">@Names[seat]</div>
+        }
+
+        @foreach (var (card, slot) in Placed)
+        {
+            var (x, y) = Position(slot);
+            var role = card.Effective;
+            <div @key="card.Id"
+                 class="replay-card @Text.TeamClass(role) @(Current.Looked.Contains(slot) ? "looked" : "") @(Current.Moved.Contains(slot) ? "moved" : "")"
+                 style="left:@Pct(x);top:@Pct(y)">
+                <RoleIcon Role="role" />
+                <span class="name">@Text.Name(role)</span>
+                @if (card.Mimicked is not null)
+                {
+                    <span class="mimic">Mimic</span>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="replay-controls">
+        <button class="btn btn-ghost btn-small" @onclick="Prev" disabled="@(_index == 0)" aria-label="Previous step">◀</button>
+        <button class="btn btn-small" @onclick="TogglePlay">@(_playing ? "Pause" : _index == Steps.Count - 1 ? "Play again" : "Play")</button>
+        <button class="btn btn-ghost btn-small" @onclick="Next" disabled="@(_index == Steps.Count - 1)" aria-label="Next step">▶</button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ResultInfo Result { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<string> Names { get; set; } = [];
+    [Parameter] public bool Autoplay { get; set; }
+    /// <summary>TV-sized layout.</summary>
+    [Parameter] public bool Large { get; set; }
+    [Parameter] public int BeatMs { get; set; } = 2200;
+
+    private IReadOnlyList<ReplayStep> Steps = [];
+    private ResultInfo? _builtFor;
+    private int _index;
+    private bool _playing;
+    private Timer? _timer;
+
+    private ReplayStep Current => Steps[_index];
+    /// <summary>Seat names sit just below each card (cards are ~17–19% of the board tall).</summary>
+    private double LabelOffset => Large ? 11.5 : 10.5;
+
+    private IEnumerable<(Card Card, SlotRef Slot)> Placed =>
+        Current.Players.Select((c, i) => (c, SlotRef.Player(i)))
+            .Concat(Current.Center.Select((c, i) => (c, SlotRef.Center(i))))
+            .OrderBy(p => p.Item1.Id); // stable DOM order, so moves animate rather than re-create
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_builtFor, Result)) return;
+        _builtFor = Result;
+        Steps = Replay.Build(Result, Names);
+        _index = 0;
+        if (Autoplay) Play();
+    }
+
+    private (double X, double Y) SeatPosition(int seat)
+    {
+        var angle = -Math.PI / 2 + 2 * Math.PI * seat / Names.Count;
+        return (50 + 40 * Math.Cos(angle), 46 + 36 * Math.Sin(angle));
+    }
+
+    private (double X, double Y) Position(SlotRef slot) => slot.Kind == SlotKind.Player
+        ? SeatPosition(slot.Index)
+        : (50 + (slot.Index - 1) * 16, 46);
+
+    private static string Pct(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
+
+    private void Next()
+    {
+        Stop();
+        if (_index < Steps.Count - 1) _index++;
+    }
+
+    private void Prev()
+    {
+        Stop();
+        if (_index > 0) _index--;
+    }
+
+    private void TogglePlay()
+    {
+        if (_playing) { Stop(); return; }
+        if (_index == Steps.Count - 1) _index = 0;
+        Play();
+    }
+
+    private void Play()
+    {
+        _playing = true;
+        _timer?.Dispose();
+        _timer = new Timer(_ => InvokeAsync(() =>
+        {
+            if (!_playing) return;
+            if (_index < Steps.Count - 1) _index++;
+            if (_index == Steps.Count - 1) Stop();
+            StateHasChanged();
+        }), null, BeatMs, BeatMs);
+    }
+
+    private void Stop()
+    {
+        _playing = false;
+        _timer?.Dispose();
+        _timer = null;
+    }
+
+    public void Dispose() => _timer?.Dispose();
+}

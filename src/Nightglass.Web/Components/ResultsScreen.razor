@@ -1,4 +1,5 @@
 @inject GameClient Client
+@inject IJSRuntime JS
 
 @if (View.Result is { } result)
 {
@@ -27,6 +28,38 @@
             </p>
         </div>
 
+        <div class="tabs" role="tablist">
+            <button role="tab" class="@(_tab == Tab.Summary ? "active" : "")" @onclick="() => _tab = Tab.Summary">Summary</button>
+            <button role="tab" class="@(_tab == Tab.Replay ? "active" : "")" @onclick="() => _tab = Tab.Replay">Replay</button>
+            <button role="tab" class="@(_tab == Tab.Knew ? "active" : "")" @onclick="() => _tab = Tab.Knew">Who knew what</button>
+        </div>
+
+        @if (_tab == Tab.Replay)
+        {
+            <NightReplay Result="result" Names="names" />
+        }
+        else if (_tab == Tab.Knew)
+        {
+            var chosen = _knewSeat ?? me ?? 0;
+            <section class="stack">
+                <div class="row wrap who-picker">
+                    @for (var i = 0; i < names.Count; i++)
+                    {
+                        var seat = i;
+                        <button class="chip-btn @(seat == chosen ? "active" : "")" @onclick="() => _knewSeat = seat">@names[seat]@(seat == me ? " (you)" : "")</button>
+                    }
+                </div>
+                <p class="faint small">Exactly what @(chosen == me ? "your" : names[chosen] + "'s") phone showed during the night.</p>
+                <ul class="knowledge knew-list">
+                    @foreach (var line in result.KnewBySeat[chosen].Select(e => Text.Describe(e, names, chosen)).OfType<string>())
+                    {
+                        <li>@line</li>
+                    }
+                </ul>
+            </section>
+        }
+        else
+        {
         <section class="stack">
             <h3>Everyone's cards</h3>
             @foreach (var row in result.Table)
@@ -70,6 +103,8 @@
             </section>
         }
 
+        <button class="btn btn-ghost btn-block share-results" @onclick="() => Share(result)">@(_shareStatus ?? "Share results as an image")</button>
+
         @if (View.Players.Any(p => p.Played > 0))
         {
             <section class="stack">
@@ -81,6 +116,8 @@
                     }
                 </ul>
             </section>
+        }
+
         }
 
         <div class="screen-bottom">
@@ -99,6 +136,34 @@
 
 @code {
     [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+
+    private enum Tab { Summary, Replay, Knew }
+    private Tab _tab;
+    private int? _knewSeat;
+    private string? _shareStatus;
+    private int _round;
+
+    protected override void OnParametersSet()
+    {
+        if (_round == View.Round) return;
+        _round = View.Round;
+        _tab = Tab.Summary;
+        _knewSeat = null;
+        _shareStatus = null;
+    }
+
+    private async Task Share(ResultInfo result)
+    {
+        _shareStatus = "Preparing…";
+        var outcome = await JS.InvokeAsync<string>("nightglass.shareResults", ShareCard.From(result, View));
+        _shareStatus = outcome switch
+        {
+            "shared" => "Shared",
+            "downloaded" => "Image saved",
+            "cancelled" => null,
+            _ => "Couldn't share on this device",
+        };
+    }
 
     private static string VoteText(VoteChoice vote, IReadOnlyList<string> names) => vote.Kind switch
     {
