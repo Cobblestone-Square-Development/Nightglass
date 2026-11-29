@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Nightglass.Engine;
 
 public enum VisibilityKind { Public, Private, Hidden }
@@ -16,6 +18,27 @@ public sealed record Visibility(VisibilityKind Kind, IReadOnlyList<int> Seats)
         Kind == VisibilityKind.Public || (Kind == VisibilityKind.Private && Seats.Contains(seat));
 }
 
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(GameStarted), "gameStarted")]
+[JsonDerivedType(typeof(RoleDealt), "roleDealt")]
+[JsonDerivedType(typeof(CenterDealt), "centerDealt")]
+[JsonDerivedType(typeof(NightStepStarted), "nightStepStarted")]
+[JsonDerivedType(typeof(NightStepEnded), "nightStepEnded")]
+[JsonDerivedType(typeof(MimicCopied), "mimicCopied")]
+[JsonDerivedType(typeof(WerewolvesWoke), "werewolvesWoke")]
+[JsonDerivedType(typeof(HenchmanSawWolves), "henchmanSawWolves")]
+[JsonDerivedType(typeof(SiblingsWoke), "siblingsWoke")]
+[JsonDerivedType(typeof(CardViewed), "cardViewed")]
+[JsonDerivedType(typeof(CardsSwapped), "cardsSwapped")]
+[JsonDerivedType(typeof(Sleepwalked), "sleepwalked")]
+[JsonDerivedType(typeof(PickpocketKept), "pickpocketKept")]
+[JsonDerivedType(typeof(ActionSkipped), "actionSkipped")]
+[JsonDerivedType(typeof(DayStarted), "dayStarted")]
+[JsonDerivedType(typeof(VotingStarted), "votingStarted")]
+[JsonDerivedType(typeof(VoteLocked), "voteLocked")]
+[JsonDerivedType(typeof(VotesRevealed), "votesRevealed")]
+[JsonDerivedType(typeof(PlayerDied), "playerDied")]
+[JsonDerivedType(typeof(GameEnded), "gameEnded")]
 public abstract record GameEvent
 {
     public int Sequence { get; init; }

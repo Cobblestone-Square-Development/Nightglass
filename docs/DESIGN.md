@@ -308,9 +308,13 @@ Dockerfile
 
 ## 10. Milestones
 
-1. **Engine core**: state, commands, events, wave-1 roles, win resolution,
-   projection, property tests. *No UI.*
-2. **Server**: rooms, SignalR, reconnect, timers, host powers, dev bots.
+1. ✅ **Engine core**: state, commands, events, wave-1 roles, win resolution,
+   projection, simulation tests. *No UI.*
+2. ✅ **Server**: rooms, SignalR, reconnect, timers, host powers, dev bots.
+   `Room` holds all room logic behind one lock (tested against a fake clock);
+   `GameHub` is a thin transport; `RoomTicker` drives timers/bots every 250ms.
+   Every change pushes each client a full `PlayerView`/`TableView`
+   (`Nightglass.Contracts`); there are no deltas to get out of sync.
 3. **Phone UI**: join → lobby → reveal → night (with decoys) → day → vote →
    result.
 4. **Table screen** + vote reveal and death-chain animations.

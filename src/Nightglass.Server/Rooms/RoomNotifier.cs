@@ -1,0 +1,51 @@
+using Microsoft.AspNetCore.SignalR;
+using Nightglass.Contracts;
+using Nightglass.Server.Hubs;
+
+namespace Nightglass.Server.Rooms;
+
+/// <summary>Pushes every connected client its own view of a room. Views are built under the room lock and sent outside it.</summary>
+public sealed class RoomNotifier(IHubContext<GameHub, IGameClient> hub, ILogger<RoomNotifier> log)
+{
+    public async Task PushAsync(Room room)
+    {
+        var snapshot = room.TakeSnapshot();
+        var sends = snapshot.Players.Select(p => hub.Clients.Client(p.Connection).View(p.View))
+            .Concat(snapshot.Tables.Select(t => hub.Clients.Client(t.Connection).Table(t.View)));
+        try
+        {
+            await Task.WhenAll(sends);
+        }
+        catch (Exception e)
+        {
+            log.LogWarning(e, "Push to room {Room} failed for some clients", room.Code);
+        }
+    }
+
+    public Task KickAsync(IEnumerable<string> connections, string reason) =>
+        Task.WhenAll(connections.Select(c => hub.Clients.Client(c).Kicked(reason)));
+}
+
+/// <summary>Drives timers and bots for every room, and sweeps idle rooms.</summary>
+public sealed class RoomTicker(RoomManager rooms, RoomNotifier notifier, TimeProvider time) : BackgroundService
+{
+    private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(250);
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(Interval, time);
+        var lastSweep = time.GetUtcNow();
+        while (await timer.WaitForNextTickAsync(stoppingToken))
+        {
+            foreach (var room in rooms.All)
+                if (room.Tick())
+                    await notifier.PushAsync(room);
+
+            if (time.GetUtcNow() - lastSweep > TimeSpan.FromMinutes(1))
+            {
+                rooms.Sweep();
+                lastSweep = time.GetUtcNow();
+            }
+        }
+    }
+}

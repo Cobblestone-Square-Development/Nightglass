@@ -1,8 +1,11 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Nightglass.Contracts/Nightglass.Contracts.csproj" />
     <Project Path="src/Nightglass.Engine/Nightglass.Engine.csproj" />
+    <Project Path="src/Nightglass.Server/Nightglass.Server.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Nightglass.Engine.Tests/Nightglass.Engine.Tests.csproj" />
+    <Project Path="tests/Nightglass.Server.Tests/Nightglass.Server.Tests.csproj" />
   </Folder>
 </Solution>

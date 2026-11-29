@@ -1,0 +1,101 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Nightglass.Engine;
+
+namespace Nightglass.Contracts;
+
+public enum RoomPhase { Lobby, Night, Day, Voting, Results }
+
+public sealed record JoinResult(bool Ok, string? Error, string? RoomCode = null, string? PlayerId = null, string? Token = null)
+{
+    public static JoinResult Fail(string error) => new(false, error);
+}
+
+public sealed record PlayerSummary(
+    string Id,
+    string Name,
+    bool IsHost,
+    bool IsBot,
+    bool Connected,
+    int? Seat,
+    bool Waiting,
+    int Wins,
+    int Played);
+
+public sealed record RoomSettings(int DaySeconds, bool DaySecondsIsDefault, int VoteSeconds, int NightStepSeconds);
+
+/// <summary>A running timer as an absolute deadline (unix ms), or the time left while paused.</summary>
+public sealed record Countdown(long? DeadlineMs, long? PausedRemainingMs);
+
+public sealed record StepInfo(int Index, int Count, RoleId Role, bool Overdue);
+
+/// <summary>Everything for the end-of-game review. Only sent once the game has ended.</summary>
+public sealed record ResultInfo(
+    Outcome Outcome,
+    IReadOnlyList<ReviewRow> Table,
+    IReadOnlyList<ReviewFrame> Frames,
+    IReadOnlyList<IReadOnlyList<GameEvent>> KnewBySeat);
+
+/// <summary>Everything one phone may know, pushed after every change. Never contains other players' secrets.</summary>
+public sealed record PlayerView(
+    string RoomCode,
+    string YouId,
+    bool YouAreHost,
+    bool BotsAllowed,
+    RoomPhase Phase,
+    bool Paused,
+    int Round,
+    long ServerNowMs,
+    IReadOnlyList<PlayerSummary> Players,
+    IReadOnlyList<RoleId> Roster,
+    bool RosterIsAuto,
+    IReadOnlyList<RoleId> NightOrder,
+    IReadOnlyList<SetupIssue> SetupIssues,
+    RoomSettings Settings,
+    Countdown? Countdown,
+    IReadOnlyList<string> SeatNames,
+    int? YourSeat,
+    RoleId? StartingRole,
+    StepInfo? Step,
+    Prompt? Prompt,
+    IReadOnlyList<GameEvent> Knowledge,
+    int LockedCount,
+    VoteChoice? YourVote,
+    bool YourVoteLocked,
+    ResultInfo? Result);
+
+/// <summary>What the shared table screen shows: public information only.</summary>
+public sealed record TableView(
+    string RoomCode,
+    RoomPhase Phase,
+    bool Paused,
+    int Round,
+    long ServerNowMs,
+    IReadOnlyList<PlayerSummary> Players,
+    IReadOnlyList<RoleId> Roster,
+    IReadOnlyList<RoleId> NightOrder,
+    Countdown? Countdown,
+    IReadOnlyList<string> SeatNames,
+    StepInfo? Step,
+    int LockedCount,
+    ResultInfo? Result);
+
+/// <summary>Messages the server pushes to clients.</summary>
+public interface IGameClient
+{
+    Task View(PlayerView view);
+    Task Table(TableView view);
+    Task Kicked(string reason);
+}
+
+public static class HubSettings
+{
+    public const string Path = "/hub";
+
+    /// <summary>JSON settings shared by server and client so enums travel as readable strings.</summary>
+    public static void Configure(JsonSerializerOptions options)
+    {
+        options.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+        options.Converters.Add(new JsonStringEnumConverter());
+    }
+}

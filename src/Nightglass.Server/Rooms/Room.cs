@@ -1,0 +1,607 @@
+using System.Security.Cryptography;
+using Nightglass.Contracts;
+using Nightglass.Engine;
+
+namespace Nightglass.Server.Rooms;
+
+/// <summary>
+/// One room: its members, settings, current game and timers. Every public method takes the room lock, so the
+/// hub and the ticker can call in from any thread. Methods return null on success or an error message.
+/// </summary>
+public sealed class Room
+{
+    private sealed class Member(string id, string token, string name, bool isBot)
+    {
+        public string Id { get; } = id;
+        public string Token { get; } = token;
+        public string Name { get; set; } = name;
+        public bool IsBot { get; } = isBot;
+        public HashSet<string> Connections { get; } = [];
+        public bool Waiting { get; set; }
+        public int Wins { get; set; }
+        public int Played { get; set; }
+        public DateTimeOffset? DisconnectedSince { get; set; }
+        public bool Connected => IsBot || Connections.Count > 0;
+    }
+
+    private readonly Lock _gate = new();
+    private readonly TimeProvider _time;
+    private readonly RoomOptions _options;
+    private readonly Rng _botRng = new((ulong)RandomNumberGenerator.GetInt32(int.MaxValue));
+    private readonly List<Member> _members = []; // ring order
+    private readonly HashSet<string> _tables = [];
+
+    private string? _hostId;
+    private List<RoleId>? _customRoster;
+    private int? _daySecondsOverride;
+
+    private Game? _game;
+    private string?[] _seatPlayers = [];
+    private int _round;
+    private bool _scored;
+
+    // Timers. All absolute; while paused they're converted to "remaining" and restored on resume.
+    private string _timedKey = "";
+    private DateTimeOffset _phaseStartedAt;
+    private DateTimeOffset? _deadline;     // day / vote
+    private DateTimeOffset? _stepMinAt;    // night: earliest auto-advance
+    private DateTimeOffset? _stepOverdueAt;
+    private bool _overdueAnnounced;
+    private bool _paused;
+    private TimeSpan? _pausedDeadline, _pausedStepMin, _pausedOverdue, _pausedPhaseStart;
+
+    public string Code { get; }
+    public DateTimeOffset LastActivity { get; private set; }
+
+    public Room(string code, TimeProvider time, RoomOptions options)
+    {
+        Code = code;
+        _time = time;
+        _options = options;
+        LastActivity = Now;
+    }
+
+    private DateTimeOffset Now => _time.GetUtcNow();
+
+    // ── Membership ───────────────────────────────────────────────────────
+
+    public JoinResult Join(string name, string connectionId)
+    {
+        lock (_gate)
+        {
+            name = (name ?? "").Trim();
+            if (name.Length == 0) return JoinResult.Fail("Enter a name.");
+            if (name.Length > _options.MaxNameLength) return JoinResult.Fail($"Names are at most {_options.MaxNameLength} characters.");
+            if (_members.Any(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase)))
+                return JoinResult.Fail("Someone here already has that name.");
+            if (_members.Count >= _options.MaxMembers) return JoinResult.Fail("This room is full.");
+
+            var member = new Member(NewId(), NewToken(), name, isBot: false) { Waiting = GameInProgress };
+            member.Connections.Add(connectionId);
+            _members.Add(member);
+            _hostId ??= member.Id;
+            Touch();
+            return new JoinResult(true, null, Code, member.Id, member.Token);
+        }
+    }
+
+    public JoinResult Resume(string token, string connectionId)
+    {
+        lock (_gate)
+        {
+            var member = _members.FirstOrDefault(m => !m.IsBot && CryptographicOperations.FixedTimeEquals(
+                System.Text.Encoding.UTF8.GetBytes(m.Token), System.Text.Encoding.UTF8.GetBytes(token ?? "")));
+            if (member is null) return JoinResult.Fail("That seat is gone. Join again with your name.");
+            member.Connections.Add(connectionId);
+            member.DisconnectedSince = null;
+            Touch();
+            return new JoinResult(true, null, Code, member.Id, member.Token);
+        }
+    }
+
+    public void WatchTable(string connectionId)
+    {
+        lock (_gate)
+        {
+            _tables.Add(connectionId);
+            Touch();
+        }
+    }
+
+    public void Disconnect(string connectionId)
+    {
+        lock (_gate)
+        {
+            _tables.Remove(connectionId);
+            foreach (var m in _members)
+                if (m.Connections.Remove(connectionId) && m.Connections.Count == 0)
+                    m.DisconnectedSince = Now;
+        }
+    }
+
+    public bool HasMember(string playerId)
+    {
+        lock (_gate) return _members.Any(m => m.Id == playerId);
+    }
+
+    public bool IsEmpty
+    {
+        get { lock (_gate) return _members.All(m => m.IsBot); }
+    }
+
+    // ── Host: lobby setup ────────────────────────────────────────────────
+
+    public string? SetRoster(string hostId, IReadOnlyList<RoleId>? roster)
+    {
+        lock (_gate)
+        {
+            if ((HostCheck(hostId) ?? BetweenGames()) is { } error) return error;
+            _customRoster = roster?.ToList();
+            return Touched();
+        }
+    }
+
+    public string? SetDaySeconds(string hostId, int? seconds)
+    {
+        lock (_gate)
+        {
+            if ((HostCheck(hostId) ?? BetweenGames()) is { } error) return error;
+            if (seconds is { } s && (s < _options.MinDaySeconds || s > _options.MaxDaySeconds))
+                return $"Day length must be {_options.MinDaySeconds / 60}–{_options.MaxDaySeconds / 60} minutes.";
+            _daySecondsOverride = seconds;
+            return Touched();
+        }
+    }
+
+    public string? MoveSeat(string hostId, string playerId, int index)
+    {
+        lock (_gate)
+        {
+            if ((HostCheck(hostId) ?? BetweenGames()) is { } error) return error;
+            var member = Find(playerId);
+            if (member is null) return "Unknown player.";
+            if (index < 0 || index >= _members.Count) return "Invalid position.";
+            _members.Remove(member);
+            _members.Insert(index, member);
+            return Touched();
+        }
+    }
+
+    public string? AddBots(string hostId, int count)
+    {
+        lock (_gate)
+        {
+            if (!_options.AllowBots) return "Bots are only available in development.";
+            if ((HostCheck(hostId) ?? BetweenGames()) is { } error) return error;
+            for (var i = 0; i < count && _members.Count < _options.MaxMembers; i++)
+            {
+                var n = 1;
+                while (_members.Any(m => m.Name == $"Bot {n}")) n++;
+                _members.Add(new Member(NewId(), NewToken(), $"Bot {n}", isBot: true));
+            }
+            return Touched();
+        }
+    }
+
+    public string? TransferHost(string hostId, string playerId)
+    {
+        lock (_gate)
+        {
+            if (HostCheck(hostId) is { } error) return error;
+            if (Find(playerId) is not { IsBot: false } target) return "Pick a human player.";
+            _hostId = target.Id;
+            return Touched();
+        }
+    }
+
+    /// <summary>Remove a player. Mid-game their seat stays (empty) so the host can hand it to someone waiting.</summary>
+    public (string? Error, IReadOnlyList<string> KickedConnections) Kick(string hostId, string playerId)
+    {
+        lock (_gate)
+        {
+            if (HostCheck(hostId) is { } error) return (error, []);
+            if (playerId == hostId) return ("You can't kick yourself.", []);
+            var member = Find(playerId);
+            if (member is null) return ("Unknown player.", []);
+            _members.Remove(member);
+            Touch();
+            return (null, member.Connections.ToList());
+        }
+    }
+
+    /// <summary>Give a seat in the running game to a waiting player (replacing someone who left).</summary>
+    public string? HandSeat(string hostId, int seat, string toPlayerId)
+    {
+        lock (_gate)
+        {
+            if (HostCheck(hostId) is { } error) return error;
+            if (!GameInProgress) return "No game is running.";
+            if (seat < 0 || seat >= _seatPlayers.Length) return "Unknown seat.";
+            if (Find(toPlayerId) is not { Waiting: true } to) return "Pick a player who is waiting.";
+            if (Find(_seatPlayers[seat]) is { } from) from.Waiting = true;
+            to.Waiting = false;
+            _seatPlayers[seat] = to.Id;
+            return Touched();
+        }
+    }
+
+    // ── Host: game control ───────────────────────────────────────────────
+
+    public string? StartGame(string hostId)
+    {
+        lock (_gate)
+        {
+            if ((HostCheck(hostId) ?? BetweenGames()) is { } error) return error;
+            var players = _members.ToList();
+            var roster = CurrentRoster(players.Count);
+            var errors = SetupRules.Validate(players.Count, roster).Where(i => i.Severity == IssueSeverity.Error).ToList();
+            if (errors.Count > 0) return errors[0].Message;
+
+            var seed = (ulong)RandomNumberGenerator.GetInt32(int.MaxValue) << 31 ^ (ulong)RandomNumberGenerator.GetInt32(int.MaxValue);
+            _game = Game.Create(new GameSetup(players.Select(p => p.Name).ToArray(), roster), seed);
+            _seatPlayers = players.Select(p => (string?)p.Id).ToArray();
+            _round++;
+            _scored = false;
+            _paused = false;
+            _timedKey = "";
+            SyncTimers();
+            return Touched();
+        }
+    }
+
+    /// <summary>Abandon the current game (or leave the results) and go back to the lobby.</summary>
+    public string? ReturnToLobby(string hostId)
+    {
+        lock (_gate)
+        {
+            if (HostCheck(hostId) is { } error) return error;
+            _game = null;
+            _seatPlayers = [];
+            _paused = false;
+            _deadline = _stepMinAt = _stepOverdueAt = null;
+            foreach (var m in _members) m.Waiting = false;
+            return Touched();
+        }
+    }
+
+    public string? Pause(string hostId)
+    {
+        lock (_gate)
+        {
+            if (HostCheck(hostId) is { } error) return error;
+            if (!GameInProgress) return "Nothing to pause.";
+            if (_paused) return null;
+            var now = Now;
+            _pausedDeadline = _deadline - now;
+            _pausedStepMin = _stepMinAt - now;
+            _pausedOverdue = _stepOverdueAt - now;
+            _pausedPhaseStart = now - _phaseStartedAt;
+            _paused = true;
+            return Touched();
+        }
+    }
+
+    public string? Resume(string hostId)
+    {
+        lock (_gate)
+        {
+            if (HostCheck(hostId) is { } error) return error;
+            if (!_paused) return null;
+            var now = Now;
+            _deadline = now + _pausedDeadline;
+            _stepMinAt = now + _pausedStepMin;
+            _stepOverdueAt = now + _pausedOverdue;
+            _phaseStartedAt = now - (_pausedPhaseStart ?? TimeSpan.Zero);
+            _paused = false;
+            return Touched();
+        }
+    }
+
+    /// <summary>Host skips a stalled night step. Not allowed before the minimum step time (that would leak timing).</summary>
+    public string? ForceStep(string hostId)
+    {
+        lock (_gate)
+        {
+            if (HostCheck(hostId) is { } error) return error;
+            if (_game?.Phase != Phase.Night) return "It is not night.";
+            if (_paused) return "The game is paused.";
+            if (Now < _stepMinAt) return "Wait for the step's minimum time.";
+            return Run(new ForceAdvanceNight());
+        }
+    }
+
+    public string? StartVotingNow(string hostId)
+    {
+        lock (_gate)
+        {
+            if (HostCheck(hostId) is { } error) return error;
+            if (_game?.Phase != Phase.Day) return "It is not day.";
+            return Run(new StartVoting());
+        }
+    }
+
+    // ── Player actions ───────────────────────────────────────────────────
+
+    /// <summary>Run a player's night or vote command for whatever seat they hold.</summary>
+    public string? Act(string playerId, Func<int, PlayerCommand> make)
+    {
+        lock (_gate)
+        {
+            if (_game is null) return "No game is running.";
+            if (_paused) return "The game is paused.";
+            var seat = Array.IndexOf(_seatPlayers, playerId);
+            if (seat < 0) return "You're not in this game.";
+            return Run(make(seat));
+        }
+    }
+
+    // ── Ticking ──────────────────────────────────────────────────────────
+
+    /// <summary>Advance timers and bots. Returns true if anything visible changed.</summary>
+    public bool Tick()
+    {
+        lock (_gate)
+        {
+            var changed = false;
+            var now = Now;
+
+            // Hand host to someone present if the host has been gone too long.
+            if (Find(_hostId) is { Connected: false, DisconnectedSince: { } since } &&
+                now - since > TimeSpan.FromSeconds(_options.HostGraceSeconds) &&
+                _members.FirstOrDefault(m => !m.IsBot && m.Connected) is { } next)
+            {
+                _hostId = next.Id;
+                changed = true;
+            }
+
+            if (_game is null || _paused || _game.Phase == Phase.Ended) return changed;
+
+            changed |= TickBots(now);
+
+            switch (_game.Phase)
+            {
+                case Phase.Night when _game.IsStepComplete && now >= _stepMinAt:
+                    Run(new AdvanceNight());
+                    changed = true;
+                    break;
+                case Phase.Night when !_overdueAnnounced && now >= _stepOverdueAt:
+                    _overdueAnnounced = true;
+                    changed = true;
+                    break;
+                case Phase.Day when now >= _deadline:
+                    Run(new StartVoting());
+                    changed = true;
+                    break;
+                case Phase.Voting when now >= _deadline:
+                    Run(new CloseVoting());
+                    changed = true;
+                    break;
+            }
+            return changed;
+        }
+    }
+
+    private bool TickBots(DateTimeOffset now)
+    {
+        if (now - _phaseStartedAt < _options.BotDelay) return false;
+        var changed = false;
+        for (var seat = 0; seat < _seatPlayers.Length; seat++)
+        {
+            if (Find(_seatPlayers[seat]) is not { IsBot: true }) continue;
+            if (_game!.Phase == Phase.Night && RandomBot.NightAction(_game, seat, _botRng) is { } action)
+                changed |= _game.Execute(action).IsAccepted;
+            else if (_game.Phase == Phase.Voting && !_game.IsLocked(seat))
+            {
+                _game.Execute(new SelectVote(seat, RandomBot.Vote(_game, seat, _botRng)));
+                changed |= _game.Execute(new LockVote(seat)).IsAccepted;
+            }
+            if (_game.Phase == Phase.Ended) break;
+        }
+        if (changed) AfterGameChange();
+        return changed;
+    }
+
+    // ── Views ────────────────────────────────────────────────────────────
+
+    public sealed record Snapshot(
+        IReadOnlyList<(string Connection, PlayerView View)> Players,
+        IReadOnlyList<(string Connection, TableView View)> Tables);
+
+    /// <summary>Build every connected client's view under the lock, to be sent outside it.</summary>
+    public Snapshot TakeSnapshot()
+    {
+        lock (_gate)
+        {
+            var players = new List<(string, PlayerView)>();
+            foreach (var m in _members)
+            {
+                if (m.Connections.Count == 0) continue;
+                var view = BuildPlayerView(m);
+                players.AddRange(m.Connections.Select(c => (c, view)));
+            }
+            var table = _tables.Count > 0 ? BuildTableView() : null;
+            return new Snapshot(players, _tables.Select(c => (c, table!)).ToList());
+        }
+    }
+
+    public PlayerView ViewFor(string playerId)
+    {
+        lock (_gate) return BuildPlayerView(Find(playerId) ?? throw new KeyNotFoundException(playerId));
+    }
+
+    public TableView TableViewNow()
+    {
+        lock (_gate) return BuildTableView();
+    }
+
+    private PlayerView BuildPlayerView(Member me)
+    {
+        var game = _game;
+        var seat = Array.IndexOf(_seatPlayers, me.Id) is var s and >= 0 ? s : (int?)null;
+        var inGame = game is not null && seat is not null;
+        var roster = game?.Setup.Roster ?? CurrentRoster(_members.Count);
+
+        return new PlayerView(
+            RoomCode: Code,
+            YouId: me.Id,
+            YouAreHost: me.Id == _hostId,
+            BotsAllowed: _options.AllowBots,
+            Phase: RoomPhaseNow,
+            Paused: _paused,
+            Round: _round,
+            ServerNowMs: Now.ToUnixTimeMilliseconds(),
+            Players: Summaries(),
+            Roster: roster,
+            RosterIsAuto: _customRoster is null,
+            NightOrder: game?.NightPlan ?? NightOrderOf(roster),
+            SetupIssues: game is null || game.Phase == Phase.Ended ? SetupRules.Validate(_members.Count, CurrentRoster(_members.Count)) : [],
+            Settings: Settings(),
+            Countdown: CountdownNow(),
+            SeatNames: game?.Setup.Players ?? [],
+            YourSeat: seat,
+            StartingRole: inGame ? game!.StartingRole(seat!.Value) : null,
+            Step: StepNow(),
+            Prompt: inGame && !_paused ? game!.GetPrompt(seat!.Value) : null,
+            Knowledge: inGame
+                ? game!.Events.Where(e => e.Visibility.Kind == VisibilityKind.Private && e.Visibility.Seats.Contains(seat!.Value)).ToList()
+                : [],
+            LockedCount: game is { Phase: Phase.Voting or Phase.Ended } ? game.LockedCount : 0,
+            YourVote: inGame && game!.Phase is Phase.Voting or Phase.Ended ? game.SelectedVote(seat!.Value) : null,
+            YourVoteLocked: inGame && game!.IsLocked(seat!.Value),
+            Result: ResultNow());
+    }
+
+    private TableView BuildTableView()
+    {
+        var roster = _game?.Setup.Roster ?? CurrentRoster(_members.Count);
+        return new TableView(
+            Code, RoomPhaseNow, _paused, _round, Now.ToUnixTimeMilliseconds(), Summaries(), roster,
+            _game?.NightPlan ?? NightOrderOf(roster), CountdownNow(), _game?.Setup.Players ?? [], StepNow(),
+            _game is { Phase: Phase.Voting or Phase.Ended } ? _game.LockedCount : 0, ResultNow());
+    }
+
+    private RoomPhase RoomPhaseNow => _game?.Phase switch
+    {
+        null => RoomPhase.Lobby,
+        Phase.Night => RoomPhase.Night,
+        Phase.Day => RoomPhase.Day,
+        Phase.Voting => RoomPhase.Voting,
+        _ => RoomPhase.Results,
+    };
+
+    private List<PlayerSummary> Summaries() =>
+        _members.Select(m => new PlayerSummary(
+            m.Id, m.Name, m.Id == _hostId, m.IsBot, m.Connected,
+            Array.IndexOf(_seatPlayers, m.Id) is var s and >= 0 ? s : null,
+            m.Waiting, m.Wins, m.Played)).ToList();
+
+    private RoomSettings Settings()
+    {
+        var players = _game?.PlayerCount ?? _members.Count;
+        return new RoomSettings(DaySeconds(players), _daySecondsOverride is null, _options.VoteSeconds, _options.NightStepSeconds);
+    }
+
+    private Countdown? CountdownNow()
+    {
+        if (_game?.Phase is not (Phase.Day or Phase.Voting)) return null;
+        return _paused
+            ? new Countdown(null, (long?)_pausedDeadline?.TotalMilliseconds)
+            : new Countdown(_deadline?.ToUnixTimeMilliseconds(), null);
+    }
+
+    private StepInfo? StepNow() =>
+        _game is { Phase: Phase.Night, CurrentStepRole: { } role }
+            ? new StepInfo(_game.StepIndex, _game.NightPlan.Count, role, _overdueAnnounced && !_game.IsStepComplete)
+            : null;
+
+    private ResultInfo? ResultNow()
+    {
+        if (_game is not { Phase: Phase.Ended, Outcome: { } outcome }) return null;
+        return new ResultInfo(
+            outcome,
+            Review.Table(_game),
+            Review.NightFrames(_game),
+            Enumerable.Range(0, _game.PlayerCount).Select(s => Review.WhatTheyKnew(_game, s)).ToList());
+    }
+
+    // ── Internals ────────────────────────────────────────────────────────
+
+    private bool GameInProgress => _game is { Phase: not Phase.Ended };
+
+    private string? Run(Command command)
+    {
+        var result = _game!.Execute(command);
+        if (result is CommandResult.Rejected r) return r.Reason;
+        AfterGameChange();
+        return Touched();
+    }
+
+    private void AfterGameChange()
+    {
+        SyncTimers();
+        if (_game is { Phase: Phase.Ended, Outcome: { } outcome } && !_scored)
+        {
+            _scored = true;
+            _deadline = _stepMinAt = _stepOverdueAt = null;
+            for (var seat = 0; seat < _seatPlayers.Length; seat++)
+            {
+                if (Find(_seatPlayers[seat]) is not { } m) continue;
+                m.Played++;
+                if (outcome.Winners.Contains(seat)) m.Wins++;
+            }
+            foreach (var m in _members) m.Waiting = false;
+        }
+    }
+
+    /// <summary>Start the right timer whenever the game enters a new phase or night step.</summary>
+    private void SyncTimers()
+    {
+        if (_game is null) return;
+        var key = $"{_round}:{_game.Phase}:{(_game.Phase == Phase.Night ? _game.StepIndex : -1)}";
+        if (key == _timedKey) return;
+        _timedKey = key;
+
+        var now = Now;
+        _phaseStartedAt = now;
+        _overdueAnnounced = false;
+        _deadline = _stepMinAt = _stepOverdueAt = null;
+        switch (_game.Phase)
+        {
+            case Phase.Night:
+                _stepMinAt = now.AddSeconds(_options.NightStepSeconds);
+                _stepOverdueAt = now.AddSeconds(_options.NightStepOverdueSeconds);
+                break;
+            case Phase.Day:
+                _deadline = now.AddSeconds(DaySeconds(_game.PlayerCount));
+                break;
+            case Phase.Voting:
+                _deadline = now.AddSeconds(_options.VoteSeconds);
+                break;
+        }
+    }
+
+    private int DaySeconds(int players) => _daySecondsOverride ?? _options.DefaultDaySeconds(players);
+
+    private IReadOnlyList<RoleId> CurrentRoster(int players) =>
+        _customRoster ?? Presets.ForPlayers(players)?.Roster ?? [];
+
+    private static IReadOnlyList<RoleId> NightOrderOf(IReadOnlyList<RoleId> roster) =>
+        roster.Distinct().Select(Roles.Get).Where(r => r.WakeOrder is not null).OrderBy(r => r.WakeOrder).Select(r => r.Id).ToList();
+
+    private string? HostCheck(string playerId) => playerId == _hostId ? null : "Only the host can do that.";
+
+    private string? BetweenGames() => GameInProgress ? "Finish or abandon the current game first." : null;
+
+    private Member? Find(string? id) => id is null ? null : _members.FirstOrDefault(m => m.Id == id);
+
+    private void Touch() => LastActivity = Now;
+
+    private string? Touched()
+    {
+        Touch();
+        return null;
+    }
+
+    private static string NewId() => Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
+    private static string NewToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+}
