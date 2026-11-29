@@ -320,6 +320,12 @@ Dockerfile
    auto-reconnect + rejoin token. Verified end to end in a headless phone browser.
    Known trade-off: in the Werewolf step a lone wolf (center pick) and paired
    wolves (acknowledge) have different screens; the decoy can only match one.
+   **Testing layers**: engine scenarios per role + a Mimic × every-role matrix +
+   2,000 random games per run; server room logic on a fake clock + real
+   SignalR; **UI tests (bUnit)** render the real `RoomPage` against a real
+   `Room` (no network) with a known deal: one test per role, the Mimic copying
+   every role, day/vote/results, and a check that every private event has
+   wording. New UI bugs get a regression test here first.
 4. **Table screen** + vote reveal and death-chain animations.
 5. **Review**: card table, "what I knew", replay, share image.
 6. **Polish**: setup presets and validation, visual pass, Docker, deploy guide.

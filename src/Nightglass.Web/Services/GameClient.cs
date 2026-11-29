@@ -11,7 +11,7 @@ public enum LinkState { Offline, Connecting, Online, Reconnecting }
 /// The app's single connection to the server. Keeps the latest <see cref="PlayerView"/>, reconnects forever
 /// (phones lock and sleep), and re-binds to the player's seat with the stored token after every reconnect.
 /// </summary>
-public sealed class GameClient(NavigationManager nav, Storage storage, IJSRuntime js) : IAsyncDisposable
+public class GameClient(NavigationManager nav, Storage storage, IJSRuntime js) : IAsyncDisposable
 {
     private sealed class ForeverRetry : IRetryPolicy
     {
@@ -125,6 +125,11 @@ public sealed class GameClient(NavigationManager nav, Storage storage, IJSRuntim
         Changed?.Invoke();
     }
 
+    /// <summary>Accept a new view (from the server, or from a test double).</summary>
+    protected void Accept(PlayerView view) => OnView(view);
+
+    protected void ReportError(string error) => Error?.Invoke(error);
+
     private void OnView(PlayerView view)
     {
         ClockOffsetMs = view.ServerNowMs - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -216,7 +221,7 @@ public sealed class GameClient(NavigationManager nav, Storage storage, IJSRuntim
     // ── Actions ──────────────────────────────────────────────────────────
 
     /// <summary>Invoke a hub method that returns null or an error; errors are raised on <see cref="Error"/>.</summary>
-    public async Task<bool> Do(string method, params object?[] args)
+    public virtual async Task<bool> Do(string method, params object?[] args)
     {
         string? error;
         try

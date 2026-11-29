@@ -88,8 +88,8 @@ public static class Text
         _ => prompt.ActingAs switch
         {
             RoleId.Mimic => "Choose a player. You'll become their role.",
-            RoleId.Werewolf when prompt.Kind == PromptKind.ChooseCenter => "You're the only Werewolf. You may look at one center card.",
-            RoleId.Werewolf => "Remember your fellow wolves, then tap Got it.",
+            RoleId.Werewolf when prompt.Blind => "Remember your fellow wolves. Tap any center card to carry on (you won't see it).",
+            RoleId.Werewolf => "You're the only Werewolf. You may look at one center card.",
             RoleId.Henchman => "Remember the Werewolves, then tap Got it.",
             RoleId.Sibling => "Remember your Sibling, then tap Got it.",
             RoleId.Seer => "Choose a player to look at.",

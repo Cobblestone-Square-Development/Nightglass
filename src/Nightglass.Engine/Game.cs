@@ -90,9 +90,11 @@ public sealed class Game
 
     public static Game Create(GameSetup setup, ulong seed) => new(setup, seed);
 
-    /// <summary>Tests only: deal <paramref name="deal"/> in order (players first, then the 3 center cards).</summary>
+    /// <summary>For tests and tools: deal <paramref name="deal"/> in order (players first, then the 3 center cards).</summary>
+    public static Game CreateWithDeal(GameSetup setup, IReadOnlyList<RoleId> deal, ulong seed = 1) => new(setup, seed, deal);
+
     internal static Game CreateDealt(IReadOnlyList<string> players, IReadOnlyList<RoleId> deal, ulong seed = 1) =>
-        new(new GameSetup(players, deal), seed, deal);
+        CreateWithDeal(new GameSetup(players, deal), deal, seed);
 
     /// <summary>Rebuild a game from its seed and command log (bug reports become test cases).</summary>
     public static Game Replay(GameSetup setup, ulong seed, IEnumerable<Command> commands)
@@ -142,7 +144,8 @@ public sealed class Game
             RoleId.Mimic => new Prompt(PromptKind.ChoosePlayers, false, role, role, Count: 1),
             RoleId.Werewolf when step.Actors.Count() == 1 =>
                 new Prompt(PromptKind.ChooseCenter, false, role, role, Count: 1, CanPass: true),
-            RoleId.Werewolf or RoleId.Henchman or RoleId.Sibling or RoleId.Sleepwalker =>
+            RoleId.Werewolf => new Prompt(PromptKind.ChooseCenter, false, role, role, Count: 1, Blind: true),
+            RoleId.Henchman or RoleId.Sibling or RoleId.Sleepwalker =>
                 new Prompt(PromptKind.Acknowledge, false, role, role),
             RoleId.Seer => new Prompt(PromptKind.ChoosePlayers, false, role, role, Count: 1, CanPass: true),
             RoleId.Gravedigger => new Prompt(PromptKind.ChooseCenter, false, role, role, Count: 2, CanPass: true),
@@ -233,7 +236,8 @@ public sealed class Game
             case (RoleId.Werewolf, ChooseCenter { Indices: [var i] }) when step.Actors.Count() == 1 && IsCenter(i):
                 View(seat, role, SlotRef.Center(i));
                 return Done(step, seat);
-            case (RoleId.Werewolf, Acknowledge) when step.Actors.Count() > 1:
+            case (RoleId.Werewolf, ChooseCenter { Indices: [var i] }) when step.Actors.Count() > 1 && IsCenter(i):
+                // Paired wolves tap a card only to look like a lone wolf; they see nothing.
             case (RoleId.Henchman or RoleId.Sibling, Acknowledge):
                 return Done(step, seat);
             case (RoleId.Seer, ChoosePlayers { Targets: [var t] }) when others(t):

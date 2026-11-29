@@ -39,7 +39,7 @@ public class MimicTests
         var woke = game.Events.OfType<WerewolvesWoke>().ToList();
         Assert.Equal([1], woke.Single(w => w.Seat == 0).OtherWolves);
         Assert.Equal([0], woke.Single(w => w.Seat == 1).OtherWolves);
-        Assert.Equal(PromptKind.Acknowledge, game.GetPrompt(0)!.Kind); // not alone, so no center peek
+        Assert.True(game.GetPrompt(0)!.Blind); // not alone, so the center tap reveals nothing
         game.SkipTo(Henchman);
         Assert.Equal([0, 1], game.Events.Single<HenchmanSawWolves>().Wolves);
     }

@@ -1,6 +1,10 @@
 using System.Security.Cryptography;
 using Nightglass.Contracts;
+using System.Runtime.CompilerServices;
 using Nightglass.Engine;
+
+[assembly: InternalsVisibleTo("Nightglass.Server.Tests")]
+[assembly: InternalsVisibleTo("Nightglass.Web.Tests")]
 
 namespace Nightglass.Server.Rooms;
 
@@ -49,6 +53,9 @@ public sealed class Room
     private bool _overdueAnnounced;
     private bool _paused;
     private TimeSpan? _pausedDeadline, _pausedStepMin, _pausedOverdue, _pausedPhaseStart;
+
+    /// <summary>Tests swap this to deal known cards.</summary>
+    internal Func<GameSetup, ulong, Game> GameFactory { get; set; } = Game.Create;
 
     public string Code { get; }
     public DateTimeOffset LastActivity { get; private set; }
@@ -251,7 +258,7 @@ public sealed class Room
             if (errors.Count > 0) return errors[0].Message;
 
             var seed = (ulong)RandomNumberGenerator.GetInt32(int.MaxValue) << 31 ^ (ulong)RandomNumberGenerator.GetInt32(int.MaxValue);
-            _game = Game.Create(new GameSetup(players.Select(p => p.Name).ToArray(), roster), seed);
+            _game = GameFactory(new GameSetup(players.Select(p => p.Name).ToArray(), roster), seed);
             _seatPlayers = players.Select(p => (string?)p.Id).ToArray();
             _round++;
             _scored = false;

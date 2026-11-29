@@ -13,6 +13,8 @@ public enum PromptKind
 /// <summary>
 /// What a phone should show during a night step. Every player gets a prompt with the same shape;
 /// non-actors get <see cref="IsDecoy"/> = true, and the UI never sends their taps to the server.
+/// <see cref="Blind"/> marks a real prompt whose choice reveals nothing (paired Werewolves tap a center card
+/// only so their screen looks like a lone wolf's).
 /// </summary>
 public sealed record Prompt(
     PromptKind Kind,
@@ -23,4 +25,5 @@ public sealed record Prompt(
     bool AllowSelf = false,
     bool CanPass = false,
     int? PickpocketTarget = null,
-    RoleId? PickpocketSeen = null);
+    RoleId? PickpocketSeen = null,
+    bool Blind = false);

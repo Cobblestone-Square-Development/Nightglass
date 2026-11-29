@@ -8,5 +8,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/Nightglass.Engine.Tests/Nightglass.Engine.Tests.csproj" />
     <Project Path="tests/Nightglass.Server.Tests/Nightglass.Server.Tests.csproj" />
+    <Project Path="tests/Nightglass.Web.Tests/Nightglass.Web.Tests.csproj" />
   </Folder>
 </Solution>

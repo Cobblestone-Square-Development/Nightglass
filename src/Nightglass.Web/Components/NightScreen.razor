@@ -81,8 +81,8 @@
                     </div>
                     break;
 
-                case PromptKind.PickpocketDecide when prompt.PickpocketTarget is { } target && prompt.PickpocketSeen is { } seen:
-                    <div class="reveal-line">@names[target]'s card: @Text.Name(seen).</div>
+                case PromptKind.PickpocketDecide:
+                    @* The card itself is already shown above as this step's result line. *@
                     <div class="choices">
                         <button class="choice" @onclick="() => Send(HubMethods.PickpocketDecide, true)">Take it</button>
                         <button class="choice" @onclick="() => Send(HubMethods.PickpocketDecide, false)">Keep mine</button>

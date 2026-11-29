@@ -31,11 +31,15 @@ public class NightTests
         Assert.Equal([2], woke.Single(w => w.Seat == 0).OtherWolves);
         Assert.Equal([0], woke.Single(w => w.Seat == 2).OtherWolves);
 
-        Assert.Equal(PromptKind.Acknowledge, game.GetPrompt(0)!.Kind);
+        // Paired wolves get the same screen as a lone wolf (pick a center card), but it reveals nothing.
+        var prompt = game.GetPrompt(0)!;
+        Assert.Equal((PromptKind.ChooseCenter, 1, true), (prompt.Kind, prompt.Count, prompt.Blind));
+        Assert.Equal(game.GetPrompt(1)!.Kind, prompt.Kind); // the decoy has the same shape
         Assert.Contains("skipped", game.Rejects(new Pass(0)));
+        game.Rejects(new Acknowledge(0));
         game.Rejects(new AdvanceNight());
-        game.Ok(new Acknowledge(0));
-        game.Ok(new Acknowledge(2));
+        Assert.Empty(game.Ok(new ChooseCenter(0, [1])).OfType<CardViewed>());
+        game.Ok(new ChooseCenter(2, [0]));
         game.Ok(new AdvanceNight());
         Assert.Equal(Seer, game.CurrentStepRole);
     }
@@ -48,6 +52,7 @@ public class NightTests
         Assert.Equal(PromptKind.ChooseCenter, prompt.Kind);
         Assert.Equal(1, prompt.Count);
         Assert.True(prompt.CanPass);
+        Assert.False(prompt.Blind);
 
         var viewed = game.Ok(new ChooseCenter(0, [2])).Single<CardViewed>();
         Assert.Equal(Meddler, viewed.Seen);
