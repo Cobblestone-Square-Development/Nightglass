@@ -1,0 +1,92 @@
+@page "/"
+@page "/join/{Code}"
+@inject GameClient Client
+@inject Storage Storage
+@inject NavigationManager Nav
+
+<div class="screen">
+    <div class="hero">
+        <div class="moon"></div>
+        <h1>Nightglass</h1>
+        <p class="dim">One night. One vote. Someone is lying.</p>
+    </div>
+
+    @if (_checking)
+    {
+        <p class="center faint">Looking for your seat…</p>
+    }
+    else
+    {
+        <div class="tabs" role="tablist">
+            <button class="@(_joining ? "active" : "")" @onclick="() => _joining = true">Join a room</button>
+            <button class="@(!_joining ? "active" : "")" @onclick="() => _joining = false">Host a game</button>
+        </div>
+
+        <form class="stack" @onsubmit="Submit" @onsubmit:preventDefault>
+            @if (_joining)
+            {
+                <div class="field">
+                    <label for="code">Room code</label>
+                    <input id="code" class="input input-code" maxlength="4" autocomplete="off" autocapitalize="characters"
+                           @bind="_code" @bind:event="oninput" />
+                </div>
+            }
+            <div class="field">
+                <label for="name">Your name</label>
+                <input id="name" class="input" maxlength="20" autocomplete="nickname" @bind="_name" @bind:event="oninput" />
+            </div>
+
+            @if (_error is not null)
+            {
+                <div class="banner error">@_error</div>
+            }
+
+            <button class="btn btn-primary btn-block" type="submit" disabled="@(!CanSubmit)">
+                @(_busy ? "One moment…" : _joining ? "Join" : "Create room")
+            </button>
+        </form>
+    }
+</div>
+
+@code {
+    [Parameter] public string? Code { get; set; }
+
+    private bool _joining = true;
+    private bool _checking = true;
+    private bool _busy;
+    private string _code = "";
+    private string _name = "";
+    private string? _error;
+
+    private bool CanSubmit => !_busy && _name.Trim().Length > 0 && (!_joining || _code.Trim().Length == 4);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _code = Code?.ToUpperInvariant() ?? "";
+        _name = await Storage.LoadName();
+
+        // Back on the same phone? Put them straight back in their seat.
+        if (await Client.StoredSession() is { } session && (Code is null || session.Code.Equals(Code, StringComparison.OrdinalIgnoreCase)))
+        {
+            if (await Client.Rejoin(session.Code))
+            {
+                Nav.NavigateTo($"/room/{session.Code}");
+                return;
+            }
+        }
+        _checking = false;
+    }
+
+    private async Task Submit()
+    {
+        if (!CanSubmit) return;
+        _busy = true;
+        _error = null;
+        var name = _name.Trim();
+        await Storage.SaveName(name);
+        var result = _joining ? await Client.JoinRoom(_code, name) : await Client.CreateRoom(name);
+        _busy = false;
+        if (result.Ok) Nav.NavigateTo($"/room/{result.RoomCode}");
+        else _error = result.Error;
+    }
+}

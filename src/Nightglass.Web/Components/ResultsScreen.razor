@@ -1,0 +1,109 @@
+@inject GameClient Client
+
+@if (View.Result is { } result)
+{
+    var outcome = result.Outcome;
+    var names = View.SeatNames;
+    var me = View.YourSeat;
+    var won = me is { } m && outcome.Winners.Contains(m);
+    var deaths = result.Table.Where(r => r.Died).ToList();
+
+    <div class="screen">
+        <div class="verdict @(won ? "win" : "lose")">
+            <div class="eyebrow">Dawn · round @View.Round</div>
+            <h1>@(me is null ? "Game over" : won ? "You won" : "You lost")</h1>
+            <p class="dim">
+                @Text.Winners(outcome.WinningTeams)
+            </p>
+            <p>
+                @if (deaths.Count == 0)
+                {
+                    <span>Nobody died.</span>
+                }
+                else
+                {
+                    <span>@Text.List(deaths.Select(d => d.Name)) died.</span>
+                }
+            </p>
+        </div>
+
+        <section class="stack">
+            <h3>Everyone's cards</h3>
+            @foreach (var row in result.Table)
+            {
+                <div class="result-row @(row.Won ? "won" : "") @(row.Died ? "dead" : "")">
+                    <span class="who">@row.Name@(row.Seat == me ? " (you)" : "")</span>
+                    <span class="small">@(row.Died ? "☠ " : "")@(row.Won ? "★ won" : "")</span>
+                    <div class="roles">
+                        <RoleChip Role="row.Starting" />
+                        @if (row.Final != row.Starting)
+                        {
+                            <span class="faint">→</span>
+                            <RoleChip Role="row.Final" />
+                        }
+                        <span class="vote">@VoteText(row.Vote, names)</span>
+                    </div>
+                </div>
+            }
+        </section>
+
+        <section class="stack">
+            <h3>Center cards</h3>
+            <div class="row wrap">
+                @foreach (var role in outcome.FinalCenterRoles)
+                {
+                    <RoleChip Role="role" />
+                }
+            </div>
+        </section>
+
+        @if (me is { } seat)
+        {
+            <section class="stack">
+                <h3>What you knew</h3>
+                <ul class="knowledge">
+                    @foreach (var line in result.KnewBySeat[seat].Select(e => Text.Describe(e, names, seat)).OfType<string>())
+                    {
+                        <li class="fresh">@line</li>
+                    }
+                </ul>
+            </section>
+        }
+
+        @if (View.Players.Any(p => p.Played > 0))
+        {
+            <section class="stack">
+                <h3>Tonight's scores</h3>
+                <ul class="players">
+                    @foreach (var p in View.Players.OrderByDescending(p => p.Wins).ThenBy(p => p.Name))
+                    {
+                        <li class="player"><span class="name">@p.Name</span><span class="dim">@p.Wins / @p.Played</span></li>
+                    }
+                </ul>
+            </section>
+        }
+
+        <div class="screen-bottom">
+            @if (View.YouAreHost)
+            {
+                <button class="btn btn-primary btn-block" @onclick="() => Client.Do(HubMethods.StartGame)">Deal again</button>
+                <button class="btn btn-block" @onclick="() => Client.Do(HubMethods.ReturnToLobby)">Change roles or players</button>
+            }
+            else
+            {
+                <p class="center dim">Waiting for the host to deal again…</p>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+
+    private static string VoteText(VoteChoice vote, IReadOnlyList<string> names) => vote.Kind switch
+    {
+        VoteKind.Player => $"voted {names[vote.Seat]}",
+        VoteKind.NoOne => "voted No one",
+        _ => "didn't vote",
+    };
+}

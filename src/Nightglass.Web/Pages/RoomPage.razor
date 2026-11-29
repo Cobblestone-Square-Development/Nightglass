@@ -1,0 +1,135 @@
+@page "/room/{Code}"
+@implements IDisposable
+@inject GameClient Client
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+@if (Client.KickedReason is { } reason)
+{
+    <div class="screen center" style="justify-content:center">
+        <h2>You've left the room</h2>
+        <p class="dim">@reason</p>
+        <a class="btn btn-primary" href="/" style="display:grid;place-items:center;text-decoration:none">Back home</a>
+    </div>
+}
+else if (View is null)
+{
+    <div class="boot"><div class="boot-moon"></div><div class="boot-sub">Finding your seat…</div></div>
+}
+else
+{
+    <header class="topbar">
+        <span class="dot @DotClass" title="@Client.State"></span>
+        <span class="code">@View.RoomCode</span>
+        @if (Client.State != LinkState.Online)
+        {
+            <span class="faint">reconnecting…</span>
+        }
+        <span class="spacer"></span>
+        @if (View.YouAreHost && View.Phase != RoomPhase.Lobby)
+        {
+            <button class="btn btn-ghost btn-small" @onclick="() => _hostSheet = true">Host</button>
+        }
+    </header>
+
+    @if (View.Paused)
+    {
+        <div class="banner warn center">Paused by the host</div>
+    }
+
+    @switch (View.Phase)
+    {
+        case RoomPhase.Lobby:
+            <Lobby View="View" />
+            break;
+        case RoomPhase.Night or RoomPhase.Day or RoomPhase.Voting when View.YourSeat is null:
+            <div class="screen center" style="justify-content:center">
+                <div class="moon" style="margin:0 auto"></div>
+                <h2>A game is under way</h2>
+                <p class="dim">You'll be dealt in next round. Grab a drink.</p>
+            </div>
+            break;
+        case RoomPhase.Night:
+            <NightScreen View="View" />
+            break;
+        case RoomPhase.Day:
+            <DayScreen View="View" />
+            break;
+        case RoomPhase.Voting:
+            <VoteScreen View="View" />
+            break;
+        case RoomPhase.Results:
+            <ResultsScreen View="View" />
+            break;
+    }
+
+    @if (_hostSheet)
+    {
+        <HostSheet View="View" OnClose="() => _hostSheet = false" />
+    }
+}
+
+@if (_toast is not null)
+{
+    <div class="toast" role="alert">@_toast</div>
+}
+
+@code {
+    [Parameter] public string Code { get; set; } = "";
+
+    private bool _hostSheet;
+    private string? _toast;
+    private CancellationTokenSource? _toastTimer;
+    private bool? _dayMode;
+
+    private PlayerView? View => Client.View is { } v && v.RoomCode.Equals(Code, StringComparison.OrdinalIgnoreCase) ? v : null;
+
+    private string DotClass => Client.State switch
+    {
+        LinkState.Online => "",
+        LinkState.Offline => "off",
+        _ => "warn",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        Client.Changed += Refresh;
+        Client.Error += ShowError;
+        if (View is null && Client.KickedReason is null && !await Client.Rejoin(Code))
+            Nav.NavigateTo($"/join/{Code}");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var day = View?.Phase is RoomPhase.Day or RoomPhase.Voting or RoomPhase.Results;
+        if (day != _dayMode)
+        {
+            _dayMode = day;
+            await JS.InvokeVoidAsync("nightglass.dayMode", day);
+        }
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    private void ShowError(string message)
+    {
+        _toast = message;
+        _toastTimer?.Cancel();
+        _toastTimer = new CancellationTokenSource();
+        var token = _toastTimer.Token;
+        _ = InvokeAsync(async () =>
+        {
+            StateHasChanged();
+            try { await Task.Delay(3500, token); } catch (TaskCanceledException) { return; }
+            _toast = null;
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        Client.Changed -= Refresh;
+        Client.Error -= ShowError;
+        _toastTimer?.Cancel();
+    }
+}

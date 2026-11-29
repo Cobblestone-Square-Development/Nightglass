@@ -20,8 +20,11 @@ builder.Services.AddSignalR(o =>
 
 var app = builder.Build();
 
+if (app.Environment.IsDevelopment()) app.UseWebAssemblyDebugging();
+app.MapStaticAssets();
 app.MapHub<GameHub>(HubSettings.Path);
 app.MapGet("/health", () => Results.Ok("ok"));
+app.MapFallbackToFile("index.html");
 
 app.Run();
 

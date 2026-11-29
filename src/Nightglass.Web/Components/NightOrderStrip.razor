@@ -1,0 +1,24 @@
+@* The wake order for this game's roster. Shows which roles exist, never who holds them. *@
+@if (Order.Count == 0)
+{
+    <p class="faint small">Nobody wakes at night.</p>
+}
+else
+{
+    <div class="order">
+        @for (var i = 0; i < Order.Count; i++)
+        {
+            var role = Order[i];
+            if (i > 0)
+            {
+                <span class="arrow">›</span>
+            }
+            <RoleChip Role="role" Mark="role == Mark" />
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<RoleId> Order { get; set; } = [];
+    [Parameter] public RoleId? Mark { get; set; }
+}

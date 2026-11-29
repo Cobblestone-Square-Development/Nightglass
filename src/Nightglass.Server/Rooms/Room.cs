@@ -119,6 +119,19 @@ public sealed class Room
         }
     }
 
+    /// <summary>A player leaves for good. Not allowed while they hold a seat in a running game.</summary>
+    public string? Leave(string playerId)
+    {
+        lock (_gate)
+        {
+            if (Find(playerId) is not { } member) return null;
+            if (GameInProgress && _seatPlayers.Contains(playerId)) return "You can't leave in the middle of a game.";
+            _members.Remove(member);
+            if (_hostId == playerId) _hostId = _members.FirstOrDefault(m => !m.IsBot && m.Connected)?.Id ?? _members.FirstOrDefault(m => !m.IsBot)?.Id;
+            return Touched();
+        }
+    }
+
     public bool HasMember(string playerId)
     {
         lock (_gate) return _members.Any(m => m.Id == playerId);

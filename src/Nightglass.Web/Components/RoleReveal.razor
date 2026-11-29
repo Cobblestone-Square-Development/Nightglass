@@ -1,0 +1,71 @@
+@* Slide the moon to the right to peek at your card. Let go and it hides again. *@
+@inject IJSRuntime JS
+
+<div class="reveal">
+    <div class="card-stage">
+        <div class="role-card @(Shown ? "up" : "") @Text.TeamClass(Role)">
+            <div class="face back"><div class="moon"></div></div>
+            <div class="face front">
+                @if (Shown)
+                {
+                    @* Only render the face while revealed, so a glance at a resting phone shows nothing. *@
+                    <RoleIcon Role="Role" />
+                    <div class="role-name">@Text.Name(Role)</div>
+                    <div class="role-team">@Text.TeamName(Roles.Get(Role).Team)</div>
+                    <div class="role-summary">@Roles.Get(Role).Summary</div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="slider @(_dragging ? "dragging" : "")" @ref="_track"
+         @onpointerdown="Down" @onpointermove="Move" @onpointerup="Up" @onpointercancel="Up"
+         @onpointerdown:preventDefault>
+        <div class="fill" style="width:@(Px(_offset + ThumbSize))px"></div>
+        <div class="hint">@(Shown ? "Let go to hide" : Hint)</div>
+        <div class="thumb" style="transform:translateX(@(Px(_offset))px)">☾</div>
+    </div>
+
+    @if (Shown && ChildContent is not null)
+    {
+        @ChildContent
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RoleId Role { get; set; }
+    [Parameter] public string Hint { get; set; } = "Slide to see your card";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private const double ThumbSize = 52;
+    private ElementReference _track;
+    private bool _dragging;
+    private double _startX;
+    private double _offset;
+    private double _max = 240;
+
+    private bool Shown => _dragging && _offset >= _max * 0.7;
+
+    private static string Px(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+
+    private async Task Down(PointerEventArgs e)
+    {
+        _dragging = true;
+        _startX = e.ClientX - _offset;
+        await JS.InvokeVoidAsync("nightglass.capturePointer", _track, e.PointerId);
+        var width = await JS.InvokeAsync<double>("nightglass.width", _track);
+        _max = Math.Max(120, width - ThumbSize - 4);
+    }
+
+    private void Move(PointerEventArgs e)
+    {
+        if (!_dragging) return;
+        _offset = Math.Clamp(e.ClientX - _startX, 0, _max);
+    }
+
+    private void Up(PointerEventArgs e)
+    {
+        _dragging = false;
+        _offset = 0;
+    }
+}

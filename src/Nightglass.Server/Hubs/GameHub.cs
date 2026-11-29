@@ -46,6 +46,16 @@ public sealed class GameHub(RoomManager rooms, RoomNotifier notifier) : Hub<IGam
         return null;
     }
 
+    public async Task<string?> Leave()
+    {
+        if (!TryGetPlayer(out var room, out var me)) return null;
+        var error = room.Leave(me);
+        if (error is not null) return error;
+        Context.Items.Remove(PlayerKey);
+        await notifier.PushAsync(room);
+        return null;
+    }
+
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
         if (Context.Items[RoomKey] is Room room)

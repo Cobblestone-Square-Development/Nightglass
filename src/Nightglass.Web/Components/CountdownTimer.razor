@@ -1,0 +1,32 @@
+@implements IDisposable
+@inject GameClient Client
+
+@if (Countdown is not null)
+{
+    <div class="countdown @(Small ? "countdown-small" : "") @(Paused ? "paused" : Remaining <= UrgentMs ? "urgent" : "")"
+         role="timer" aria-live="off">
+        @Text.Clock(Remaining)
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Countdown? Countdown { get; set; }
+    [Parameter] public bool Small { get; set; }
+    [Parameter] public long UrgentMs { get; set; } = 10_000;
+
+    private Timer? _timer;
+
+    private bool Paused => Countdown?.DeadlineMs is null;
+
+    private long Remaining => Countdown switch
+    {
+        { DeadlineMs: { } deadline } => deadline - Client.ServerNowMs,
+        { PausedRemainingMs: { } left } => left,
+        _ => 0,
+    };
+
+    protected override void OnInitialized() =>
+        _timer = new Timer(_ => InvokeAsync(StateHasChanged), null, 250, 250);
+
+    public void Dispose() => _timer?.Dispose();
+}

@@ -1,0 +1,77 @@
+@implements IDisposable
+@inject UiState Ui
+@inject GameClient Client
+
+@if (Ui.InspectedRole is { } role)
+{
+    var def = Roles.Get(role);
+    var order = Client.View?.NightOrder ?? Client.Table?.NightOrder ?? [];
+    var position = order.ToList().IndexOf(role);
+
+    <div class="sheet-backdrop" @onclick="Ui.Close"></div>
+    <div class="sheet @Text.TeamClass(role)" role="dialog" aria-label="@def.Name">
+        <div class="grab"></div>
+        <div class="stack" style="gap:16px">
+            <div class="role-sheet-head">
+                <RoleIcon Role="role" />
+                <div>
+                    <h2>@def.Name</h2>
+                    <div class="team">@Text.TeamName(def.Team)@(role == RoleId.Mimic ? " · becomes the copied role's team" : "")</div>
+                </div>
+            </div>
+
+            <div class="rules">
+                <h4>Ability</h4>
+                <p>@def.Rules</p>
+            </div>
+
+            <div class="rules">
+                <h4>Wins when</h4>
+                <p>@def.WinCondition</p>
+            </div>
+
+            <div class="rules">
+                <h4>Wake order</h4>
+                @if (def.WakeOrder is null)
+                {
+                    <p class="dim">Doesn't wake at night.</p>
+                }
+                else if (position >= 0)
+                {
+                    <p class="dim" style="margin-bottom:8px">Wakes @Text.Ordinal(position + 1) of @order.Count this game.</p>
+                    <NightOrderStrip Order="order" Mark="role" />
+                }
+                else
+                {
+                    <p class="dim">Not in this game's night.</p>
+                }
+            </div>
+
+            <div class="rules">
+                <h4>Good to know</h4>
+                <p class="dim">
+                    Your night ability comes from the card you were dealt. Your team comes from the card you hold at the
+                    end, so if your card was swapped you may have changed sides without knowing.
+                </p>
+            </div>
+
+            <button class="btn btn-block" @onclick="Ui.Close">Close</button>
+        </div>
+    </div>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        Ui.Changed += Refresh;
+        Client.Changed += Refresh;
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Ui.Changed -= Refresh;
+        Client.Changed -= Refresh;
+    }
+}

@@ -2,6 +2,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Nightglass.Contracts\Nightglass.Contracts.csproj" />
+    <ProjectReference Include="..\Nightglass.Web\Nightglass.Web.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.15" />
   </ItemGroup>
 
   <PropertyGroup>

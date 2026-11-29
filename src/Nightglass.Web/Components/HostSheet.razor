@@ -1,0 +1,90 @@
+@inject GameClient Client
+
+<div class="sheet-backdrop" @onclick="OnClose"></div>
+<div class="sheet" role="dialog" aria-label="Host controls">
+    <div class="grab"></div>
+    <div class="stack" style="gap:16px">
+        <h2>Host controls</h2>
+
+        @if (View.Phase is RoomPhase.Night or RoomPhase.Day or RoomPhase.Voting)
+        {
+            @if (View.Paused)
+            {
+                <button class="btn btn-primary btn-block" @onclick="() => Run(HubMethods.Unpause)">Resume</button>
+            }
+            else
+            {
+                <button class="btn btn-block" @onclick="() => Run(HubMethods.Pause)">Pause</button>
+            }
+        }
+
+        <section class="stack">
+            <h3>Players</h3>
+            <ul class="players">
+                @foreach (var p in View.Players)
+                {
+                    <li class="player @(p.Connected ? "" : "away")">
+                        <span class="dot @(p.Connected ? "" : "off")"></span>
+                        <span class="name">@p.Name</span>
+                        @if (p.Waiting) { <span class="tag">Waiting</span> }
+                        @if (p.Id != View.YouId)
+                        {
+                            <button class="btn btn-small btn-danger" @onclick="() => Client.Do(HubMethods.Kick, p.Id)">Remove</button>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+
+        @if (EmptySeats.Count > 0 && Waiting.Count > 0)
+        {
+            <section class="stack">
+                <h3>Fill an empty seat</h3>
+                @foreach (var seat in EmptySeats)
+                {
+                    <div class="row wrap">
+                        <span class="dim">@View.SeatNames[seat]'s seat →</span>
+                        @foreach (var w in Waiting)
+                        {
+                            <button class="btn btn-small" @onclick="() => Client.Do(HubMethods.HandSeat, seat, w.Id)">@w.Name</button>
+                        }
+                    </div>
+                }
+            </section>
+        }
+
+        @if (View.Phase != RoomPhase.Lobby)
+        {
+            @if (_confirmAbandon)
+            {
+                <button class="btn btn-danger btn-block" @onclick="() => Run(HubMethods.ReturnToLobby)">Yes, end this game</button>
+            }
+            else
+            {
+                <button class="btn btn-ghost btn-block" @onclick="() => _confirmAbandon = true">End game and return to lobby</button>
+            }
+        }
+
+        <button class="btn btn-block" @onclick="OnClose">Close</button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private bool _confirmAbandon;
+
+    private List<PlayerSummary> Waiting => View.Players.Where(p => p.Waiting && !p.IsBot).ToList();
+
+    /// <summary>Seats in the running game whose player was removed or has dropped off.</summary>
+    private List<int> EmptySeats =>
+        Enumerable.Range(0, View.SeatNames.Count)
+            .Where(s => View.Players.FirstOrDefault(p => p.Seat == s) is not { Connected: true })
+            .ToList();
+
+    private async Task Run(string method)
+    {
+        if (await Client.Do(method)) await OnClose.InvokeAsync();
+    }
+}

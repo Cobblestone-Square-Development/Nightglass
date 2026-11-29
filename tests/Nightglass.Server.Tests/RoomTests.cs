@@ -331,6 +331,21 @@ public class RoomTests
     }
 
     [Fact]
+    public void Leaving_removes_you_between_games_but_not_mid_game()
+    {
+        var (host, b, c) = ThreeHumans();
+        Ok(_room.Leave(c));
+        Assert.Equal(2, _room.ViewFor(host).Players.Count);
+        Ok(_room.Leave(host));
+        Assert.True(_room.ViewFor(b).YouAreHost);
+
+        Join("Dee");
+        Join("Eve");
+        Ok(_room.StartGame(b));
+        Assert.NotNull(_room.Leave(b));
+    }
+
+    [Fact]
     public void Bots_are_refused_unless_enabled()
     {
         var room = new Room("NOPE", _time, new RoomOptions { AllowBots = false });

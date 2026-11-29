@@ -1,0 +1,17 @@
+@inject UiState Ui
+
+<button type="button" class="chip @Text.TeamClass(Role) @(Mark ? "mark" : "")" @onclick="() => Ui.Inspect(Role)"
+        aria-label="@($"{Text.Name(Role)} rules")">
+    <RoleIcon Role="Role" />
+    <span>@Text.Name(Role)</span>
+    @if (Count > 1)
+    {
+        <span class="count">×@Count</span>
+    }
+</button>
+
+@code {
+    [Parameter, EditorRequired] public RoleId Role { get; set; }
+    [Parameter] public int Count { get; set; } = 1;
+    [Parameter] public bool Mark { get; set; }
+}

@@ -99,3 +99,33 @@ public static class HubSettings
         options.Converters.Add(new JsonStringEnumConverter());
     }
 }
+
+/// <summary>Hub method names, so client calls can't drift from the server (a test checks they all exist).</summary>
+public static class HubMethods
+{
+    public const string CreateRoom = nameof(CreateRoom);
+    public const string JoinRoom = nameof(JoinRoom);
+    public const string Rejoin = nameof(Rejoin);
+    public const string WatchTable = nameof(WatchTable);
+    public const string Leave = nameof(Leave);
+    public const string ChoosePlayers = nameof(ChoosePlayers);
+    public const string ChooseCenter = nameof(ChooseCenter);
+    public const string PickpocketDecide = nameof(PickpocketDecide);
+    public const string Acknowledge = nameof(Acknowledge);
+    public const string Pass = nameof(Pass);
+    public const string SelectVote = nameof(SelectVote);
+    public const string LockVote = nameof(LockVote);
+    public const string SetRoster = nameof(SetRoster);
+    public const string SetDaySeconds = nameof(SetDaySeconds);
+    public const string MoveSeat = nameof(MoveSeat);
+    public const string AddBots = nameof(AddBots);
+    public const string TransferHost = nameof(TransferHost);
+    public const string HandSeat = nameof(HandSeat);
+    public const string Kick = nameof(Kick);
+    public const string StartGame = nameof(StartGame);
+    public const string ReturnToLobby = nameof(ReturnToLobby);
+    public const string Pause = nameof(Pause);
+    public const string Unpause = nameof(Unpause);
+    public const string ForceStep = nameof(ForceStep);
+    public const string StartVotingNow = nameof(StartVotingNow);
+}

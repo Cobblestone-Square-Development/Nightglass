@@ -315,8 +315,11 @@ Dockerfile
    `GameHub` is a thin transport; `RoomTicker` drives timers/bots every 250ms.
    Every change pushes each client a full `PlayerView`/`TableView`
    (`Nightglass.Contracts`); there are no deltas to get out of sync.
-3. **Phone UI**: join → lobby → reveal → night (with decoys) → day → vote →
-   result.
+3. ✅ **Phone UI** (Blazor WebAssembly, hosted by the server): join → lobby →
+   reveal → night (with decoys) → day → vote → result, role panels, host sheet,
+   auto-reconnect + rejoin token. Verified end to end in a headless phone browser.
+   Known trade-off: in the Werewolf step a lone wolf (center pick) and paired
+   wolves (acknowledge) have different screens; the decoy can only match one.
 4. **Table screen** + vote reveal and death-chain animations.
 5. **Review**: card table, "what I knew", replay, share image.
 6. **Polish**: setup presets and validation, visual pass, Docker, deploy guide.

@@ -1,0 +1,48 @@
+@inject GameClient Client
+
+<div class="screen">
+    <div class="center stack" style="gap:6px">
+        <div class="eyebrow">Vote</div>
+        <h2>Who do you kill?</h2>
+        <CountdownTimer Countdown="View.Countdown" Small="true" UrgentMs="5_000" />
+    </div>
+
+    <div class="choices">
+        @for (var seat = 0; seat < View.SeatNames.Count; seat++)
+        {
+            var s = seat;
+            if (s == View.YourSeat) continue;
+            <button class="choice @(IsSelected(VoteChoice.For(s)) ? "selected" : "")" disabled="@View.YourVoteLocked"
+                    @onclick="() => Select(VoteChoice.For(s))">@View.SeatNames[s]</button>
+        }
+        <button class="choice wide @(IsSelected(VoteChoice.NoOne) ? "selected" : "")" disabled="@View.YourVoteLocked"
+                @onclick="() => Select(VoteChoice.NoOne)">No one</button>
+    </div>
+
+    <div class="screen-bottom">
+        <div class="lock-meter" aria-label="@View.LockedCount of @View.SeatNames.Count locked">
+            @for (var i = 0; i < View.SeatNames.Count; i++)
+            {
+                <span class="@(i < View.LockedCount ? "on" : "")"></span>
+            }
+        </div>
+        @if (View.YourVoteLocked)
+        {
+            <p class="center dim">Locked in. Waiting for the others…</p>
+        }
+        else
+        {
+            <button class="btn btn-primary btn-block" disabled="@(View.YourVote is not { Kind: not VoteKind.Abstain })"
+                    @onclick="() => Client.Do(HubMethods.LockVote)">Lock my vote</button>
+            <p class="center faint small">When time runs out, your current choice locks automatically.</p>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+
+    private bool IsSelected(VoteChoice choice) => View.YourVote == choice;
+
+    private Task Select(VoteChoice choice) => Client.Do(HubMethods.SelectVote, choice);
+}
