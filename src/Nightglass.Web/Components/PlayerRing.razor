@@ -1,0 +1,31 @@
+@* Players seated around an ellipse, in seating order, like the real table. *@
+<div class="ring @Class">
+    @if (ChildContent is not null)
+    {
+        <div class="ring-center">@ChildContent</div>
+    }
+    @for (var i = 0; i < Names.Count; i++)
+    {
+        var seat = i;
+        var angle = -Math.PI / 2 + 2 * Math.PI * seat / Names.Count;
+        var x = 50 + 44 * Math.Cos(angle);
+        var y = 50 + 40 * Math.Sin(angle);
+        <div class="seat @(SeatClass?.Invoke(seat))" style="left:@Pct(x);top:@Pct(y)">
+            <div class="seat-name">@Names[seat]</div>
+            @if (Badge?.Invoke(seat) is { } badge)
+            {
+                <div class="seat-badge">@badge</div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<string> Names { get; set; } = [];
+    [Parameter] public Func<int, RenderFragment?>? Badge { get; set; }
+    [Parameter] public Func<int, string?>? SeatClass { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    private static string Pct(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
+}

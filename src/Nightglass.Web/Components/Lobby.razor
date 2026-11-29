@@ -7,6 +7,31 @@
         <div class="eyebrow">Room code</div>
         <div class="letters">@View.RoomCode</div>
         <button class="btn btn-ghost btn-small" @onclick="Share">@(_shared ? "Link copied" : "Share invite link")</button>
+        @if (View.YouAreHost)
+        {
+            <details class="tv-pair">
+                <summary>Show on a TV</summary>
+                <div class="stack">
+                    <p class="dim small">
+                        On the TV device (a Mac or iPad mirrored to an Apple TV, a laptop, or a smart-TV browser) open
+                        <strong>@Host/tv</strong> and enter the code it shows. Paired TVs follow whichever room you host.
+                    </p>
+                    <form class="row" @onsubmit="Pair" @onsubmit:preventDefault>
+                        <input class="input input-code" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="0000"
+                               aria-label="TV code" @bind="_tvCode" @bind:event="oninput" />
+                        <button class="btn btn-primary" type="submit" disabled="@(_tvCode.Trim().Length != 4)">Pair</button>
+                    </form>
+                    @if (_tvStatus is not null)
+                    {
+                        <p class="small tv-status">@_tvStatus</p>
+                    }
+                    <p class="faint small">
+                        Just this room instead? Open <a href="@($"/table/{View.RoomCode}")" target="_blank" style="color:var(--moon)">@TableUrl</a>.
+                        <button type="button" class="link" @onclick="Unpair">Unpair all TVs</button>
+                    </p>
+                </div>
+            </details>
+        }
     </div>
 
     <section class="stack">
@@ -139,6 +164,26 @@
 
     private string? _menuFor;
     private bool _shared;
+    private string _tvCode = "";
+    private string? _tvStatus;
+
+    private string Host => new Uri(Nav.BaseUri).Authority;
+
+    private async Task Pair()
+    {
+        if (await Client.PairScreen(_tvCode))
+        {
+            _tvStatus = "TV paired. It's showing this room now.";
+            _tvCode = "";
+        }
+    }
+
+    private async Task Unpair()
+    {
+        if (await Client.UnpairScreens()) _tvStatus = "All TVs unpaired.";
+    }
+
+    private string TableUrl => $"{new Uri(Nav.BaseUri).Authority}/table/{View.RoomCode}";
 
     private bool HasErrors => View.SetupIssues.Any(i => i.Severity == IssueSeverity.Error);
 

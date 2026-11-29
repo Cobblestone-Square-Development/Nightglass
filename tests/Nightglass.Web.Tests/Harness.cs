@@ -24,7 +24,39 @@ public sealed class RoomClient(Room room, string playerId, NavigationManager nav
     public List<string> Calls { get; } = [];
     public string PlayerId => playerId;
 
-    public void Sync() => Accept(room.ViewFor(playerId));
+    /// <summary>When true this client is the shared table screen, not a player's phone.</summary>
+    public bool AsTable { get; set; }
+
+    public void Sync()
+    {
+        if (AsTable) AcceptTable(room.TableViewNow());
+        else Accept(room.ViewFor(playerId));
+    }
+
+    /// <summary>Background calls (announcing to paired TVs), recorded rather than sent.</summary>
+    public List<string> Background { get; } = [];
+
+    protected override Task<string?> Send(string method, params object?[] args)
+    {
+        Background.Add(method);
+        return Task.FromResult<string?>(null);
+    }
+
+    /// <summary>Pretend to be a TV that the server says is in this state.</summary>
+    public void ShowScreen(ScreenView view, bool withTable)
+    {
+        AcceptScreen(view);
+        if (withTable) AcceptTable(room.TableViewNow());
+    }
+
+    public override Task<string?> WatchScreen() => Task.FromResult<string?>(null);
+
+    public override Task<string?> WatchTable(string code)
+    {
+        AsTable = true;
+        Sync();
+        return Task.FromResult<string?>(null);
+    }
 
     public override Task<bool> Do(string method, params object?[] args)
     {
@@ -87,6 +119,7 @@ public sealed class Table : BunitContext
 
         Services.AddSingleton<UiState>();
         var playerId = Ids[me];
+        Services.AddSingleton(sp => new Storage(sp.GetRequiredService<IJSRuntime>()));
         Services.AddSingleton<GameClient>(sp =>
             new RoomClient(Room, playerId, sp.GetRequiredService<NavigationManager>(), sp.GetRequiredService<IJSRuntime>()));
     }
@@ -101,6 +134,13 @@ public sealed class Table : BunitContext
     {
         Client.Sync();
         return Render<RoomPage>(p => p.Add(x => x.Code, "TEST"));
+    }
+
+    public IRenderedComponent<TablePage> RenderTable()
+    {
+        Client.AsTable = true;
+        Client.Sync();
+        return Render<TablePage>(p => p.Add(x => x.Code, "TEST"));
     }
 
     public PlayerView View => Room.ViewFor(Ids[Me]);

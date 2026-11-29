@@ -25,6 +25,8 @@ public class GameClient(NavigationManager nav, Storage storage, IJSRuntime js) :
 
     public PlayerView? View { get; private set; }
     public TableView? Table { get; private set; }
+    /// <summary>Set when this device is a TV at /tv.</summary>
+    public ScreenView? Screen { get; private set; }
     public LinkState State { get; private set; } = LinkState.Offline;
     public string? KickedReason { get; private set; }
     public Session? Session { get; private set; }
@@ -53,6 +55,7 @@ public class GameClient(NavigationManager nav, Storage storage, IJSRuntime js) :
                     .Build();
                 _hub.On<PlayerView>(nameof(IGameClient.View), OnView);
                 _hub.On<TableView>(nameof(IGameClient.Table), OnTable);
+                _hub.On<ScreenView>(nameof(IGameClient.Screen), OnScreen);
                 _hub.On<string>(nameof(IGameClient.Kicked), OnKicked);
                 _hub.Reconnecting += _ => { SetState(LinkState.Reconnecting); return Task.CompletedTask; };
                 _hub.Reconnected += async _ => { SetState(LinkState.Online); await Rebind(); };
@@ -113,7 +116,10 @@ public class GameClient(NavigationManager nav, Storage storage, IJSRuntime js) :
 
     private async Task Rebind()
     {
-        if (Table is not null && _tableCode is { } code)
+        _announcedRoom = null; // the server may have restarted and forgotten which room our TVs follow
+        if (_screenMode)
+            await WatchScreen();
+        else if (Table is not null && _tableCode is { } code)
             await WatchTable(code);
         else if (Session is { } s)
             await Rejoin(s.Code);
@@ -128,6 +134,8 @@ public class GameClient(NavigationManager nav, Storage storage, IJSRuntime js) :
     /// <summary>Accept a new view (from the server, or from a test double).</summary>
     protected void Accept(PlayerView view) => OnView(view);
 
+    protected void AcceptTable(TableView view) => OnTable(view);
+
     protected void ReportError(string error) => Error?.Invoke(error);
 
     private void OnView(PlayerView view)
@@ -135,6 +143,87 @@ public class GameClient(NavigationManager nav, Storage storage, IJSRuntime js) :
         ClockOffsetMs = view.ServerNowMs - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         View = view;
         Changed?.Invoke();
+        if (view.YouAreHost && view.RoomCode != _announcedRoom)
+        {
+            _announcedRoom = view.RoomCode;
+            _ = AnnounceToScreens();
+        }
+    }
+
+    // ── TVs ──────────────────────────────────────────────────────────────
+
+    private string? _announcedRoom;
+    private bool _screenMode;
+
+    /// <summary>Tell TVs paired to this phone to show the room it's hosting (harmless if there are none).</summary>
+    private async Task AnnounceToScreens()
+    {
+        try
+        {
+            await Send(HubMethods.ShowOnScreens, await storage.OwnerKey());
+        }
+        catch
+        {
+            // best effort; retried after the next reconnect
+        }
+    }
+
+    /// <summary>Invoke without surfacing errors to the UI.</summary>
+    protected virtual async Task<string?> Send(string method, params object?[] args) =>
+        await (await Hub()).InvokeCoreAsync<string?>(method, args);
+
+    /// <summary>On the TV: connect as a screen, remembering any earlier pairing.</summary>
+    public virtual async Task<string?> WatchScreen()
+    {
+        _screenMode = true;
+        try
+        {
+            var hub = await Hub();
+            OnScreen(await hub.InvokeAsync<ScreenView>(HubMethods.WatchScreen, await storage.LoadScreenOwner()));
+            return null;
+        }
+        catch (Exception e)
+        {
+            return $"Can't reach the server ({e.Message}).";
+        }
+    }
+
+    /// <summary>On the TV: forget the pairing and show a fresh code.</summary>
+    public async Task ForgetScreen()
+    {
+        await storage.SaveScreenOwner(null);
+        Table = null;
+        await WatchScreen();
+    }
+
+    /// <summary>On the host's phone: pair with the TV showing <paramref name="code"/>.</summary>
+    public async Task<bool> PairScreen(string code) =>
+        await Do(HubMethods.PairScreen, code.Trim(), await storage.OwnerKey());
+
+    /// <summary>On the host's phone: unpair every TV, including ones that are switched off right now.</summary>
+    public async Task<bool> UnpairScreens()
+    {
+        if (!await Do(HubMethods.UnpairScreens, await storage.OwnerKey())) return false;
+        await storage.RotateOwnerKey();
+        _announcedRoom = null;
+        return true;
+    }
+
+    protected void AcceptScreen(ScreenView view) => OnScreen(view);
+
+    private async void OnScreen(ScreenView view)
+    {
+        Screen = view;
+        if (view.RoomCode is null || view.RoomCode != Table?.RoomCode) Table = null;
+        Changed?.Invoke();
+        try
+        {
+            if (view.OwnerId != await storage.LoadScreenOwner()) await storage.SaveScreenOwner(view.OwnerId);
+        }
+        catch
+        {
+            // storage unavailable (private mode): pairing just won't survive a reload
+        }
     }
 
     private void OnTable(TableView view)
@@ -174,7 +263,7 @@ public class GameClient(NavigationManager nav, Storage storage, IJSRuntime js) :
 
     private string? _tableCode;
 
-    public async Task<string?> WatchTable(string code)
+    public virtual async Task<string?> WatchTable(string code)
     {
         _tableCode = code;
         try

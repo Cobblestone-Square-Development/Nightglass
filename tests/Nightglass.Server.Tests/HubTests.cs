@@ -113,6 +113,62 @@ public class HubTests(WebApplicationFactory<Program> factory) : IClassFixture<We
     }
 
     [Fact]
+    public async Task Tv_pairs_with_the_host_and_follows_their_rooms()
+    {
+        await using var tv = await Connect();
+        var screens = new ConcurrentQueue<ScreenView>();
+        var tables = new ConcurrentQueue<TableView>();
+        tv.Connection.On<ScreenView>(nameof(IGameClient.Screen), screens.Enqueue);
+        tv.Connection.On<TableView>(nameof(IGameClient.Table), tables.Enqueue);
+
+        var first = await tv.Connection.InvokeAsync<ScreenView>("WatchScreen", (string?)null);
+        Assert.Matches("^[0-9]{4}$", first.PairCode!);
+
+        await using var host = await Connect();
+        var room = await host.Connection.InvokeAsync<JoinResult>("CreateRoom", "Ana");
+        const string key = "host-phone-secret-0123456789";
+        Assert.NotNull(await host.Connection.InvokeAsync<string?>("PairScreen", "abcd", key));
+        Assert.Null(await host.Connection.InvokeAsync<string?>("PairScreen", first.PairCode, key));
+
+        async Task Until(Func<bool> condition)
+        {
+            for (var i = 0; i < 100 && !condition(); i++) await Task.Delay(50);
+            Assert.True(condition());
+        }
+        await Until(() => screens.LastOrDefault()?.RoomCode == room.RoomCode);
+        await Until(() => tables.LastOrDefault()?.RoomCode == room.RoomCode);
+        var ownerId = screens.Last().OwnerId;
+        Assert.NotNull(ownerId);
+
+        // The host starts another room: the TV follows.
+        await using var host2 = await Connect();
+        var next = await host2.Connection.InvokeAsync<JoinResult>("CreateRoom", "Ana");
+        Assert.Null(await host2.Connection.InvokeAsync<string?>("ShowOnScreens", key));
+        await Until(() => tables.LastOrDefault()?.RoomCode == next.RoomCode);
+
+        // A TV reloading with its saved owner id lands straight in the current room.
+        await using var tvAgain = await Connect();
+        var resumed = await tvAgain.Connection.InvokeAsync<ScreenView>("WatchScreen", ownerId);
+        Assert.Equal(next.RoomCode, resumed.RoomCode);
+
+        // A non-host can't redirect TVs.
+        await using var guest = await Connect();
+        await guest.Connection.InvokeAsync<JoinResult>("JoinRoom", next.RoomCode, "Ben");
+        Assert.NotNull(await guest.Connection.InvokeAsync<string?>("ShowOnScreens", "guest-secret-key-0123456789"));
+    }
+
+    [Fact]
+    public async Task Qr_code_is_an_svg_of_the_join_link()
+    {
+        var http = factory.CreateClient();
+        var ok = await http.GetAsync("/qr/ABCD.svg");
+        ok.EnsureSuccessStatusCode();
+        Assert.Equal("image/svg+xml", ok.Content.Headers.ContentType!.MediaType);
+        Assert.Contains("<svg", await ok.Content.ReadAsStringAsync());
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await http.GetAsync("/qr/AB1.svg")).StatusCode);
+    }
+
+    [Fact]
     public async Task Health_endpoint_responds()
     {
         var response = await factory.CreateClient().GetAsync("/health");

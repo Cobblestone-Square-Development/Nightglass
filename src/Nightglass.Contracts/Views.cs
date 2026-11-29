@@ -34,7 +34,8 @@ public sealed record ResultInfo(
     Outcome Outcome,
     IReadOnlyList<ReviewRow> Table,
     IReadOnlyList<ReviewFrame> Frames,
-    IReadOnlyList<IReadOnlyList<GameEvent>> KnewBySeat);
+    IReadOnlyList<IReadOnlyList<GameEvent>> KnewBySeat,
+    IReadOnlyList<PlayerDied> Deaths);
 
 /// <summary>Everything one phone may know, pushed after every change. Never contains other players' secrets.</summary>
 public sealed record PlayerView(
@@ -78,13 +79,18 @@ public sealed record TableView(
     IReadOnlyList<string> SeatNames,
     StepInfo? Step,
     int LockedCount,
+    IReadOnlyList<int> LockedSeats,
     ResultInfo? Result);
 
 /// <summary>Messages the server pushes to clients.</summary>
+/// <summary>What a TV at /tv shows: a pairing code until a phone pairs with it, then the room its owner hosts.</summary>
+public sealed record ScreenView(string? PairCode, string? OwnerId, string? RoomCode);
+
 public interface IGameClient
 {
     Task View(PlayerView view);
     Task Table(TableView view);
+    Task Screen(ScreenView view);
     Task Kicked(string reason);
 }
 
@@ -107,6 +113,10 @@ public static class HubMethods
     public const string JoinRoom = nameof(JoinRoom);
     public const string Rejoin = nameof(Rejoin);
     public const string WatchTable = nameof(WatchTable);
+    public const string WatchScreen = nameof(WatchScreen);
+    public const string PairScreen = nameof(PairScreen);
+    public const string ShowOnScreens = nameof(ShowOnScreens);
+    public const string UnpairScreens = nameof(UnpairScreens);
     public const string Leave = nameof(Leave);
     public const string ChoosePlayers = nameof(ChoosePlayers);
     public const string ChooseCenter = nameof(ChooseCenter);

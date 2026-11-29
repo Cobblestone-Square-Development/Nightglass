@@ -25,7 +25,8 @@ Ideas that came up during design and are deliberately out of v1. See
 - **Tutorial / first-game mode** for new players.
 - **Audio narration**, ambient night sounds.
 - **Haptics** (vibrate on your night turn).
-- **Screen wake lock** during a game.
+- **Screen wake lock on phones** during a game (the table screen / TV already
+  keeps itself awake).
 - **Accessibility pass**: colour-blind palettes, large-text mode.
 - **Localisation** (languages other than English).
 - **Role illustrations** (commissioned or supplied art) replacing typographic
@@ -33,3 +34,15 @@ Ideas that came up during design and are deliberately out of v1. See
 - **Remote play** support (voice-chat groups): would need rethinking the
   table screen and the decoy design.
 - **Bots as a player-facing feature** (fill seats), beyond dev-only.
+
+## TV
+- **Native TV apps** (Apple TV / tvOS, Android TV / Google TV, Samsung Tizen,
+  LG webOS) so the table screen runs on the TV itself with no second device.
+  tvOS has no web view, so an Apple TV app means a separate native UI (Swift or
+  .NET for tvOS) rendering the same `TableView` / `ScreenView` contracts over
+  SignalR. Pairing would reuse the existing `/tv` code flow.
+- **Chromecast / AirPlay sender** from the host's phone (cast the table screen
+  directly instead of mirroring a second device).
+- **Pairing survives a server restart** fully: TVs already remember their
+  pairing, but which room the host is in is in memory (the phone re-announces
+  on reconnect, so this mostly heals itself).

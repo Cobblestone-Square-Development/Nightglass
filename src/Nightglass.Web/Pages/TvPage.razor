@@ -1,0 +1,71 @@
+@page "/tv"
+@layout TableLayout
+@implements IDisposable
+@inject GameClient Client
+@inject Storage Storage
+@inject NavigationManager Nav
+
+@if (_error is not null)
+{
+    <div class="table-empty">
+        <h1>Can't reach Nightglass</h1>
+        <p class="dim">@_error</p>
+        <p class="dim">It will keep trying. Check the server is running.</p>
+    </div>
+}
+else if (Client.Screen is not { } screen)
+{
+    <div class="boot"><div class="boot-moon"></div><div class="boot-sub">Setting up the TV…</div></div>
+}
+else if (screen.OwnerId is null)
+{
+    <div class="tv-pair-screen">
+        <div class="moon"></div>
+        <div class="eyebrow">Pair this TV</div>
+        <div class="pair-code">@string.Join(" ", (screen.PairCode ?? "").ToCharArray())</div>
+        <ol class="pair-steps">
+            <li>On your phone, host a game at <strong>@Host</strong>.</li>
+            <li>In the lobby, open <strong>Show on a TV</strong> and enter this code.</li>
+        </ol>
+        <p class="faint">After that, this TV shows whichever room you host, every time.</p>
+        <button class="btn btn-ghost btn-small" @onclick="UseAsPhone">Use this device as a phone instead</button>
+    </div>
+}
+else if (Client.Table is { } table && table.RoomCode == screen.RoomCode)
+{
+    <TableScreen View="table" />
+}
+else
+{
+    <div class="tv-pair-screen">
+        <div class="moon"></div>
+        <h1>Waiting for a game</h1>
+        <p class="dim">This TV is paired. Host a room on your phone and it appears here.</p>
+        <button class="btn btn-ghost btn-small" @onclick="Forget">Unpair this TV</button>
+    </div>
+}
+
+@code {
+    private string? _error;
+
+    private string Host => new Uri(Nav.BaseUri).Authority;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Client.Changed += Refresh;
+        await Storage.SetIsTv(true);
+        _error = await Client.WatchScreen();
+    }
+
+    private async Task Forget() => await Client.ForgetScreen();
+
+    private async Task UseAsPhone()
+    {
+        await Storage.SetIsTv(false);
+        Nav.NavigateTo("/", forceLoad: true);
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Client.Changed -= Refresh;
+}

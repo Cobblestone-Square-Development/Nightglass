@@ -326,7 +326,7 @@ Dockerfile
    `Room` (no network) with a known deal: one test per role, the Mimic copying
    every role, day/vote/results, and a check that every private event has
    wording. New UI bugs get a regression test here first.
-4. **Table screen** + vote reveal and death-chain animations.
+4. ✅ **Table screen** _(built: `/table/{code}`: join QR served by the server at `/qr/{code}.svg`, seats ring, night step + sinking moon, day timer + roster + night order, live lock-in ticks without revealing votes, dawn reveal in beats: votes → tally → deaths incl. Hunter chain → verdict → final cards, with Skip; forwarded headers so QR links use the public https host behind a tunnel. **TVs**: `/tv` shows a 4-digit pairing code; the host enters it in the lobby ("Show on a TV") and the TV then follows whichever room that phone hosts, across reloads. No accounts: the phone holds a secret owner key, the TV stores only its hash; "Unpair all TVs" rotates the key. Table screens keep the display awake (Wake Lock), hide cursor/controls when idle, offer Fullscreen (or F), and the app is installable to the home screen; a device used as a TV opens straight to `/tv`.)_ + vote reveal and death-chain animations.
 5. **Review**: card table, "what I knew", replay, share image.
 6. **Polish**: setup presets and validation, visual pass, Docker, deploy guide.
 7. **Wave 2 roles**, then **wave 3**.

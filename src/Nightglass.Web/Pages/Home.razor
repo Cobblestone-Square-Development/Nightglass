@@ -63,6 +63,14 @@
     protected override async Task OnInitializedAsync()
     {
         _code = Code?.ToUpperInvariant() ?? "";
+
+        // A device set up as a TV (e.g. a home-screen app on an iPad) goes straight to the TV screen.
+        if (Code is null && await Storage.IsTv())
+        {
+            Nav.NavigateTo("/tv");
+            return;
+        }
+
         _name = await Storage.LoadName();
 
         // Back on the same phone? Put them straight back in their seat.

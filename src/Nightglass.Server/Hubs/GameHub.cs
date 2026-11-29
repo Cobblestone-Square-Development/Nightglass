@@ -9,10 +9,12 @@ namespace Nightglass.Server.Hubs;
 /// Thin transport layer: binds a connection to a room + player, forwards calls to <see cref="Room"/>, then pushes
 /// fresh views. Methods return null on success or a human-readable error.
 /// </summary>
-public sealed class GameHub(RoomManager rooms, RoomNotifier notifier) : Hub<IGameClient>
+public sealed class GameHub(RoomManager rooms, RoomNotifier notifier, ScreenRegistry screens) : Hub<IGameClient>
 {
     private const string RoomKey = "room";
     private const string PlayerKey = "player";
+    private const string PairFailsKey = "pairFails";
+    private const int MaxPairFails = 8;
 
     // ── Joining ──────────────────────────────────────────────────────────
 
@@ -46,6 +48,52 @@ public sealed class GameHub(RoomManager rooms, RoomNotifier notifier) : Hub<IGam
         return null;
     }
 
+    // ── TVs ──────────────────────────────────────────────────────────────
+
+    /// <summary>A TV at /tv connects, with the owner id it saved when it was paired (if any).</summary>
+    public async Task<ScreenView> WatchScreen(string? ownerId)
+    {
+        var view = screens.Watch(Context.ConnectionId, ownerId);
+        if (rooms.Get(view.RoomCode) is { } room)
+        {
+            room.WatchTable(Context.ConnectionId);
+            await notifier.PushAsync(room);
+        }
+        return view;
+    }
+
+    /// <summary>A phone enters the code shown on a TV. If the phone is hosting, the TV shows that room straight away.</summary>
+    public async Task<string?> PairScreen(string code, string ownerKey)
+    {
+        var fails = Context.Items[PairFailsKey] as int? ?? 0;
+        if (fails >= MaxPairFails) return "Too many wrong codes. Reload the page to try again.";
+        var hosted = TryGetPlayer(out var room, out var me) && room.IsHost(me) ? room.Code : null;
+        var (error, moves) = screens.Pair(code ?? "", ownerKey, hosted);
+        if (error is not null)
+        {
+            Context.Items[PairFailsKey] = fails + 1;
+            return error;
+        }
+        await notifier.MoveScreensAsync(moves);
+        return null;
+    }
+
+    /// <summary>The host's phone announces its room so paired TVs follow it.</summary>
+    public async Task<string?> ShowOnScreens(string ownerKey)
+    {
+        if (!ScreenRegistry.ValidOwnerKey(ownerKey)) return "Invalid key.";
+        if (!TryGetPlayer(out var room, out var me) || !room.IsHost(me)) return "Only the host's room is shown on TVs.";
+        await notifier.MoveScreensAsync(screens.Show(ownerKey, room.Code));
+        return null;
+    }
+
+    public async Task<string?> UnpairScreens(string ownerKey)
+    {
+        if (!ScreenRegistry.ValidOwnerKey(ownerKey)) return "Invalid key.";
+        await notifier.MoveScreensAsync(screens.Unpair(ownerKey));
+        return null;
+    }
+
     public async Task<string?> Leave()
     {
         if (!TryGetPlayer(out var room, out var me)) return null;
@@ -58,6 +106,8 @@ public sealed class GameHub(RoomManager rooms, RoomNotifier notifier) : Hub<IGam
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
+        if (rooms.Get(screens.Disconnect(Context.ConnectionId)) is { } watched)
+            watched.Disconnect(Context.ConnectionId);
         if (Context.Items[RoomKey] is Room room)
         {
             room.Disconnect(Context.ConnectionId);

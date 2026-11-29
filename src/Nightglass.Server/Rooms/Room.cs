@@ -139,6 +139,11 @@ public sealed class Room
         }
     }
 
+    public bool IsHost(string playerId)
+    {
+        lock (_gate) return _hostId == playerId;
+    }
+
     public bool HasMember(string playerId)
     {
         lock (_gate) return _members.Any(m => m.Id == playerId);
@@ -497,7 +502,9 @@ public sealed class Room
         return new TableView(
             Code, RoomPhaseNow, _paused, _round, Now.ToUnixTimeMilliseconds(), Summaries(), roster,
             _game?.NightPlan ?? NightOrderOf(roster), CountdownNow(), _game?.Setup.Players ?? [], StepNow(),
-            _game is { Phase: Phase.Voting or Phase.Ended } ? _game.LockedCount : 0, ResultNow());
+            _game is { Phase: Phase.Voting or Phase.Ended } ? _game.LockedCount : 0,
+            _game is { Phase: Phase.Voting } ? Enumerable.Range(0, _game.PlayerCount).Where(_game.IsLocked).ToList() : [],
+            ResultNow());
     }
 
     private RoomPhase RoomPhaseNow => _game?.Phase switch
@@ -541,7 +548,8 @@ public sealed class Room
             outcome,
             Review.Table(_game),
             Review.NightFrames(_game),
-            Enumerable.Range(0, _game.PlayerCount).Select(s => Review.WhatTheyKnew(_game, s)).ToList());
+            Enumerable.Range(0, _game.PlayerCount).Select(s => Review.WhatTheyKnew(_game, s)).ToList(),
+            _game.Events.OfType<PlayerDied>().ToList());
     }
 
     // ── Internals ────────────────────────────────────────────────────────

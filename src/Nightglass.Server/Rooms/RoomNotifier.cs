@@ -5,8 +5,21 @@ using Nightglass.Server.Hubs;
 namespace Nightglass.Server.Rooms;
 
 /// <summary>Pushes every connected client its own view of a room. Views are built under the room lock and sent outside it.</summary>
-public sealed class RoomNotifier(IHubContext<GameHub, IGameClient> hub, ILogger<RoomNotifier> log)
+public sealed class RoomNotifier(IHubContext<GameHub, IGameClient> hub, RoomManager rooms, ILogger<RoomNotifier> log)
 {
+    /// <summary>Re-point TVs at their owner's room and send them the new state.</summary>
+    public async Task MoveScreensAsync(IReadOnlyList<ScreenRegistry.Move> moves)
+    {
+        var touched = new HashSet<Room>();
+        foreach (var move in moves)
+        {
+            if (rooms.Get(move.From) is { } from) { from.Disconnect(move.Connection); touched.Add(from); }
+            if (rooms.Get(move.To) is { } to) { to.WatchTable(move.Connection); touched.Add(to); }
+            await hub.Clients.Client(move.Connection).Screen(move.View);
+        }
+        foreach (var room in touched) await PushAsync(room);
+    }
+
     public async Task PushAsync(Room room)
     {
         var snapshot = room.TakeSnapshot();

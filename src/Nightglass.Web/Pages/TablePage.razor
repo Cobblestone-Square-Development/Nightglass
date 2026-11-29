@@ -1,0 +1,38 @@
+@page "/table/{Code}"
+@layout TableLayout
+@implements IDisposable
+@inject GameClient Client
+
+@if (_error is not null)
+{
+    <div class="table-empty">
+        <h1>@_error</h1>
+        <p class="dim">Check the room code and reload.</p>
+    </div>
+}
+else if (View is null)
+{
+    <div class="boot"><div class="boot-moon"></div><div class="boot-sub">Opening the table…</div></div>
+}
+else
+{
+    <TableScreen View="View" />
+}
+
+@code {
+    [Parameter] public string Code { get; set; } = "";
+
+    private string? _error;
+
+    private TableView? View => Client.Table is { } v && v.RoomCode.Equals(Code, StringComparison.OrdinalIgnoreCase) ? v : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Client.Changed += Refresh;
+        _error = await Client.WatchTable(Code.ToUpperInvariant());
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Client.Changed -= Refresh;
+}

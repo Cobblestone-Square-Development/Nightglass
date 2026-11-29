@@ -1,0 +1,141 @@
+@implements IDisposable
+
+@* The dawn reveal for the table screen: votes one by one, the tally, the deaths (and any Hunter chain),
+   the verdict, then everyone's final card. Each beat waits a moment; "Skip" shows everything. *@
+
+<div class="reveal-stage">
+    <div class="reveal-votes">
+        <div class="eyebrow">The votes</div>
+        @for (var i = 0; i < Rows.Count; i++)
+        {
+            var row = Rows[i];
+            <div class="vote-line @(i < _stage ? "shown" : "")">
+                <span class="from">@row.Name</span>
+                <span class="arrow">→</span>
+                <span class="to">@VoteTarget(row.Vote)</span>
+            </div>
+        }
+    </div>
+
+    <div class="reveal-side">
+        @if (_stage >= TallyStage)
+        {
+            <div class="tally">
+                @foreach (var (label, count) in Tally)
+                {
+                    <div class="tally-row">
+                        <span>@label</span>
+                        <span class="bar" style="width:@(count * 100 / Math.Max(1, MaxVotes))%"></span>
+                        <span class="num">@count</span>
+                    </div>
+                }
+            </div>
+        }
+
+        @for (var d = 0; d < Result.Deaths.Count; d++)
+        {
+            if (_stage < DeathStage + d) break;
+            var death = Result.Deaths[d];
+            var final = Result.Outcome.FinalPlayerRoles[death.Seat];
+            <div class="death @Text.TeamClass(final)">
+                <span class="skull">☠</span>
+                <span>
+                    <strong>@Names[death.Seat]</strong>
+                    @(death.Cause == DeathCause.Hunter ? $" is taken down by the Hunter, {Names[death.CausedBy!.Value]}" : " dies")
+                    and was <RoleChip Role="final" />
+                </span>
+            </div>
+        }
+        @if (Result.Deaths.Count == 0 && _stage >= DeathStage)
+        {
+            <div class="death"><span>Nobody dies.</span></div>
+        }
+
+        @if (_stage >= VerdictStage)
+        {
+            <div class="table-verdict">@Text.Winners(Result.Outcome.WinningTeams)</div>
+        }
+    </div>
+</div>
+
+@if (_stage >= CardsStage)
+{
+    <div class="final-cards">
+        @foreach (var row in Rows)
+        {
+            <div class="final-card @Text.TeamClass(row.Final) @(row.Won ? "won" : "") @(row.Died ? "dead" : "")">
+                <div class="who">@row.Name</div>
+                <RoleIcon Role="row.Final" />
+                <div class="role">@Text.Name(row.Final)</div>
+                @if (row.Final != row.Starting)
+                {
+                    <div class="was">was @Text.Name(row.Starting)</div>
+                }
+            </div>
+        }
+        <div class="final-card center-cards">
+            <div class="who">Center</div>
+            <div class="role small">@string.Join(" · ", Result.Outcome.FinalCenterRoles.Select(Text.Name))</div>
+        </div>
+    </div>
+}
+
+@if (_stage < CardsStage)
+{
+    <button class="btn btn-ghost btn-small skip" @onclick="SkipAll">Skip</button>
+}
+
+@code {
+    [Parameter, EditorRequired] public ResultInfo Result { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<string> Names { get; set; } = [];
+    /// <summary>Delay between beats; tests set 0 to show everything at once.</summary>
+    [Parameter] public int BeatMs { get; set; } = 900;
+
+    private int _stage;
+    private Timer? _timer;
+
+    private IReadOnlyList<ReviewRow> Rows => Result.Table;
+    private int TallyStage => Rows.Count + 1;
+    private int DeathStage => TallyStage + 1;
+    private int VerdictStage => DeathStage + Math.Max(1, Result.Deaths.Count);
+    private int CardsStage => VerdictStage + 1;
+
+    private List<(string Label, int Count)> Tally =>
+        Rows.Where(r => r.Vote.Kind != VoteKind.Abstain)
+            .GroupBy(r => r.Vote)
+            .Select(g => (VoteTarget(g.Key), g.Count()))
+            .OrderByDescending(t => t.Item2)
+            .ToList();
+
+    private int MaxVotes => Tally.Count == 0 ? 0 : Tally.Max(t => t.Count);
+
+    private string VoteTarget(VoteChoice vote) => vote.Kind switch
+    {
+        VoteKind.Player => Names[vote.Seat],
+        VoteKind.NoOne => "No one",
+        _ => "(no vote)",
+    };
+
+    protected override void OnInitialized()
+    {
+        if (BeatMs <= 0)
+        {
+            _stage = CardsStage;
+            return;
+        }
+        _timer = new Timer(_ => InvokeAsync(() =>
+        {
+            if (_stage >= CardsStage) { _timer?.Dispose(); return; }
+            _stage++;
+            StateHasChanged();
+        }), null, BeatMs, BeatMs);
+    }
+
+    private void SkipAll()
+    {
+        _timer?.Dispose();
+        _stage = CardsStage;
+    }
+
+    public void Dispose() => _timer?.Dispose();
+}

@@ -1,0 +1,124 @@
+@inject GameClient Client
+@inject NavigationManager Nav
+
+@* The shared table screen for a room: used by /table/{code} and by a paired TV at /tv. *@
+<header class="table-head">
+    <span class="code">@View.RoomCode</span>
+    <span class="phase">@PhaseLabel</span>
+    <span class="spacer"></span>
+    @if (View.Paused) { <span class="badge">Paused</span> }
+    @if (Client.State != LinkState.Online) { <span class="badge">Reconnecting…</span> }
+</header>
+
+@switch (View.Phase)
+{
+    case RoomPhase.Lobby:
+        <div class="table-lobby">
+            <div class="join">
+                <img class="qr" src="@($"/qr/{View.RoomCode}.svg")" alt="QR code to join room @View.RoomCode" />
+                <div class="join-text">
+                    <div class="eyebrow">Scan to join, or go to</div>
+                    <div class="url">@JoinHost/join</div>
+                    <div class="eyebrow">and enter</div>
+                    <div class="big-code">@View.RoomCode</div>
+                </div>
+            </div>
+            <div class="table-side">
+                <h2>@View.Players.Count @(View.Players.Count == 1 ? "player" : "players")</h2>
+                <PlayerRing Names="View.Players.Select(p => p.Name).ToList()"
+                            SeatClass="AwayClass" />
+                <h3>Roles</h3>
+                <RosterChips Roster="View.Roster" />
+            </div>
+        </div>
+        break;
+
+    case RoomPhase.Night:
+        <div class="table-night" style="--progress:@Progress">
+            <PlayerRing Names="View.SeatNames" Class="dim-ring">
+                <div class="night-moon"></div>
+                @if (View.Step is { } step)
+                {
+                    <div class="eyebrow">Night · @(step.Index + 1) of @step.Count</div>
+                    <h1>@Text.StepTitle(step.Role)</h1>
+                    <div class="steps big">
+                        @for (var i = 0; i < step.Count; i++)
+                        {
+                            <span class="@(i < step.Index ? "done" : i == step.Index ? "now" : "")"></span>
+                        }
+                    </div>
+                    @if (step.Overdue)
+                    {
+                        <p class="dim">Waiting on someone… (the host can skip)</p>
+                    }
+                    else
+                    {
+                        <p class="dim">Everyone: keep tapping your phone.</p>
+                    }
+                }
+            </PlayerRing>
+        </div>
+        break;
+
+    case RoomPhase.Day:
+        <div class="table-day">
+            <PlayerRing Names="View.SeatNames">
+                <div class="eyebrow">Day · talk it out</div>
+                <CountdownTimer Countdown="View.Countdown" UrgentMs="30_000" />
+            </PlayerRing>
+            <div class="table-side">
+                <h3>In this game</h3>
+                <RosterChips Roster="View.Roster" />
+                <h3>Night order</h3>
+                <NightOrderStrip Order="View.NightOrder" />
+            </div>
+        </div>
+        break;
+
+    case RoomPhase.Voting:
+        <div class="table-day">
+            <PlayerRing Names="View.SeatNames"
+                        SeatClass="LockedClass"
+                        Badge="LockedBadge">
+                <div class="eyebrow">Vote on your phones</div>
+                <CountdownTimer Countdown="View.Countdown" UrgentMs="5_000" />
+                <p class="dim">@View.LockedCount of @View.SeatNames.Count locked in</p>
+            </PlayerRing>
+            <div class="table-side">
+                <h3>In this game</h3>
+                <RosterChips Roster="View.Roster" />
+            </div>
+        </div>
+        break;
+
+    case RoomPhase.Results when View.Result is { } result:
+        <VoteReveal @key="View.Round" Result="result" Names="View.SeatNames" />
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public TableView View { get; set; } = default!;
+
+    private static readonly RenderFragment Locked = b => b.AddContent(0, "✓");
+
+    private string? AwayClass(int index) => View.Players[index].Connected ? null : "away";
+    private string? LockedClass(int seat) => View.LockedSeats.Contains(seat) ? "locked" : null;
+    private RenderFragment? LockedBadge(int seat) => View.LockedSeats.Contains(seat) ? Locked : null;
+
+    private string JoinHost => new Uri(Nav.BaseUri).Authority;
+
+    /// <summary>0 at dusk, 1 at the last step: the moon sinks as the night goes on.</summary>
+    private string Progress => View.Step is { } s && s.Count > 1
+        ? (s.Index / (double)(s.Count - 1)).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)
+        : "0";
+
+    private string PhaseLabel => View.Phase switch
+    {
+        RoomPhase.Lobby => "Gathering",
+        RoomPhase.Night => "Night",
+        RoomPhase.Day => "Day",
+        RoomPhase.Voting => "Vote",
+        RoomPhase.Results => $"Dawn · round {View.Round}",
+        _ => "",
+    };
+}

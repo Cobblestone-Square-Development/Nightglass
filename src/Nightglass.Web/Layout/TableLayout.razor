@@ -1,0 +1,36 @@
+@inherits LayoutComponentBase
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* Full-width landscape layout for a TV or laptop. Keeps the screen awake, hides the cursor when idle,
+   and offers a fullscreen button (browsers only allow fullscreen after a tap or click). *@
+<div class="table-shell">
+    @Body
+</div>
+@if (_canFullscreen)
+{
+    <div class="screen-controls">
+        <button class="btn btn-ghost btn-small" @onclick="ToggleFullscreen" title="Fullscreen (F)">⛶ Fullscreen</button>
+    </div>
+}
+<RoleSheet />
+
+@code {
+    private bool _canFullscreen;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await JS.InvokeVoidAsync("nightglass.dayMode", false);
+        _canFullscreen = await JS.InvokeAsync<bool>("nightglass.screenMode", true);
+        if (_canFullscreen) StateHasChanged();
+    }
+
+    private async Task ToggleFullscreen() => await JS.InvokeVoidAsync("nightglass.toggleFullscreen");
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await JS.InvokeVoidAsync("nightglass.screenMode", false); }
+        catch (JSDisconnectedException) { }
+    }
+}
