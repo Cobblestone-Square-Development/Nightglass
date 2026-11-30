@@ -355,7 +355,8 @@ public sealed class Game
         {
             case RoleId.Werewolf:
                 // Everyone in the step sees everyone else, so the wolves can't tell a Spy from a Werewolf.
-                foreach (var s in actors)
+                // Werewolves first, so the log (and the replay) reads "the wolves woke, and a Spy with them".
+                foreach (var s in actors.OrderBy(a => NightRole(a) == RoleId.Spy))
                 {
                     var others = actors.Where(o => o != s).Order().ToArray();
                     Emit(NightRole(s) == RoleId.Spy

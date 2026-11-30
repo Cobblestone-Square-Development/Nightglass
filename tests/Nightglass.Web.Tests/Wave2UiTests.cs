@@ -202,6 +202,20 @@ public class Wave2UiTests
     }
 
     [Fact]
+    public void Replay_shows_the_wolves_waking_before_a_spy_in_a_lower_seat()
+    {
+        using var t = new Table(0, Spy, Werewolf, Werewolf, Villager, Seer, Villager);
+        t.Start();
+        t.ToDay();
+        Assert.Null(t.Room.StartVotingNow(t.Host));
+        t.Advance(20);
+        var lines = Replay.Build(t.View.Result!, t.Names).Select(s => s.Line).ToList();
+        var wolves = lines.IndexOf("P1 and P2 woke as Werewolves and saw each other.");
+        var spy = lines.IndexOf("P0 (Spy) woke with P1 and P2, who took them for a Werewolf.");
+        Assert.True(wolves >= 0 && spy > wolves, string.Join(" / ", lines));
+    }
+
+    [Fact]
     public void Spy_rules_say_it_wakes_with_the_werewolves()
     {
         using var t = new Table(0, Werewolf, Spy, Villager, Seer, Villager, Werewolf);
