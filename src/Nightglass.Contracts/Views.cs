@@ -35,7 +35,8 @@ public sealed record ResultInfo(
     IReadOnlyList<ReviewRow> Table,
     IReadOnlyList<ReviewFrame> Frames,
     IReadOnlyList<IReadOnlyList<GameEvent>> KnewBySeat,
-    IReadOnlyList<PlayerDied> Deaths);
+    IReadOnlyList<PlayerDied> Deaths,
+    IReadOnlyList<PlayerSaved> Saves);
 
 /// <summary>Everything one phone may know, pushed after every change. Never contains other players' secrets.</summary>
 public sealed record PlayerView(

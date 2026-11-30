@@ -1,6 +1,6 @@
 @* Every role in this game's roster, grouped with counts. Tap any for its rules. *@
 <div class="row wrap">
-    @foreach (var group in Roster.GroupBy(r => r).OrderBy(g => Roles.Get(g.Key).WakeOrder ?? 99).ThenBy(g => g.Key))
+    @foreach (var group in Roster.GroupBy(r => r).OrderBy(g => Roles.SortKey(g.Key)).ThenBy(g => g.Key))
     {
         <RoleChip Role="group.Key" Count="group.Count()" Mark="group.Key == Mark" />
     }

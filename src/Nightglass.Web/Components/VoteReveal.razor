@@ -32,28 +32,33 @@
             </div>
         }
 
-        @for (var d = 0; d < Result.Deaths.Count; d++)
+        @for (var d = 0; d < Fates.Count; d++)
         {
             if (_stage < DeathStage + d) break;
-            var death = Result.Deaths[d];
+            var fate = Fates[d];
+            if (fate is PlayerSaved save)
+            {
+                <div class="death saved">
+                    <span class="skull">⛨</span>
+                    <span>@Text.Fate(save, Names).</span>
+                </div>
+                continue;
+            }
+            var death = (PlayerDied)fate;
             var final = Result.Outcome.FinalPlayerRoles[death.Seat];
             <div class="death @Text.TeamClass(final)">
                 <span class="skull">☠</span>
-                <span>
-                    <strong>@Names[death.Seat]</strong>
-                    @(death.Cause == DeathCause.Hunter ? $" is taken down by the Hunter, {Names[death.CausedBy!.Value]}" : " dies")
-                    and was <RoleChip Role="final" />
-                </span>
+                <span>@Text.Fate(death, Names) and was <RoleChip Role="final" /></span>
             </div>
         }
-        @if (Result.Deaths.Count == 0 && _stage >= DeathStage)
+        @if (Result.Deaths.Count == 0 && _stage >= DeathStage + Fates.Count)
         {
             <div class="death"><span>Nobody dies.</span></div>
         }
 
         @if (_stage >= VerdictStage)
         {
-            <div class="table-verdict">@Text.Winners(Result.Outcome.WinningTeams)</div>
+            <div class="table-verdict">@Text.Winners(Result.Outcome)</div>
         }
     </div>
 </div>
@@ -106,7 +111,8 @@
     private IReadOnlyList<ReviewRow> Rows => Result.Table;
     private int TallyStage => Rows.Count + 1;
     private int DeathStage => TallyStage + 1;
-    private int VerdictStage => DeathStage + Math.Max(1, Result.Deaths.Count);
+    private IReadOnlyList<GameEvent> Fates => Text.Fates(Result.Deaths, Result.Saves);
+    private int VerdictStage => DeathStage + Fates.Count + (Result.Deaths.Count == 0 ? 1 : 0);
     private int CardsStage => VerdictStage + 1;
 
     private List<(string Label, int Count)> Tally =>

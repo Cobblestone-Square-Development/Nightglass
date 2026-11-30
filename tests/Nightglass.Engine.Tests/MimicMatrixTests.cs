@@ -50,6 +50,7 @@ public class MimicMatrixTests
         Assert.Equal(copied, game.RoleAt(0));
 
         var def = Roles.Get(copied);
+        var stepRole = Roles.StepOf(copied); // the Spy acts in the Werewolf step
         var actedAs = new List<RoleId>();
         while (game.Phase == Phase.Night)
         {
@@ -58,7 +59,7 @@ public class MimicMatrixTests
             var step = game.CurrentStepRole!.Value;
 
             // Originals first; for card movers the Mimic waits until they're done.
-            if (step == copied && def.MovesCards)
+            if (step == stepRole && def.MovesCards)
                 Assert.True(game.GetPrompt(0)!.IsDecoy);
             for (var guard = 0; guard < 10 && !game.IsStepComplete; guard++)
                 for (var seat = 0; seat < game.PlayerCount; seat++)
@@ -66,16 +67,16 @@ public class MimicMatrixTests
                     {
                         if (seat == 0)
                         {
-                            Assert.Equal(copied, step); // the Mimic only ever acts in the copied role's step
+                            Assert.Equal(stepRole, step); // the Mimic only ever acts in the copied role's step
                             actedAs.Add(p.ActingAs!.Value);
                         }
                         game.Ok(ActionFor(game, seat));
                     }
         }
 
-        if (def.WakeOrder is null) Assert.Empty(actedAs);
+        if (stepRole is null) Assert.Empty(actedAs);
         else Assert.All(actedAs, a => Assert.Equal(copied, a));
-        if (def.WakeOrder is not null) Assert.NotEmpty(actedAs);
+        if (stepRole is not null) Assert.NotEmpty(actedAs);
         Assert.All(game.Events.OfType<CardViewed>().Where(v => v.Seat == 0), v => Assert.Equal(copied, v.ActingAs));
         Assert.All(game.Events.OfType<CardsSwapped>().Where(v => v.Seat == 0), v => Assert.Equal(copied, v.ActingAs));
 

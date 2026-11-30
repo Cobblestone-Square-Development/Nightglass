@@ -16,6 +16,13 @@ public sealed record Card(int Id, RoleId Role, RoleId? Mimicked = null)
     public RoleId Effective => Mimicked ?? Role;
 }
 
+/// <summary>Two cards the Matchmaker bound (by card id): whoever holds one at dawn dies with whoever holds the other.</summary>
+public sealed record CardBond(int CardA, int CardB)
+{
+    public bool Has(int cardId) => CardA == cardId || CardB == cardId;
+    public int Other(int cardId) => cardId == CardA ? CardB : CardA;
+}
+
 public enum VoteKind { Abstain, NoOne, Player }
 
 public readonly record struct VoteChoice(VoteKind Kind, int Seat = -1)

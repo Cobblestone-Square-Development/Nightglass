@@ -36,6 +36,7 @@ public sealed class Game
     private readonly RoleId[] _startingRoles;
     private readonly int? _mimicSeat;
     private RoleId? _mimicCopy;
+    private readonly List<CardBond> _bonds = [];
     private Step? _step;
     private VoteChoice[] _votes = [];
     private bool[] _locked = [];
@@ -71,12 +72,7 @@ public sealed class Game
         _startingRoles = _playerCards.Select(id => _cards[id].Role).ToArray();
         _mimicSeat = Array.IndexOf(_startingRoles, RoleId.Mimic) is var m and >= 0 ? m : null;
 
-        NightPlan = setup.Roster.Distinct()
-            .Select(Roles.Get)
-            .Where(r => r.WakeOrder is not null)
-            .OrderBy(r => r.WakeOrder)
-            .Select(r => r.Id)
-            .ToArray();
+        NightPlan = Roles.NightPlan(setup.Roster);
 
         Emit(new GameStarted(setup.Players.ToArray(), setup.Roster.ToArray(), seed));
         for (var seat = 0; seat < PlayerCount; seat++)
@@ -142,11 +138,13 @@ public sealed class Game
         return role switch
         {
             RoleId.Mimic => new Prompt(PromptKind.ChoosePlayers, false, role, role, Count: 1),
-            RoleId.Werewolf when step.Actors.Count() == 1 =>
+            RoleId.Werewolf when IsLoneWolf(step, seat) =>
                 new Prompt(PromptKind.ChooseCenter, false, role, role, Count: 1, CanPass: true),
-            RoleId.Werewolf => new Prompt(PromptKind.ChooseCenter, false, role, role, Count: 1, Blind: true),
-            RoleId.Henchman or RoleId.Sibling or RoleId.Sleepwalker =>
+            RoleId.Werewolf => new Prompt(PromptKind.ChooseCenter, false, role, NightRole(seat), Count: 1, Blind: true),
+            RoleId.Henchman or RoleId.Sibling or RoleId.Sleepwalker or RoleId.WolfShaman or RoleId.ApprenticeJester =>
                 new Prompt(PromptKind.Acknowledge, false, role, role),
+            RoleId.Matchmaker =>
+                new Prompt(PromptKind.ChoosePlayers, false, role, role, Count: 2, AllowSelf: true, CanPass: true),
             RoleId.Seer => new Prompt(PromptKind.ChoosePlayers, false, role, role, Count: 1, CanPass: true),
             RoleId.Gravedigger => new Prompt(PromptKind.ChooseCenter, false, role, role, Count: 2, CanPass: true),
             RoleId.Pickpocket when step.Status[seat] == ActorStatus.AwaitingDecision =>
@@ -167,7 +165,9 @@ public sealed class Game
         RoleId.Gravedigger => new Prompt(PromptKind.ChooseCenter, true, stepRole, Count: 2),
         RoleId.Meddler => new Prompt(PromptKind.ChoosePlayers, true, stepRole, Count: 2),
         RoleId.NightWatch => new Prompt(PromptKind.ChoosePlayers, true, stepRole, Count: 1, AllowSelf: true),
-        RoleId.Henchman or RoleId.Sibling or RoleId.Sleepwalker => new Prompt(PromptKind.Acknowledge, true, stepRole),
+        RoleId.Matchmaker => new Prompt(PromptKind.ChoosePlayers, true, stepRole, Count: 2, AllowSelf: true),
+        RoleId.Henchman or RoleId.Sibling or RoleId.Sleepwalker or RoleId.WolfShaman or RoleId.ApprenticeJester =>
+            new Prompt(PromptKind.Acknowledge, true, stepRole),
         _ => new Prompt(PromptKind.ChoosePlayers, true, stepRole, Count: 1),
     };
 
@@ -178,6 +178,16 @@ public sealed class Game
         // A Mimic copying a card-moving role goes after the original, so the order of moves is well defined.
         return !(seat == step.Mimic && step.MimicSeparate && !step.OriginalsDone);
     }
+
+    /// <summary>The role a seat acts as tonight: its dealt role, or what the Mimic copied.</summary>
+    private RoleId NightRole(int seat) => seat == _mimicSeat && _mimicCopy is { } copy ? copy : _startingRoles[seat];
+
+    /// <summary>A real Werewolf with nobody else in the wolf step (a Spy there means it isn't alone).</summary>
+    private bool IsLoneWolf(Step step, int seat) =>
+        step.Role == RoleId.Werewolf && step.Actors.Count() == 1 && NightRole(seat) == RoleId.Werewolf;
+
+    private int[] SeatsWithNightRole(RoleId role) =>
+        Enumerable.Range(0, PlayerCount).Where(s => NightRole(s) == role).ToArray();
 
     // ── Commands ─────────────────────────────────────────────────────────
 
@@ -214,11 +224,12 @@ public sealed class Game
 
         if (cmd is Pass)
         {
-            if (role is RoleId.Mimic or RoleId.Henchman or RoleId.Sibling or RoleId.Sleepwalker ||
-                (role == RoleId.Werewolf && step.Actors.Count() > 1))
+            if (role is RoleId.Mimic or RoleId.Henchman or RoleId.Sibling or RoleId.Sleepwalker or RoleId.WolfShaman
+                    or RoleId.ApprenticeJester ||
+                (role == RoleId.Werewolf && !IsLoneWolf(step, seat)))
                 return "This action can't be skipped.";
             if (status == ActorStatus.AwaitingDecision) return Decide(step, seat, swap: false);
-            Emit(new ActionSkipped(seat, role, Forced: false) { Visibility = Visibility.To(seat) });
+            Emit(new ActionSkipped(seat, NightRole(seat), Forced: false) { Visibility = Visibility.To(seat) });
             return Done(step, seat);
         }
 
@@ -233,12 +244,17 @@ public sealed class Game
                 Emit(new MimicCopied(seat, t, copied) { Visibility = Visibility.To(seat) });
                 return Done(step, seat);
             }
-            case (RoleId.Werewolf, ChooseCenter { Indices: [var i] }) when step.Actors.Count() == 1 && IsCenter(i):
+            case (RoleId.Werewolf, ChooseCenter { Indices: [var i] }) when IsLoneWolf(step, seat) && IsCenter(i):
                 View(seat, role, SlotRef.Center(i));
                 return Done(step, seat);
-            case (RoleId.Werewolf, ChooseCenter { Indices: [var i] }) when step.Actors.Count() > 1 && IsCenter(i):
-                // Paired wolves tap a card only to look like a lone wolf; they see nothing.
-            case (RoleId.Henchman or RoleId.Sibling, Acknowledge):
+            case (RoleId.Werewolf, ChooseCenter { Indices: [var i] }) when IsCenter(i):
+                // Paired wolves (and the Spy) tap a card only to look like a lone wolf; they see nothing.
+            case (RoleId.Henchman or RoleId.Sibling or RoleId.WolfShaman or RoleId.ApprenticeJester, Acknowledge):
+                return Done(step, seat);
+            case (RoleId.Matchmaker, ChoosePlayers { Targets: [var a, var b] }) when IsSeat(a) && IsSeat(b) && a != b:
+                // The bond goes on the cards, so it moves with them if they're swapped later in the night.
+                _bonds.Add(new CardBond(_playerCards[a], _playerCards[b]));
+                Emit(new PlayersBound(seat, role, a, b) { Visibility = Visibility.To(seat) });
                 return Done(step, seat);
             case (RoleId.Seer, ChoosePlayers { Targets: [var t] }) when others(t):
                 View(seat, role, SlotRef.Player(t));
@@ -311,7 +327,7 @@ public sealed class Game
                 Decide(step, seat, swap: false);
                 continue;
             }
-            Emit(new ActionSkipped(seat, step.Role, Forced: true) { Visibility = Visibility.To(seat) });
+            Emit(new ActionSkipped(seat, NightRole(seat), Forced: true) { Visibility = Visibility.To(seat) });
             step.Status[seat] = ActorStatus.Done;
         }
 
@@ -325,8 +341,9 @@ public sealed class Game
     {
         StepIndex = index;
         var role = NightPlan[index];
-        var originals = Enumerable.Range(0, PlayerCount).Where(s => _startingRoles[s] == role).ToList();
-        int? mimic = role != RoleId.Mimic && _mimicCopy == role ? _mimicSeat : null;
+        // The Spy wakes in the Werewolf step, so a step's actors are everyone whose role acts in it.
+        var originals = Enumerable.Range(0, PlayerCount).Where(s => Roles.StepOf(_startingRoles[s]) == role).ToList();
+        int? mimic = role != RoleId.Mimic && _mimicCopy is { } copy && Roles.StepOf(copy) == role ? _mimicSeat : null;
         var step = new Step(role, originals, mimic, Roles.Get(role).MovesCards);
         foreach (var seat in step.Actors) step.Status[seat] = ActorStatus.Pending;
         _step = step;
@@ -338,13 +355,31 @@ public sealed class Game
         switch (role)
         {
             case RoleId.Werewolf:
-                foreach (var s in actors)
-                    Emit(new WerewolvesWoke(s, actors.Where(o => o != s).ToArray()) { Visibility = Visibility.To(s) });
+                // Everyone in the step sees everyone else, so the wolves can't tell a Spy from a Werewolf.
+                // Werewolves first, so the log (and the replay) reads "the wolves woke, and a Spy with them".
+                foreach (var s in actors.OrderBy(a => NightRole(a) == RoleId.Spy))
+                {
+                    var others = actors.Where(o => o != s).Order().ToArray();
+                    Emit(NightRole(s) == RoleId.Spy
+                        ? new SpyWoke(s, others) { Visibility = Visibility.To(s) }
+                        : new WerewolvesWoke(s, others) { Visibility = Visibility.To(s) });
+                }
                 break;
             case RoleId.Henchman:
                 var wolves = WolfWakers();
                 foreach (var s in actors)
                     Emit(new HenchmanSawWolves(s, wolves) { Visibility = Visibility.To(s) });
+                break;
+            case RoleId.WolfShaman:
+                var realWolves = SeatsWithNightRole(RoleId.Werewolf);
+                var spies = SeatsWithNightRole(RoleId.Spy);
+                foreach (var s in actors)
+                    Emit(new ShamanSaw(s, realWolves, spies) { Visibility = Visibility.To(s) });
+                break;
+            case RoleId.ApprenticeJester:
+                var jesters = SeatsWithNightRole(RoleId.Jester);
+                foreach (var s in actors)
+                    Emit(new ApprenticeSawJester(s, jesters) { Visibility = Visibility.To(s) });
                 break;
             case RoleId.Sibling:
                 foreach (var s in actors)
@@ -353,10 +388,10 @@ public sealed class Game
         }
     }
 
+    /// <summary>Everyone who woke in the Werewolf step: the Werewolves and any Spy.</summary>
     private int[] WolfWakers() =>
-        Enumerable.Range(0, PlayerCount)
-            .Where(s => _startingRoles[s] == RoleId.Werewolf || (s == _mimicSeat && _mimicCopy == RoleId.Werewolf))
-            .ToArray();
+        !NightPlan.Contains(RoleId.Werewolf) ? []
+        : Enumerable.Range(0, PlayerCount).Where(s => Roles.StepOf(NightRole(s)) == RoleId.Werewolf).ToArray();
 
     private void StartDay()
     {
@@ -420,21 +455,38 @@ public sealed class Game
         Emit(new VotesRevealed(_votes.ToArray()));
         var finals = Enumerable.Range(0, PlayerCount).Select(s => CardAt(SlotRef.Player(s)).Effective).ToArray();
 
+        // A Protector's vote target can't die, from the vote or anything it sets off.
+        var protectedBy = new Dictionary<int, int>();
+        for (var s = 0; s < PlayerCount; s++)
+            if (finals[s] == RoleId.Protector && _votes[s] is { Kind: VoteKind.Player, Seat: var t })
+                protectedBy.TryAdd(t, s);
+
         var dead = new List<int>();
-        foreach (var seat in VoteResolver.Deaths(_votes))
+        var saved = new HashSet<int>();
+        void Kill(int seat, DeathCause cause, int? by)
         {
+            if (dead.Contains(seat)) return;
+            if (protectedBy.TryGetValue(seat, out var protector))
+            {
+                if (saved.Add(seat)) Emit(new PlayerSaved(seat, protector));
+                return;
+            }
             dead.Add(seat);
-            Emit(new PlayerDied(seat, DeathCause.Vote, null));
+            Emit(new PlayerDied(seat, cause, by));
         }
 
-        // Hunter chain: a dead Hunter's vote target also dies, and so on.
+        foreach (var seat in VoteResolver.Deaths(_votes)) Kill(seat, DeathCause.Vote, null);
+
+        // Death chains: a dead Hunter's vote target dies, whoever holds a card bound to a dead player's card dies,
+        // and so on.
         for (var i = 0; i < dead.Count; i++)
         {
-            var hunter = dead[i];
-            if (finals[hunter] != RoleId.Hunter || _votes[hunter] is not { Kind: VoteKind.Player, Seat: var target }) continue;
-            if (dead.Contains(target)) continue;
-            dead.Add(target);
-            Emit(new PlayerDied(target, DeathCause.Hunter, hunter));
+            var d = dead[i];
+            if (finals[d] == RoleId.Hunter && _votes[d] is { Kind: VoteKind.Player, Seat: var target })
+                Kill(target, DeathCause.Hunter, d);
+            foreach (var bond in _bonds.Where(b => b.Has(_playerCards[d])))
+                if (Array.IndexOf(_playerCards, bond.Other(_playerCards[d])) is var partner and >= 0)
+                    Kill(partner, DeathCause.Bond, d);
         }
 
         var center = _centerCards.Select(id => _cards[id].Effective).ToArray();

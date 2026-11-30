@@ -40,8 +40,12 @@ public static class WinResolver
         var villageWins = wolfDied || (!wolfAmongPlayers && dead.Count == 0);
 
         // Wolves win if a player is a Werewolf and none die; a dead Jester doesn't change that (house rule).
-        // With no Werewolf among players, a Henchman wins if someone other than a Henchman dies.
-        var henchmanSoloWin = dead.Any(s => finalRoles[s] != RoleId.Henchman);
+        // With no Werewolf among players, the wolves' helpers (Henchman, Wolf Shaman) win if someone not on the
+        // wolf team dies.
+        var helpersSoloWin = dead.Any(s => TeamOf(finalRoles[s]) != Team.Wolves);
+
+        // The Apprentice Jester wins with the Jester; with no Jester among the players, it is the Jester.
+        var jesters = Enumerable.Range(0, finalRoles.Count).Where(s => finalRoles[s] == RoleId.Jester).ToArray();
 
         var winners = new List<int>();
         for (var seat = 0; seat < finalRoles.Count; seat++)
@@ -50,7 +54,9 @@ public static class WinResolver
             var won = TeamOf(role) switch
             {
                 Team.Village => villageWins,
-                Team.Wolves => wolfAmongPlayers ? !wolfDied : role == RoleId.Henchman && henchmanSoloWin,
+                Team.Wolves => wolfAmongPlayers ? !wolfDied : role != RoleId.Werewolf && helpersSoloWin,
+                Team.Solo when role == RoleId.ApprenticeJester =>
+                    jesters.Length > 0 ? jesters.Any(dead.Contains) : dead.Contains(seat),
                 Team.Solo => dead.Contains(seat),
                 _ => false,
             };

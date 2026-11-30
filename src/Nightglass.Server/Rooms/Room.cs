@@ -599,7 +599,8 @@ public sealed class Room
             Review.Table(_game),
             Review.NightFrames(_game),
             Enumerable.Range(0, _game.PlayerCount).Select(s => Review.WhatTheyKnew(_game, s)).ToList(),
-            _game.Events.OfType<PlayerDied>().ToList());
+            _game.Events.OfType<PlayerDied>().ToList(),
+            _game.Events.OfType<PlayerSaved>().ToList());
     }
 
     // ── Internals ────────────────────────────────────────────────────────
@@ -664,7 +665,7 @@ public sealed class Room
         _customRoster ?? Presets.ForPlayers(players)?.Roster ?? [];
 
     private static IReadOnlyList<RoleId> NightOrderOf(IReadOnlyList<RoleId> roster) =>
-        roster.Distinct().Select(Roles.Get).Where(r => r.WakeOrder is not null).OrderBy(r => r.WakeOrder).Select(r => r.Id).ToList();
+        Roles.NightPlan(roster);
 
     private string? HostCheck(string playerId) => playerId == _hostId ? null : "Only the host can do that.";
 

@@ -1,7 +1,7 @@
 namespace Nightglass.Engine;
 
 /// <summary>Card positions just after a night event, for the animated replay.</summary>
-public sealed record ReviewFrame(GameEvent Event, IReadOnlyList<Card> Players, IReadOnlyList<Card> Center);
+public sealed record ReviewFrame(GameEvent Event, IReadOnlyList<Card> Players, IReadOnlyList<Card> Center, IReadOnlyList<CardBond> Bonds);
 
 public sealed record ReviewRow(
     int Seat, string Name, RoleId Starting, RoleId Final, VoteChoice Vote, bool Died, bool Won);
@@ -21,6 +21,7 @@ public static class Review
         ref Card Cell(SlotRef s) => ref s.Kind == SlotKind.Player ? ref playerSlots[s.Index] : ref centerSlots[s.Index];
 
         var frames = new List<ReviewFrame>();
+        var bonds = new List<CardBond>();
         var inNight = false;
         foreach (var e in game.Events)
         {
@@ -33,13 +34,16 @@ public static class Review
                 case MimicCopied m:
                     playerSlots[m.Seat] = playerSlots[m.Seat] with { Mimicked = m.Copied };
                     break;
+                case PlayersBound p:
+                    bonds.Add(new CardBond(playerSlots[p.A].Id, playerSlots[p.B].Id));
+                    break;
                 case CardsSwapped s:
                     ref var a = ref Cell(s.A);
                     ref var b = ref Cell(s.B);
                     (a, b) = (b, a);
                     break;
             }
-            frames.Add(new ReviewFrame(e, playerSlots.ToArray(), centerSlots.ToArray()));
+            frames.Add(new ReviewFrame(e, playerSlots.ToArray(), centerSlots.ToArray(), bonds.ToArray()));
         }
         return frames;
     }

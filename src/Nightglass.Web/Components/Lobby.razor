@@ -95,7 +95,7 @@
         @if (View.YouAreHost && !View.RosterIsAuto)
         {
             <div class="stack" style="gap:6px">
-                @foreach (var def in Roles.All)
+                @foreach (var def in Roles.All.OrderBy(r => Roles.SortKey(r.Id)).ThenBy(r => r.Id))
                 {
                     var count = View.Roster.Count(r => r == def.Id);
                     <div class="row @Text.TeamClass(def.Team)">
