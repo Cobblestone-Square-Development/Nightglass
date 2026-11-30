@@ -6,7 +6,7 @@
 
 # The build output is platform-independent (.NET IL + WebAssembly), so the SDK stage always runs on the
 # builder's own architecture; only the small runtime stage differs per platform. No emulation needed.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # Restore first (cached until a project file changes).
