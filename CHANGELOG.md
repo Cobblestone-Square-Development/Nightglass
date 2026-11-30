@@ -9,6 +9,8 @@ that section into the next version.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-30
+
 ### Added
 
 - The first release of Nightglass: a one-night hidden-role party game for 3–12 players in the same room, played
@@ -42,4 +44,5 @@ that section into the next version.
 - **Releases:** this changelog, versioned releases with GitHub Release notes, CI on every push and pull request,
   and Dependabot updates. The running version shows on the home screen and at `/health`.
 
-[Unreleased]: https://github.com/SheilKumar/Nightglass/commits/master
+[Unreleased]: https://github.com/SheilKumar/Nightglass/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/SheilKumar/Nightglass/releases/tag/v1.0.0
