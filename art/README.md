@@ -35,4 +35,5 @@ A `.glb` made in Blender by hand works as long as it follows the same rules:
 - **Budget:** low poly, under ~300 KB per file, no textures larger than 512 px.
 - Transform animation (move, rotate, scale) only. Animated lights and material values aren't exported.
 
-Built so far: Werewolf, Seer, Villager.
+Every role has a model. A new role needs `art/roles/<role>.py` and an entry in
+`src/Nightglass.Web/Services/RoleModels.cs`; a test checks the two agree.

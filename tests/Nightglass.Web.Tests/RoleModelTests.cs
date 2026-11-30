@@ -40,13 +40,8 @@ public class RoleModelTests
     }
 
     [Fact]
-    public void A_role_without_a_model_shows_only_its_icon()
+    public void Every_role_has_a_model()
     {
-        using var ctx = new BunitContext();
-        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
-        var role = Enum.GetValues<RoleId>().First(r => !RoleModels.Has(r));
-        var cut = ctx.Render<RoleModel>(p => p.Add(x => x.Role, role));
-        Assert.NotNull(cut.Find("svg.role-icon"));
-        Assert.Empty(cut.FindAll("canvas"));
+        Assert.Empty(Enum.GetValues<RoleId>().Where(r => !RoleModels.Has(r)));
     }
 }

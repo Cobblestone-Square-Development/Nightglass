@@ -97,7 +97,6 @@ export async function mount(host, url) {
     inst.mixer.setTime(STILL_AT);
     instances.set(host, inst);
     visibility.observe(host);
-    host.classList.add('has-model');
     start();
     return true;
 }
@@ -167,6 +166,8 @@ function draw(inst, w, h) {
     // The viewport sits at the bottom-left of the GL canvas; copy it before anything else draws there.
     inst.ctx.clearRect(0, 0, w, h);
     inst.ctx.drawImage(renderer.domElement, 0, height - h, w, h, 0, 0, w, h);
+    // Swap the icon for the model only once there's a frame to show (an off-screen model isn't drawn yet).
+    inst.host.classList.add('has-model');
 }
 
 reducedMotion.addEventListener('change', () => instances.forEach(i => { i.dirty = true; }));

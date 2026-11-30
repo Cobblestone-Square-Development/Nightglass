@@ -11,8 +11,7 @@ that section into the next version.
 
 ### Added
 
-- **Animated 3D role models** for the Werewolf, Seer and Villager (more to come), on the TV's final cards and in
-  the role panels. They hold still if your device asks for reduced motion, and the role's icon shows instead
+- **Animated 3D role models** for every role, on the TV's final cards and in the role panels. They hold still if your device asks for reduced motion, and the role's icon shows instead
   where 3D isn't available. The models are built in Blender from scripts in `art/`.
 
 ## [1.1.0] - 2026-11-30
