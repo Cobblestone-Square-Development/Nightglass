@@ -74,6 +74,7 @@ public sealed class Room
 
     public JoinResult Join(string name, string connectionId)
     {
+        if (Closed) return JoinResult.Fail("That room has closed.");
         lock (_gate)
         {
             name = (name ?? "").Trim();
@@ -94,6 +95,7 @@ public sealed class Room
 
     public JoinResult Resume(string token, string connectionId)
     {
+        if (Closed) return JoinResult.Fail("That room has closed.");
         lock (_gate)
         {
             var member = _members.FirstOrDefault(m => !m.IsBot && CryptographicOperations.FixedTimeEquals(
@@ -146,12 +148,60 @@ public sealed class Room
 
     public bool HasMember(string playerId)
     {
-        lock (_gate) return _members.Any(m => m.Id == playerId);
+        lock (_gate) return !Closed && _members.Any(m => m.Id == playerId);
     }
 
+    /// <summary>No real players left (only bots, or nobody).</summary>
     public bool IsEmpty
     {
         get { lock (_gate) return _members.All(m => m.IsBot); }
+    }
+
+    // ── Closing ──────────────────────────────────────────────────────────
+
+    public bool Closed { get; private set; }
+
+    /// <summary>Everyone who must be told a room has closed: players' phones and table screens.</summary>
+    public sealed record Closure(IReadOnlyList<string> Phones, IReadOnlyList<string> Tables);
+
+    /// <summary>The host ends the room for everyone, in any phase.</summary>
+    public (string? Error, Closure? Closure) Close(string hostId)
+    {
+        lock (_gate)
+        {
+            if (HostCheck(hostId) is { } error) return (error, null);
+            return (null, Shutdown());
+        }
+    }
+
+    /// <summary>Close the room now (last player left, or it expired). Safe to call twice.</summary>
+    public Closure Shutdown()
+    {
+        lock (_gate)
+        {
+            var closure = new Closure(_members.SelectMany(m => m.Connections).Distinct().ToList(), _tables.ToList());
+            Closed = true;
+            _game = null;
+            foreach (var m in _members) m.Connections.Clear();
+            _tables.Clear();
+            return closure;
+        }
+    }
+
+    /// <summary>
+    /// Expired: no real player has been connected for <paramref name="idle"/>. A TV left on doesn't keep a room alive,
+    /// and a room full of connected phones never expires, however long the break.
+    /// </summary>
+    public bool IsAbandoned(TimeSpan idle)
+    {
+        lock (_gate)
+        {
+            var humans = _members.Where(m => !m.IsBot).ToList();
+            if (humans.Count == 0) return true;
+            if (humans.Any(m => m.Connections.Count > 0)) return false;
+            var lastSeen = humans.Select(m => m.DisconnectedSince ?? LastActivity).Append(LastActivity).Max();
+            return Now - lastSeen > idle;
+        }
     }
 
     // ── Host: lobby setup ────────────────────────────────────────────────

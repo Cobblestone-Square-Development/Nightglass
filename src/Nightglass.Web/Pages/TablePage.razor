@@ -10,6 +10,14 @@
         <p class="dim">Check the room code and reload.</p>
     </div>
 }
+else if (View is null && Client.ClosedReason is { } closed)
+{
+    <div class="table-empty">
+        <h1>This room has closed</h1>
+        <p class="dim">@closed</p>
+        <p class="dim">To show a new game here, open its table link, or pair this TV at /tv.</p>
+    </div>
+}
 else if (View is null)
 {
     <div class="boot"><div class="boot-moon"></div><div class="boot-sub">Opening the table…</div></div>

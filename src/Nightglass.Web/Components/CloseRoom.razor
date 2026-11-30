@@ -1,0 +1,40 @@
+@* Host only: end the room for everyone, after a confirmation. *@
+@inject GameClient Client
+@inject NavigationManager Nav
+
+@if (_confirm)
+{
+    <div class="confirm-box stack">
+        <p class="small">Everyone's phone goes back to the start, TVs stop showing this room, and the code stops working.</p>
+        <button class="btn btn-danger btn-block" @ref="_yes" @onclick="Close">Yes, close the room</button>
+        <button class="btn btn-ghost btn-block" @onclick="() => _confirm = false">Keep playing</button>
+    </div>
+}
+else
+{
+    <button class="btn btn-ghost @(Small ? "btn-small" : "btn-block")" @onclick="Ask">Close room for everyone</button>
+}
+
+@code {
+    [Parameter] public bool Small { get; set; }
+
+    private bool _confirm;
+    private bool _focus;
+    private ElementReference _yes;
+
+    private void Ask() => (_confirm, _focus) = (true, true);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The button is often at the bottom of a long page: bring the confirmation into view.
+        if (!_focus || !_confirm) return;
+        _focus = false;
+        try { await _yes.FocusAsync(); } catch (Exception) { /* not rendered in a browser (tests) */ }
+    }
+
+    private async Task Close()
+    {
+        if (await Client.CloseRoom()) Nav.NavigateTo("/");
+        else _confirm = false;
+    }
+}

@@ -239,8 +239,10 @@ Game.Create(setup, seed) ─► game.Execute(Command) ─► Accepted(Event[]) |
 
 ### Server shape
 
-- `RoomManager`: many rooms at once (4-letter codes), idle rooms expire after
-  e.g. 2h.
+- `RoomManager`: many rooms at once (4-letter codes). A room closes when the host closes it, when the last
+  player leaves, or 2h after the last phone disconnected (a connected phone keeps it alive however long the
+  break; a TV left on doesn't). Phones are sent home, paired TVs go back to "waiting", other table screens
+  say the room closed, and the code stops working.
 - `GameHub` (SignalR): one group per room, plus per-connection private pushes
   of the player's projection.
 - **Reconnect**: on join, the server issues a seat token stored in

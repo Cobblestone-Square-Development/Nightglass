@@ -157,6 +157,65 @@ public class HubTests(WebApplicationFactory<Program> factory) : IClassFixture<We
         Assert.NotNull(await guest.Connection.InvokeAsync<string?>("ShowOnScreens", "guest-secret-key-0123456789"));
     }
 
+    private static async Task Until(Func<bool> condition)
+    {
+        for (var i = 0; i < 100 && !condition(); i++) await Task.Delay(50);
+        Assert.True(condition());
+    }
+
+    [Fact]
+    public async Task Host_closing_the_room_sends_everyone_home_and_frees_tvs()
+    {
+        await using var host = await Connect();
+        await using var guest = await Connect();
+        await using var pairedTv = await Connect();
+        await using var table = await Connect();
+        var closed = new ConcurrentQueue<(string Who, string Reason)>();
+        var screens = new ConcurrentQueue<ScreenView>();
+        foreach (var (name, c) in new[] { ("host", host), ("guest", guest), ("pairedTv", pairedTv), ("table", table) })
+            c.Connection.On<string>(nameof(IGameClient.RoomClosed), r => closed.Enqueue((name, r)));
+        pairedTv.Connection.On<ScreenView>(nameof(IGameClient.Screen), screens.Enqueue);
+
+        var room = await host.Connection.InvokeAsync<JoinResult>("CreateRoom", "Ana");
+        var joined = await guest.Connection.InvokeAsync<JoinResult>("JoinRoom", room.RoomCode, "Ben");
+        var pair = await pairedTv.Connection.InvokeAsync<ScreenView>("WatchScreen", (string?)null);
+        const string key = "close-room-host-key-0123456789";
+        Assert.Null(await host.Connection.InvokeAsync<string?>("PairScreen", pair.PairCode, key));
+        Assert.Null(await table.Connection.InvokeAsync<string?>("WatchTable", room.RoomCode));
+        await Until(() => screens.LastOrDefault()?.RoomCode == room.RoomCode);
+
+        Assert.NotNull(await guest.Connection.InvokeAsync<string?>("CloseRoom"));
+        Assert.Null(await host.Connection.InvokeAsync<string?>("CloseRoom"));
+
+        await Until(() => closed.Count >= 3);
+        Assert.Equal(["guest", "host", "table"], closed.Select(c => c.Who).Order());
+        Assert.All(closed, c => Assert.Equal("The host closed the room.", c.Reason));
+        await Until(() => screens.LastOrDefault() is { RoomCode: null, OwnerId: not null });
+
+        // The code is gone, and the guest's saved seat no longer works.
+        await using var late = await Connect();
+        Assert.False((await late.Connection.InvokeAsync<JoinResult>("JoinRoom", room.RoomCode, "Cy")).Ok);
+        Assert.False((await late.Connection.InvokeAsync<JoinResult>("Rejoin", room.RoomCode, joined.Token)).Ok);
+        Assert.Null(factory.Services.GetRequiredService<Rooms.RoomManager>().Get(room.RoomCode));
+    }
+
+    [Fact]
+    public async Task Room_closes_when_the_last_player_leaves()
+    {
+        await using var ana = await Connect();
+        await using var table = await Connect();
+        var closed = new ConcurrentQueue<string>();
+        table.Connection.On<string>(nameof(IGameClient.RoomClosed), closed.Enqueue);
+
+        var room = await ana.Connection.InvokeAsync<JoinResult>("CreateRoom", "Ana");
+        Assert.Null(await table.Connection.InvokeAsync<string?>("WatchTable", room.RoomCode));
+        Assert.Null(await ana.Connection.InvokeAsync<string?>("Leave"));
+
+        await Until(() => !closed.IsEmpty);
+        Assert.Equal("Everyone has left the room.", closed.Single());
+        Assert.Null(factory.Services.GetRequiredService<Rooms.RoomManager>().Get(room.RoomCode));
+    }
+
     [Fact]
     public async Task Qr_code_is_an_svg_of_the_join_link()
     {
@@ -173,6 +232,9 @@ public class HubTests(WebApplicationFactory<Program> factory) : IClassFixture<We
     {
         var response = await factory.CreateClient().GetAsync("/health");
         response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("\"status\":\"ok\"", body);
+        Assert.Contains("\"version\":\"0.0.0-dev\"", body);
         Assert.NotNull(factory.Services.GetService<Rooms.RoomManager>());
     }
 }

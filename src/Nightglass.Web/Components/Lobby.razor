@@ -155,7 +155,13 @@
         {
             <p class="center dim">Waiting for @(View.Players.FirstOrDefault(p => p.IsHost)?.Name ?? "the host") to deal…</p>
         }
-        <button class="btn btn-ghost btn-small" @onclick="Leave">Leave room</button>
+        <div class="row-buttons">
+            <button class="btn btn-ghost btn-small" @onclick="Leave">Leave room</button>
+            @if (View.YouAreHost)
+            {
+                <CloseRoom Small />
+            }
+        </div>
     </div>
 </div>
 

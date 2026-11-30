@@ -12,8 +12,9 @@
 
 services:
   nightglass:
+    # :latest moves only when a new version is released. Use :1 to get only non-breaking updates, or pin e.g. :1.2.0.
+    # To build from a clone of the repo instead, replace this line with:  build: .
     image: ghcr.io/sheilkumar/nightglass:latest
-    # To build from a clone of the repo instead, replace the line above with:  build: .
     restart: unless-stopped
     environment:
       Site__PublicUrl: ${PUBLIC_URL:-}

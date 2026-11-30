@@ -4,7 +4,15 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-@if (Client.KickedReason is { } reason)
+@if (Client.ClosedReason is { } closed)
+{
+    <div class="screen center" style="justify-content:center">
+        <h2>This room has closed</h2>
+        <p class="dim">@closed</p>
+        <a class="btn btn-primary" href="/" style="display:grid;place-items:center;text-decoration:none">Back home</a>
+    </div>
+}
+else if (Client.KickedReason is { } reason)
 {
     <div class="screen center" style="justify-content:center">
         <h2>You've left the room</h2>
@@ -95,7 +103,7 @@ else
     {
         Client.Changed += Refresh;
         Client.Error += ShowError;
-        if (View is null && Client.KickedReason is null && !await Client.Rejoin(Code))
+        if (View is null && Client.KickedReason is null && Client.ClosedReason is null && !await Client.Rejoin(Code))
             Nav.NavigateTo($"/join/{Code}");
     }
 

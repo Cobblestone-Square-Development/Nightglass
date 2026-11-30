@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to Nightglass are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Add entries under **Unreleased** as you go (Added / Changed / Fixed / Removed). `scripts/release.sh` turns
+that section into the next version.
+
+## [Unreleased]
+
+### Added
+
+- The first release of Nightglass: a one-night hidden-role party game for 3–12 players in the same room, played
+  on phones with a shared TV screen.
+- **Roles (wave 1):** Mimic, Werewolf, Henchman, Sibling, Seer, Gravedigger, Pickpocket, Meddler, Sleepwalker,
+  Night Watch, Hunter, Jester and Villager, with recommended setups for every player count, setup warnings,
+  and a role panel for every role in play including the night order.
+- **Night on phones:** every phone gets a prompt every step, with decoys for anyone not acting, so nobody can
+  tell who is awake. Paired Werewolves tap a center card blind so their screen matches everyone else's.
+- **Slide to reveal** your card and your night, hidden again when you let go.
+- **Day timer** (scales with player count, host-adjustable) and a 15-second secret vote with lock-in. Ties kill
+  everyone tied; "No one" is a choice. Hunter chains and the Jester resolve as you'd expect.
+- **Host controls:** roles, timer, seating, pause, skip a stuck step, start the vote early, hand a seat to a
+  reconnecting player, remove players, and transfer host.
+- **Reconnects** after a phone locks or loses signal, back into the same seat. No accounts.
+- **Table screen for a TV** (`/table/CODE`): join QR code, seats around the table, the night's progress, live
+  vote lock-ins, and a dawn reveal (votes, tally, deaths, verdict, final cards).
+- **TV pairing** (`/tv`): pair a TV once with a 4-digit code and it follows whichever room you host. Table
+  screens keep the display awake, hide the cursor when idle, offer fullscreen, and install to the home screen.
+- **End-of-game review:** a step-by-step replay of the night where swapped cards slide and looked-at cards glow;
+  "Who knew what" for any player; share the results as an image (drawn on the phone, never uploaded); and
+  "Replay the night" on the TV.
+- Session scores across rounds.
+- **Ending a room:** the host can close the room for everyone from the lobby or the Host menu, at any point.
+  Phones go back to the start, paired TVs go back to "Waiting for a game", other table screens say the room has
+  closed, and the code stops working. Players can leave from the lobby or the results screen, and a room closes
+  by itself when the last player leaves, or 2 hours after the last phone disconnected. A long break with phones
+  open never loses the room; a TV left on doesn't keep it open.
+- **Self-hosting:** a Docker image for Intel/AMD and ARM at `ghcr.io/sheilkumar/nightglass`, a Docker Compose
+  file with a Cloudflare Tunnel, and a deploy guide.
+- **Releases:** this changelog, versioned releases with GitHub Release notes, CI on every push and pull request,
+  and Dependabot updates. The running version shows on the home screen and at `/health`.
+
+[Unreleased]: https://github.com/SheilKumar/Nightglass/commits/master
