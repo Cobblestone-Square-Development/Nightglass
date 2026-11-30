@@ -1,5 +1,6 @@
 @inject GameClient Client
 @inject IJSRuntime JS
+@inject NavigationManager Nav
 
 @if (View.Result is { } result)
 {
@@ -130,6 +131,7 @@
             {
                 <p class="center dim">Waiting for the host to deal again…</p>
             }
+            <button class="btn btn-ghost btn-small" @onclick="Leave">Leave room</button>
         </div>
     </div>
 }
@@ -171,4 +173,10 @@
         VoteKind.NoOne => "voted No one",
         _ => "didn't vote",
     };
+
+    private async Task Leave()
+    {
+        await Client.Leave();
+        Nav.NavigateTo("/");
+    }
 }

@@ -118,6 +118,24 @@ public sealed class ScreenRegistry(TimeProvider time)
         }
     }
 
+    /// <summary>A room closed: screens showing it go back to "waiting", and owners no longer point at it.</summary>
+    public IReadOnlyList<Move> RoomClosed(string roomCode)
+    {
+        lock (_lock)
+        {
+            foreach (var owner in _currentRoom.Where(p => p.Value == roomCode).Select(p => p.Key).ToList())
+                _currentRoom.Remove(owner);
+            var moves = new List<Move>();
+            foreach (var (connection, screen) in _screens)
+            {
+                if (screen.RoomCode != roomCode) continue;
+                screen.RoomCode = null;
+                moves.Add(new Move(connection, screen.View, roomCode, null));
+            }
+            return moves;
+        }
+    }
+
     /// <summary>A TV disconnects; returns the room it was watching, if any.</summary>
     public string? Disconnect(string connection)
     {

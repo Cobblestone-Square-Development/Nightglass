@@ -9,6 +9,7 @@ public sealed class RoomOptions
     public int MinDaySeconds { get; set; } = 300;
     public int MaxDaySeconds { get; set; } = 1800;
     public int HostGraceSeconds { get; set; } = 60;
+    /// <summary>A room closes this long after the last player's phone disconnected (TVs don't count).</summary>
     public TimeSpan IdleExpiry { get; set; } = TimeSpan.FromHours(2);
     public int MaxMembers { get; set; } = 20;
     public int MaxNameLength { get; set; } = 20;

@@ -29,6 +29,8 @@ public class GameClient(NavigationManager nav, Storage storage, IJSRuntime js) :
     public ScreenView? Screen { get; private set; }
     public LinkState State { get; private set; } = LinkState.Offline;
     public string? KickedReason { get; private set; }
+    /// <summary>Set when the room this phone or table screen was in has closed.</summary>
+    public string? ClosedReason { get; private set; }
     public Session? Session { get; private set; }
 
     /// <summary>Server clock minus local clock, so countdowns agree across phones.</summary>
@@ -57,6 +59,7 @@ public class GameClient(NavigationManager nav, Storage storage, IJSRuntime js) :
                 _hub.On<TableView>(nameof(IGameClient.Table), OnTable);
                 _hub.On<ScreenView>(nameof(IGameClient.Screen), OnScreen);
                 _hub.On<string>(nameof(IGameClient.Kicked), OnKicked);
+                _hub.On<string>(nameof(IGameClient.RoomClosed), OnRoomClosed);
                 _hub.Reconnecting += _ => { SetState(LinkState.Reconnecting); return Task.CompletedTask; };
                 _hub.Reconnected += async _ => { SetState(LinkState.Online); await Rebind(); };
                 _hub.Closed += async _ => { SetState(LinkState.Offline); await RestartLoop(); };
@@ -242,6 +245,20 @@ public class GameClient(NavigationManager nav, Storage storage, IJSRuntime js) :
         Changed?.Invoke();
     }
 
+    protected void AcceptRoomClosed(string reason) => OnRoomClosed(reason);
+
+    private async void OnRoomClosed(string reason)
+    {
+        ClosedReason = reason;
+        View = null;
+        Table = null;
+        _tableCode = null;
+        var hadSession = Session is not null;
+        Session = null;
+        Changed?.Invoke();
+        if (hadSession) await storage.ClearSession();
+    }
+
     // ── Joining ──────────────────────────────────────────────────────────
 
     public Task<JoinResult> CreateRoom(string name) => Join(h => h.InvokeAsync<JoinResult>(HubMethods.CreateRoom, name));
@@ -266,6 +283,7 @@ public class GameClient(NavigationManager nav, Storage storage, IJSRuntime js) :
     public virtual async Task<string?> WatchTable(string code)
     {
         _tableCode = code;
+        ClosedReason = null;
         try
         {
             var hub = await Hub();
@@ -277,9 +295,24 @@ public class GameClient(NavigationManager nav, Storage storage, IJSRuntime js) :
         }
     }
 
+    /// <summary>Host only: end the room for everyone. On success this phone forgets the room too.</summary>
+    public virtual async Task<bool> CloseRoom()
+    {
+        if (!await Do(HubMethods.CloseRoom)) return false;
+        Session = null;
+        View = null;
+        ClosedReason = null;
+        await storage.ClearSession();
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>Whether the server connection is up right now.</summary>
+    protected virtual bool IsConnected => _hub is { State: HubConnectionState.Connected };
+
     public async Task Leave()
     {
-        if (_hub is { State: HubConnectionState.Connected }) await Do(HubMethods.Leave);
+        if (IsConnected) await Do(HubMethods.Leave);
         Session = null;
         View = null;
         await storage.ClearSession();
@@ -296,6 +329,7 @@ public class GameClient(NavigationManager nav, Storage storage, IJSRuntime js) :
             if (result is { Ok: true, RoomCode: { } code, PlayerId: { } id, Token: { } token })
             {
                 KickedReason = null;
+                ClosedReason = null;
                 Session = new Session(code, id, token);
                 await storage.SaveSession(Session);
             }

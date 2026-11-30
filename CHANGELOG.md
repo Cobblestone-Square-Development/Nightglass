@@ -32,6 +32,11 @@ that section into the next version.
   "Who knew what" for any player; share the results as an image (drawn on the phone, never uploaded); and
   "Replay the night" on the TV.
 - Session scores across rounds.
+- **Ending a room:** the host can close the room for everyone from the lobby or the Host menu, at any point.
+  Phones go back to the start, paired TVs go back to "Waiting for a game", other table screens say the room has
+  closed, and the code stops working. Players can leave from the lobby or the results screen, and a room closes
+  by itself when the last player leaves, or 2 hours after the last phone disconnected. A long break with phones
+  open never loses the room; a TV left on doesn't keep it open.
 - **Self-hosting:** a Docker image for Intel/AMD and ARM at `ghcr.io/sheilkumar/nightglass`, a Docker Compose
   file with a Cloudflare Tunnel, and a deploy guide.
 - **Releases:** this changelog, versioned releases with GitHub Release notes, CI on every push and pull request,

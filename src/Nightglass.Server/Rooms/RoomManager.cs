@@ -35,14 +35,17 @@ public sealed class RoomManager(TimeProvider time, IOptions<RoomOptions> options
         }
     }
 
-    /// <summary>Drop rooms nobody has touched for a while.</summary>
-    public int Sweep()
+    /// <summary>Forget a closed room so its code stops working (and can be reused later).</summary>
+    public void Remove(Room room) => _rooms.TryRemove(new KeyValuePair<string, Room>(room.Code, room));
+
+    /// <summary>Remove rooms nobody has been connected to for a while; the caller tells any screens still watching.</summary>
+    public IReadOnlyList<Room> Sweep()
     {
         var now = time.GetUtcNow();
-        var removed = 0;
+        var removed = new List<Room>();
         foreach (var (code, room) in _rooms)
-            if (now - room.LastActivity > options.Value.IdleExpiry && _rooms.TryRemove(code, out _))
-                removed++;
+            if (room.IsAbandoned(options.Value.IdleExpiry) && _rooms.TryRemove(code, out _))
+                removed.Add(room);
         foreach (var (key, history) in _creates)
             if (history.IsEmpty || (history.TryPeek(out var t) && now - t > CreateWindow && history.Count <= 1))
                 _creates.TryRemove(key, out _);
