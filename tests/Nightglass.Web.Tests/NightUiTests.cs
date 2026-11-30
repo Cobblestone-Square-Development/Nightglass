@@ -1,4 +1,5 @@
 using Bunit;
+using Nightglass.Contracts;
 using Nightglass.Engine;
 using static Nightglass.Engine.RoleId;
 
@@ -205,5 +206,62 @@ public class NightUiTests
         Assert.Equal("Night · 1 of 3", cut.Find(".night-head .eyebrow").TextContent.Trim());
         Assert.Equal("The Werewolves wake", cut.Find(".night-head h2").TextContent.Trim());
         Assert.Equal(3, cut.FindAll(".steps span").Count);
+    }
+
+    [Fact]
+    public void Seer_result_stays_up_after_the_step_moves_on_until_read()
+    {
+        // Seer, then Meddler: the Seer acts late, so the step advances the moment after the result arrives.
+        using var t = new Table(0, Seer, Werewolf, Meddler, Villager, Villager, Villager);
+        t.Start();
+        t.SkipTo(Seer);
+        var cut = t.Render();
+        t.Advance(10);
+
+        cut.Choose("P1");
+        cut.Press("Confirm");
+        t.Advance(0.5);
+        Assert.Equal(Meddler, t.View.Step?.Role);
+
+        Assert.Equal(["P1's card: Werewolf."], cut.RevealLines());
+        Assert.Contains("What you saw", cut.Eyebrow());
+        Assert.Empty(cut.Choices()); // the Meddler step's decoy waits behind it
+
+        cut.Press("Got it");
+        Assert.Empty(cut.RevealLines());
+        Assert.Contains("Not your turn", cut.Eyebrow());
+        Assert.Single(t.Client.Calls);
+    }
+
+    [Fact]
+    public void Last_step_result_is_still_shown_when_day_breaks()
+    {
+        using var t = new Table(0, NightWatch, Werewolf, Villager, Villager, Villager, Seer);
+        t.Start();
+        t.SkipTo(NightWatch);
+        var cut = t.Render();
+        t.Advance(10);
+
+        cut.Choose("P1");
+        cut.Press("Confirm");
+        t.Advance(0.5);
+        Assert.Equal(RoomPhase.Day, t.View.Phase);
+
+        Assert.Equal(["P1's card: Werewolf."], cut.RevealLines());
+        cut.Press("Got it");
+        Assert.Empty(cut.RevealLines());
+    }
+
+    [Fact]
+    public void Decoy_taps_never_hold_anything()
+    {
+        using var t = new Table(1, Werewolf, Villager, Seer, Villager, Meddler, Villager);
+        t.Start();
+        var cut = t.Render();
+        cut.Choose("1");
+        cut.Press("Confirm");
+        t.SkipTo(Seer);
+        Assert.Contains("Not your turn", cut.Eyebrow());
+        Assert.Empty(cut.RevealLines());
     }
 }

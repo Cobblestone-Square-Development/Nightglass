@@ -74,6 +74,11 @@ public class MimicUiTests
         }
 
         t.SkipTo(stepRole);
+        // The night moved on before the Mimic tapped anything: what they copied is still up until they've read it.
+        Assert.Contains("What you saw", cut.Eyebrow());
+        Assert.Equal([$"You copied P1. You are now {Text.WithArticle(copied)}."], cut.RevealLines());
+        cut.Press("Got it");
+
         if (def.MovesCards)
         {
             // The original goes first; the Mimic sees a decoy until then.
