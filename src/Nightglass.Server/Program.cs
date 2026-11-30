@@ -53,7 +53,7 @@ app.Use(async (context, next) =>
 if (app.Environment.IsDevelopment()) app.UseWebAssemblyDebugging();
 app.MapStaticAssets();
 app.MapHub<GameHub>(HubSettings.Path);
-app.MapGet("/health", () => Results.Ok("ok"));
+app.MapGet("/health", () => Results.Ok(new { status = "ok", version = AppVersion.Current }));
 app.MapGet("/qr/{code}.svg", (string code, HttpRequest request) =>
     QrCodes.JoinLink(request, code, app.Configuration["Site:PublicUrl"]));
 app.MapFallbackToFile("index.html");

@@ -1,0 +1,6 @@
+<Project>
+  <!-- One version for the whole app. Releases set it from the git tag (-p:Version=1.2.3); local builds are "dev". -->
+  <PropertyGroup>
+    <Version>0.0.0-dev</Version>
+  </PropertyGroup>
+</Project>

@@ -10,7 +10,7 @@ FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # Restore first (cached until a project file changes).
-COPY global.json Nightglass.slnx ./
+COPY global.json Nightglass.slnx Directory.Build.props ./
 COPY src/Nightglass.Engine/Nightglass.Engine.csproj src/Nightglass.Engine/
 COPY src/Nightglass.Contracts/Nightglass.Contracts.csproj src/Nightglass.Contracts/
 COPY src/Nightglass.Web/Nightglass.Web.csproj src/Nightglass.Web/
@@ -18,7 +18,9 @@ COPY src/Nightglass.Server/Nightglass.Server.csproj src/Nightglass.Server/
 RUN dotnet restore src/Nightglass.Server/Nightglass.Server.csproj
 
 COPY src/ src/
-RUN dotnet publish src/Nightglass.Server/Nightglass.Server.csproj -c Release -o /app --no-restore
+# Set by the release workflow from the git tag, e.g. --build-arg VERSION=1.2.3
+ARG VERSION=0.0.0-dev
+RUN dotnet publish src/Nightglass.Server/Nightglass.Server.csproj -c Release -o /app --no-restore -p:Version=$VERSION
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 LABEL org.opencontainers.image.source="https://github.com/SheilKumar/Nightglass" \
