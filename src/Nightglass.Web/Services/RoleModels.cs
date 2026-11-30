@@ -10,7 +10,7 @@ public static class RoleModels
     [
         RoleId.Mimic, RoleId.Werewolf, RoleId.Henchman, RoleId.Sibling, RoleId.Seer, RoleId.Gravedigger,
         RoleId.Pickpocket, RoleId.Meddler, RoleId.Sleepwalker, RoleId.NightWatch, RoleId.Hunter, RoleId.Jester,
-        RoleId.Villager,
+        RoleId.Villager, RoleId.Spy, RoleId.WolfShaman, RoleId.ApprenticeJester, RoleId.Matchmaker, RoleId.Protector,
     ];
 
     public static IReadOnlyCollection<RoleId> All => Available;

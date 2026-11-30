@@ -32,7 +32,20 @@
 
             <div class="rules">
                 <h4>Wake order</h4>
-                @if (def.WakeOrder is null)
+                @if (def.WakesWith is { } with)
+                {
+                    var withPosition = order.ToList().IndexOf(with);
+                    @if (withPosition >= 0)
+                    {
+                        <p class="dim" style="margin-bottom:8px">Wakes with @Text.Group(with), @Text.Ordinal(withPosition + 1) of @order.Count this game.</p>
+                        <NightOrderStrip Order="order" Mark="with" />
+                    }
+                    else
+                    {
+                        <p class="dim">Wakes with @Text.Group(with), who aren't in this game.</p>
+                    }
+                }
+                else if (def.WakeOrder is null)
                 {
                     <p class="dim">Doesn't wake at night.</p>
                 }

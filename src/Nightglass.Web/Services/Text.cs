@@ -15,7 +15,15 @@ public static class Text
         _ => $"the {Name(role)}",
     };
 
-    public static string TeamName(Team team) => team switch
+    /// <summary>"the Werewolves", "the Seer": everyone who wakes in a role's step.</summary>
+    public static string Group(RoleId role) => role switch
+    {
+        RoleId.Werewolf => "the Werewolves",
+        RoleId.Sibling => "the Siblings",
+        _ => $"the {Name(role)}",
+    };
+
+        public static string TeamName(Team team) => team switch
     {
         Team.Village => "Village",
         Team.Wolves => "Werewolves",
@@ -23,19 +31,36 @@ public static class Text
     };
 
     /// <summary>"The village wins." / "The werewolves and the Jester win." / "Nobody wins."</summary>
-    public static string Winners(IReadOnlyList<Team> teams)
+    public static string Winners(Outcome outcome)
     {
-        if (teams.Count == 0) return "Nobody wins this time.";
-        var parts = teams.Select(t => t switch
-        {
-            Team.Village => "the village",
-            Team.Wolves => "the werewolves",
-            _ => "the Jester",
-        }).ToList();
+        var parts = new List<string>();
+        if (outcome.WinningTeams.Contains(Team.Village)) parts.Add("the village");
+        if (outcome.WinningTeams.Contains(Team.Wolves)) parts.Add("the werewolves");
+        // Solo roles win one by one, so name them.
+        parts.AddRange(outcome.Winners.Select(s => outcome.FinalPlayerRoles[s])
+            .Where(r => Roles.Get(r).Team == Team.Solo).Distinct().Order().Select(r => $"the {Name(r)}"));
+        if (parts.Count == 0) return "Nobody wins this time.";
         var sentence = List(parts);
-        var plural = teams.Count > 1 || teams[0] == Team.Wolves;
+        var plural = parts.Count > 1 || parts[0] == "the werewolves";
         return char.ToUpper(sentence[0]) + sentence[1..] + (plural ? " win." : " wins.");
     }
+
+    /// <summary>
+    /// How a death or a save happened, in the order it happened: "Sam is voted out", "Jo is taken down by the Hunter,
+    /// Sam", "Ana is bound to Jo and dies with them", "Ben is saved by the Protector, Kim".
+    /// </summary>
+    public static string Fate(GameEvent e, IReadOnlyList<string> names) => e switch
+    {
+        PlayerDied { Cause: DeathCause.Hunter, CausedBy: { } by } d => $"{names[d.Seat]} is taken down by the Hunter, {names[by]}",
+        PlayerDied { Cause: DeathCause.Bond, CausedBy: { } by } d => $"{names[d.Seat]} is bound to {names[by]} and dies with them",
+        PlayerDied d => $"{names[d.Seat]} dies",
+        PlayerSaved s => $"{names[s.Seat]} is saved by the Protector, {names[s.Protector]}",
+        _ => "",
+    };
+
+    /// <summary>Deaths and saves together, in the order they happened.</summary>
+    public static IReadOnlyList<GameEvent> Fates(IReadOnlyList<PlayerDied> deaths, IReadOnlyList<PlayerSaved> saves) =>
+        deaths.Cast<GameEvent>().Concat(saves).OrderBy(e => e.Sequence).ToList();
 
     public static string TeamClass(RoleId role) => TeamClass(Roles.Get(role).Team);
 
@@ -88,10 +113,14 @@ public static class Text
         _ => prompt.ActingAs switch
         {
             RoleId.Mimic => "Choose a player. You'll become their role.",
+            RoleId.Spy => "Remember the Werewolves: they think you're one of them. Tap any center card to carry on (you won't see it).",
             RoleId.Werewolf when prompt.Blind => "Remember your fellow wolves. Tap any center card to carry on (you won't see it).",
             RoleId.Werewolf => "You're the only Werewolf. You may look at one center card.",
             RoleId.Henchman => "Remember the Werewolves, then tap Got it.",
             RoleId.Sibling => "Remember your Sibling, then tap Got it.",
+            RoleId.WolfShaman => "Remember the Werewolves and the Spy, then tap Got it.",
+            RoleId.ApprenticeJester => "Remember the Jester, then tap Got it.",
+            RoleId.Matchmaker => "Choose two players to bind, yourself included if you like. If one dies, so does the other.",
             RoleId.Seer => "Choose a player to look at.",
             RoleId.Gravedigger => "Choose two center cards to look at.",
             RoleId.Pickpocket => "Choose a player. You'll see their card, then decide whether to take it.",
@@ -118,6 +147,15 @@ public static class Text
             HenchmanSawWolves h => $"The Werewolves: {Names(h.Wolves)}.",
             SiblingsWoke { OtherSiblings.Count: 0 } => "You woke alone. The other Sibling is in the center.",
             SiblingsWoke s => $"Your Sibling: {Names(s.OtherSiblings)}.",
+            SpyWoke { Wolves.Count: 0 } => "No Werewolves woke. None are among the players.",
+            SpyWoke w => $"The Werewolves: {Names(w.Wolves)}. They think you're one of them.",
+            ShamanSaw sh => (sh.Wolves.Count == 0 ? "No players woke as Werewolves." : $"The Werewolves: {Names(sh.Wolves)}.") +
+                (sh.Spies.Count == 0 ? " There's no Spy among the players." : $" The Spy: {Names(sh.Spies)}."),
+            ApprenticeSawJester { Jesters.Count: 0 } =>
+                "Nobody was dealt the Jester. Unless a player ends up with it, you are the Jester: win by dying.",
+            ApprenticeSawJester a => $"The Jester: {Names(a.Jesters)}.",
+            PlayersBound b when b.A == me || b.B == me => $"You bound yourself to {N(b.A == me ? b.B : b.A)}.",
+            PlayersBound b => $"You bound {N(b.A)} and {N(b.B)}. If one dies, so does the other.",
             CardViewed v => $"{Slot(v.Slot, names, me)}: {Name(v.Seen)}.",
             CardsSwapped { A.Kind: SlotKind.Player, B.Kind: SlotKind.Player } c when c.A.Index == me || c.B.Index == me =>
                 $"You swapped cards with {N(c.A.Index == me ? c.B.Index : c.A.Index)}.",

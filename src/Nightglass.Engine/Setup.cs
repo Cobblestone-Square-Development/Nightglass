@@ -41,7 +41,15 @@ public static class SetupRules
             Warn("Only one Sibling: they can only wake alone (unless the Mimic copies them).");
         if (Count(RoleId.Henchman) > 0 && Count(RoleId.Werewolf) == 0)
             Warn("A Henchman without Werewolves has nobody to serve.");
-        var wolfTeam = Count(RoleId.Werewolf) + Count(RoleId.Henchman);
+        if (Count(RoleId.WolfShaman) > 0 && Count(RoleId.Werewolf) == 0)
+            Warn("A Wolf Shaman without Werewolves has nobody to serve.");
+        if (Count(RoleId.Spy) > 0 && Count(RoleId.Werewolf) == 0)
+            Warn("A Spy without Werewolves has nobody to fool, and never wakes.");
+        if (Count(RoleId.WolfShaman) > 0 && Count(RoleId.Spy) == 0)
+            Warn("Without a Spy, the Wolf Shaman only sees the Werewolves.");
+        if (Count(RoleId.ApprenticeJester) > 0 && Count(RoleId.Jester) == 0)
+            Warn("Without a Jester, the Apprentice Jester plays as the Jester.");
+        var wolfTeam = Count(RoleId.Werewolf) + Count(RoleId.Henchman) + Count(RoleId.WolfShaman);
         if (playerCount >= MinPlayers && wolfTeam * 2 > playerCount + 1)
             Warn("More than half the players could be on the wolf team.");
 

@@ -498,6 +498,7 @@ body.idle .screen-controls, body.idle .skip { opacity: 0; pointer-events: none; 
   animation: rise .5s var(--ease);
 }
 .death .skull { font-size: 1.4em; }
+.death.saved { background: rgba(111, 207, 151, 0.12); border-color: rgba(111, 207, 151, 0.4); }
 .table-verdict {
   font-family: var(--serif); font-size: 3em; line-height: 1.1; color: var(--moon);
   text-shadow: 0 0 40px rgba(243, 236, 214, 0.4); animation: rise .6s var(--ease);

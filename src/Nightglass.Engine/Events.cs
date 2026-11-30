@@ -28,6 +28,10 @@ public sealed record Visibility(VisibilityKind Kind, IReadOnlyList<int> Seats)
 [JsonDerivedType(typeof(WerewolvesWoke), "werewolvesWoke")]
 [JsonDerivedType(typeof(HenchmanSawWolves), "henchmanSawWolves")]
 [JsonDerivedType(typeof(SiblingsWoke), "siblingsWoke")]
+[JsonDerivedType(typeof(SpyWoke), "spyWoke")]
+[JsonDerivedType(typeof(ShamanSaw), "shamanSaw")]
+[JsonDerivedType(typeof(ApprenticeSawJester), "apprenticeSawJester")]
+[JsonDerivedType(typeof(PlayersBound), "playersBound")]
 [JsonDerivedType(typeof(CardViewed), "cardViewed")]
 [JsonDerivedType(typeof(CardsSwapped), "cardsSwapped")]
 [JsonDerivedType(typeof(Sleepwalked), "sleepwalked")]
@@ -38,6 +42,7 @@ public sealed record Visibility(VisibilityKind Kind, IReadOnlyList<int> Seats)
 [JsonDerivedType(typeof(VoteLocked), "voteLocked")]
 [JsonDerivedType(typeof(VotesRevealed), "votesRevealed")]
 [JsonDerivedType(typeof(PlayerDied), "playerDied")]
+[JsonDerivedType(typeof(PlayerSaved), "playerSaved")]
 [JsonDerivedType(typeof(GameEnded), "gameEnded")]
 public abstract record GameEvent
 {
@@ -65,6 +70,18 @@ public sealed record HenchmanSawWolves(int Seat, IReadOnlyList<int> Wolves) : Ga
 /// <summary>A Sibling woke and saw the other Sibling(s) (empty = woke alone).</summary>
 public sealed record SiblingsWoke(int Seat, IReadOnlyList<int> OtherSiblings) : GameEvent;
 
+/// <summary>The Spy woke with the Werewolves and saw them (everyone else who woke in that step; empty = nobody).</summary>
+public sealed record SpyWoke(int Seat, IReadOnlyList<int> Wolves) : GameEvent;
+
+/// <summary>The Wolf Shaman saw who woke as Werewolves, and which of the players is the Spy.</summary>
+public sealed record ShamanSaw(int Seat, IReadOnlyList<int> Wolves, IReadOnlyList<int> Spies) : GameEvent;
+
+/// <summary>The Apprentice Jester saw who was dealt the Jester (empty = nobody).</summary>
+public sealed record ApprenticeSawJester(int Seat, IReadOnlyList<int> Jesters) : GameEvent;
+
+/// <summary>The Matchmaker bound two players: if one dies, so does the other.</summary>
+public sealed record PlayersBound(int Seat, RoleId ActingAs, int A, int B) : GameEvent;
+
 /// <summary>Someone looked at a card. <paramref name="ActingAs"/> is the role whose ability they used.</summary>
 public sealed record CardViewed(int Seat, RoleId ActingAs, SlotRef Slot, RoleId Seen) : GameEvent;
 
@@ -83,9 +100,13 @@ public sealed record VotingStarted : GameEvent;
 public sealed record VoteLocked(int Seat, bool Automatic) : GameEvent;
 public sealed record VotesRevealed(IReadOnlyList<VoteChoice> Votes) : GameEvent;
 
-public enum DeathCause { Vote, Hunter }
+public enum DeathCause { Vote, Hunter, Bond }
 
+/// <summary><paramref name="CausedBy"/> is the Hunter who shot them, or the bound partner who died first.</summary>
 public sealed record PlayerDied(int Seat, DeathCause Cause, int? CausedBy) : GameEvent;
+
+/// <summary>Someone would have died, but the Protector voted for them.</summary>
+public sealed record PlayerSaved(int Seat, int Protector) : GameEvent;
 
 public sealed record GameEnded(Outcome Outcome) : GameEvent;
 

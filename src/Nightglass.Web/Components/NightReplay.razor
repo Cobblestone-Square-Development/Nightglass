@@ -36,7 +36,7 @@
     @if (Compact)
     {
         <div class="replay-key">
-            @foreach (var role in Steps[0].Players.Concat(Steps[0].Center).Select(c => c.Role).Distinct().OrderBy(r => Roles.Get(r).WakeOrder ?? 99))
+            @foreach (var role in Steps[0].Players.Concat(Steps[0].Center).Select(c => c.Role).Distinct().OrderBy(Roles.SortKey))
             {
                 <RoleChip Role="role" />
             }
