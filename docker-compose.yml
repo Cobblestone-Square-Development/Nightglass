@@ -1,0 +1,28 @@
+# Nightglass + a Cloudflare Tunnel. Nothing is exposed on your router: cloudflared dials out to Cloudflare,
+# which serves https://nightglass.party and forwards to the nightglass container.
+#
+#   cp .env.example .env        # paste your tunnel token
+#   docker compose up -d --build
+#
+# See docs/DEPLOY.md.
+
+services:
+  nightglass:
+    build: .
+    image: nightglass:latest
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Site__PublicUrl: ${PUBLIC_URL:-}
+    # Uncomment to also reach it on your home network at http://<server-ip>:8080 (handy for testing).
+    # ports:
+    #   - "8080:8080"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN in .env}
+    depends_on:
+      - nightglass

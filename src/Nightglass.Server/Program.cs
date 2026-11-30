@@ -33,11 +33,29 @@ var app = builder.Build();
 
 app.UseForwardedHeaders();
 
+// Light hardening. Blazor WebAssembly needs 'wasm-unsafe-eval'; components set inline styles; the share image is a blob.
+app.Use(async (context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers.XContentTypeOptions = "nosniff";
+    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), screen-wake-lock=(self)";
+    if (!app.Environment.IsDevelopment())
+    {
+        headers.ContentSecurityPolicy =
+            "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
+            "img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; " +
+            "frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+    }
+    await next();
+});
+
 if (app.Environment.IsDevelopment()) app.UseWebAssemblyDebugging();
 app.MapStaticAssets();
 app.MapHub<GameHub>(HubSettings.Path);
 app.MapGet("/health", () => Results.Ok("ok"));
-app.MapGet("/qr/{code}.svg", (string code, HttpRequest request) => QrCodes.JoinLink(request, code));
+app.MapGet("/qr/{code}.svg", (string code, HttpRequest request) =>
+    QrCodes.JoinLink(request, code, app.Configuration["Site:PublicUrl"]));
 app.MapFallbackToFile("index.html");
 
 app.Run();

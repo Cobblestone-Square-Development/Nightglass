@@ -180,8 +180,8 @@ select.input { font-size: 1rem; }
 .hero { display: grid; justify-items: center; gap: 14px; text-align: center; padding: 8vh 0 4vh; }
 .hero h1 { font-size: 2.8rem; }
 
-.tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--ink-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px; }
-.tabs button { appearance: none; border: 0; background: transparent; border-radius: 999px; min-height: 42px; font-weight: 600; color: var(--text-dim); cursor: pointer; }
+.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--ink-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px; }
+.tabs button { appearance: none; border: 0; background: transparent; border-radius: 999px; min-height: 42px; font-weight: 600; white-space: nowrap; padding: 0 10px; font-size: clamp(0.82rem, 3.6vw, 1rem); color: var(--text-dim); cursor: pointer; }
 .tabs button.active { background: var(--ink-4); color: var(--text); }
 
 /* ── Status bits ────────────────────────────────────────────────────────── */
@@ -536,23 +536,28 @@ button.link { background: none; border: 0; padding: 0; color: var(--moon); font:
 .replay-seat.actor { color: var(--moon); font-weight: 700; }
 .replay-card {
   position: absolute; transform: translate(-50%, -50%);
-  width: 13%; aspect-ratio: 5 / 7; border-radius: 10px; padding: 4px;
+  width: var(--card-w, 13%); aspect-ratio: 5 / 7; border-radius: 10px; padding: 3px;
   display: grid; justify-items: center; align-content: center; gap: 2px; text-align: center;
   background: linear-gradient(160deg, var(--ink-3), var(--ink-1));
   border: 1px solid color-mix(in srgb, var(--team, var(--text)) 45%, transparent);
   transition: left .9s var(--ease), top .9s var(--ease), box-shadow .4s, border-color .4s;
 }
 .replay-card .role-icon { width: 46%; height: auto; color: var(--team); }
-.replay-card .name { font-family: var(--serif); font-size: clamp(0.5rem, 2.6vw, 0.62rem); line-height: 1.1; max-width: 100%; overflow-wrap: anywhere; }
+.replay-card .name { font-family: var(--serif); font-size: var(--card-text, 0.62rem); line-height: 1.05; max-width: 100%; hyphens: auto; -webkit-hyphens: auto; }
 .replay-card .mimic { font-size: 0.5rem; color: var(--text-faint); letter-spacing: 0.06em; text-transform: uppercase; }
 .replay-card.looked { box-shadow: 0 0 0 2px var(--moon), 0 0 24px rgba(243, 236, 214, 0.45); }
 .replay-card.moved { border-color: var(--moon); box-shadow: 0 0 22px rgba(243, 236, 214, 0.3); z-index: 2; }
 .replay-controls { display: flex; justify-content: center; gap: 10px; }
+.replay.compact .replay-card .name { display: none; }
+.replay.compact .replay-card .role-icon { width: 70%; }
+.replay.compact .replay-card { padding: 2px; }
+.replay-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.replay-key .chip { font-size: 0.75rem; min-height: 26px; }
 
 .replay.large { font-size: 1.4em; }
 .replay.large .replay-board { aspect-ratio: 16 / 9; width: min(100%, 108vh); margin: 0 auto; }
-.replay.large .replay-card { width: 7.5%; }
-.replay.large .replay-card .name { font-size: 0.95rem; }
+.replay.large .replay-card { width: calc(var(--card-w, 13%) * 0.58); }
+.replay.large .replay-card .name { font-size: calc(var(--card-text, 0.62rem) * 1.5); }
 .replay.large .replay-card .mimic { font-size: 0.7rem; }
 .replay.large .replay-seat { font-size: 1.05rem; padding: 2px 12px; }
 .replay.large .replay-line { font-size: 1.5em; font-family: var(--serif); }

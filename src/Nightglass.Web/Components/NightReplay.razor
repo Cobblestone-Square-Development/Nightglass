@@ -3,7 +3,7 @@
 @* The night, replayed for everyone: a ring of seats with the center cards in the middle. Each card is rendered
    by its identity, so when two cards swap they visibly slide to their new places. Cards that were looked at glow. *@
 
-<div class="replay @(Large ? "large" : "")">
+<div class="replay @(Large ? "large" : "") @(Compact ? "compact" : "")" style="@CardSize">
     <div class="replay-head">
         <div class="eyebrow">@Current.Heading · @(_index + 1) of @Steps.Count</div>
         <p class="replay-line">@Current.Line</p>
@@ -25,13 +25,23 @@
                  style="left:@Pct(x);top:@Pct(y)">
                 <RoleIcon Role="role" />
                 <span class="name">@Text.Name(role)</span>
-                @if (card.Mimicked is not null)
+                @if (card.Mimicked is not null && !Compact)
                 {
                     <span class="mimic">Mimic</span>
                 }
             </div>
         }
     </div>
+
+    @if (Compact)
+    {
+        <div class="replay-key">
+            @foreach (var role in Steps[0].Players.Concat(Steps[0].Center).Select(c => c.Role).Distinct().OrderBy(r => Roles.Get(r).WakeOrder ?? 99))
+            {
+                <RoleChip Role="role" />
+            }
+        </div>
+    }
 
     <div class="replay-controls">
         <button class="btn btn-ghost btn-small" @onclick="Prev" disabled="@(_index == 0)" aria-label="Previous step">◀</button>
@@ -56,7 +66,15 @@
 
     private ReplayStep Current => Steps[_index];
     /// <summary>Seat names sit just below each card (cards are ~17–19% of the board tall).</summary>
-    private double LabelOffset => Large ? 11.5 : 10.5;
+    private double LabelOffset => CardWidth * (Large ? 0.72 : 0.67) + 3;
+
+    /// <summary>Big tables on a phone: icons only (no room for names), with a key underneath.</summary>
+    private bool Compact => !Large && Names.Count > 6;
+
+    /// <summary>Card width as % of the board: smaller cards as the table grows, so seats never overlap.</summary>
+    private double CardWidth => Names.Count switch { <= 6 => 13, <= 8 => 11.5, _ => 10.5 };
+    private string CardText => Names.Count switch { <= 6 => "0.62rem", <= 8 => "0.56rem", _ => "0.5rem" };
+    private string CardSize => $"--card-w:{Pct(CardWidth)};--card-text:{CardText}";
 
     private IEnumerable<(Card Card, SlotRef Slot)> Placed =>
         Current.Players.Select((c, i) => (c, SlotRef.Player(i)))

@@ -9,10 +9,19 @@ public static partial class QrCodes
     [GeneratedRegex("^[A-Za-z]{4}$")]
     private static partial Regex RoomCode();
 
-    public static IResult JoinLink(HttpRequest request, string code)
+    /// <param name="publicUrl">Optional fixed site address (Site:PublicUrl); otherwise the address the TV opened.</param>
+    public static string JoinUrl(HttpRequest request, string code, string? publicUrl = null)
+    {
+        var site = string.IsNullOrWhiteSpace(publicUrl)
+            ? $"{request.Scheme}://{request.Host}{request.PathBase}"
+            : publicUrl.TrimEnd('/');
+        return $"{site}/join/{code.ToUpperInvariant()}";
+    }
+
+    public static IResult JoinLink(HttpRequest request, string code, string? publicUrl = null)
     {
         if (!RoomCode().IsMatch(code)) return Results.NotFound();
-        var url = $"{request.Scheme}://{request.Host}{request.PathBase}/join/{code.ToUpperInvariant()}";
+        var url = JoinUrl(request, code, publicUrl);
         using var generator = new QRCodeGenerator();
         using var data = generator.CreateQrCode(url, QRCodeGenerator.ECCLevel.M);
         var svg = new SvgQRCode(data).GetGraphic(10, "#0b0d17", "#f3ecd6", drawQuietZones: true);

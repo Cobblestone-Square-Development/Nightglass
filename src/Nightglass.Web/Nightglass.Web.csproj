@@ -4,7 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <!-- index.html uses the plain blazor.webassembly.js: when hosted by the server, the published index.html is served
+         as a raw file, so build-time placeholders would never be filled in (the page wouldn't start). -->
   </PropertyGroup>
 
   <ItemGroup>
