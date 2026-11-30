@@ -41,12 +41,14 @@ dotnet test
 
 ## Deploy
 
-One Docker image plus a Cloudflare Tunnel: see **[docs/DEPLOY.md](docs/DEPLOY.md)**.
+A ready-made image is published for Intel/AMD and ARM:
 
 ```bash
-cp .env.example .env    # add your tunnel token
-docker compose up -d --build
+docker run -d -p 8080:8080 ghcr.io/sheilkumar/nightglass
 ```
+
+For a public HTTPS address with no router changes, use the included `docker-compose.yml` with a Cloudflare
+Tunnel: see **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 
 ## Layout
 

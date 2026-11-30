@@ -1,8 +1,12 @@
 # Nightglass: one image serving the game server and the phone/TV web app.
+# Published as ghcr.io/sheilkumar/nightglass (see .github/workflows/publish.yml).
+#   docker run -d -p 8080:8080 ghcr.io/sheilkumar/nightglass
+# or build it yourself:
 #   docker build -t nightglass .
-#   docker run -p 8080:8080 nightglass
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# The build output is platform-independent (.NET IL + WebAssembly), so the SDK stage always runs on the
+# builder's own architecture; only the small runtime stage differs per platform. No emulation needed.
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # Restore first (cached until a project file changes).
@@ -17,6 +21,8 @@ COPY src/ src/
 RUN dotnet publish src/Nightglass.Server/Nightglass.Server.csproj -c Release -o /app --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
+LABEL org.opencontainers.image.source="https://github.com/SheilKumar/Nightglass" \
+      org.opencontainers.image.description="Nightglass: a one-night hidden-role party game for phones and a TV."
 WORKDIR /app
 COPY --from=build /app .
 ENV ASPNETCORE_ENVIRONMENT=Production \

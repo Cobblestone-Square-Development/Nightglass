@@ -14,10 +14,10 @@ public class QrTests
 
     [Fact]
     public void Join_link_uses_the_address_the_tv_opened() =>
-        Assert.Equal("https://nightglass.party/join/ABCD", QrCodes.JoinUrl(Request("https", "nightglass.party"), "abcd"));
+        Assert.Equal("https://play.example.com/join/ABCD", QrCodes.JoinUrl(Request("https", "play.example.com"), "abcd"));
 
     [Fact]
     public void Configured_public_url_wins_over_a_local_address() =>
-        Assert.Equal("https://nightglass.party/join/ABCD",
-            QrCodes.JoinUrl(Request("http", "192.168.1.20:8080"), "ABCD", "https://nightglass.party/"));
+        Assert.Equal("https://play.example.com/join/ABCD",
+            QrCodes.JoinUrl(Request("http", "192.168.1.20:8080"), "ABCD", "https://play.example.com/"));
 }

@@ -1,16 +1,17 @@
 # Deploying Nightglass at home
 
-The goal: `https://nightglass.party` reaches the app running on your home server, with no ports opened on your
+The goal: your own HTTPS address (here `https://play.example.com`) reaches the app running on your home server, with no ports opened on your
 router. A **Cloudflare Tunnel** does this: a small `cloudflared` container on your server dials *out* to
 Cloudflare, and Cloudflare serves your domain over HTTPS and passes traffic down that connection.
 
 ```
-phones / TV ──https──► Cloudflare (nightglass.party) ══tunnel══► cloudflared ──http──► nightglass:8080
+phones / TV ──https──► Cloudflare (play.example.com) ══tunnel══► cloudflared ──http──► nightglass:8080
 ```
 
 What you need:
-- A home server (any Linux box, NAS, mini-PC or Mac) with **Docker** and **Docker Compose**.
-- The domain **nightglass.party**.
+- A home server (any Linux box, NAS, mini-PC, Raspberry Pi or Mac) with **Docker** and **Docker Compose**.
+- A domain you own. This guide uses **`play.example.com`**; substitute your own, either a subdomain like
+  `play.yourdomain.com` or a whole domain.
 - A free **Cloudflare** account.
 
 Time: about 20 minutes the first time.
@@ -21,7 +22,7 @@ Time: about 20 minutes the first time.
 
 Cloudflare Tunnel requires your domain's DNS to be managed by Cloudflare (the free plan is enough).
 
-1. Sign in at <https://dash.cloudflare.com> → **Add a domain** → enter `nightglass.party` → choose the **Free** plan.
+1. Sign in at <https://dash.cloudflare.com> → **Add a domain** → enter your domain (e.g. `example.com`) → choose the **Free** plan.
 2. If you bought the domain **through Cloudflare Registrar**, this is already done; skip to step 2.
 3. If you bought it **elsewhere**, Cloudflare shows two nameservers (like `xxx.ns.cloudflare.com`). At your
    registrar, replace the domain's nameservers with those two. It can take from minutes to a few hours; Cloudflare
@@ -38,52 +39,73 @@ Then check two settings for the domain in Cloudflare (both are off by default on
 2. On the "Install and run a connector" page, choose **Docker**. You'll see a command containing
    `--token eyJ...`. **Copy just the token** (the long `eyJ...` string). Don't run the command.
 3. **Next** → **Public hostname**:
-   - Subdomain: *(leave empty)*
-   - Domain: `nightglass.party`
+   - Subdomain: `play` *(or leave empty to use the whole domain)*
+   - Domain: `example.com`
    - Type: `HTTP`
    - URL: `nightglass:8080`
 4. Save. (WebSockets, which the game uses, are on by default.)
 
 ## 3. Run it on the server
 
+No need to clone or build anything: the image is published at `ghcr.io/sheilkumar/nightglass` for both
+Intel/AMD and ARM (Raspberry Pi, ARM NAS, Apple Silicon).
+
 ```bash
-git clone <your repo> nightglass && cd nightglass
-cp .env.example .env
-nano .env            # paste the token after CLOUDFLARE_TUNNEL_TOKEN=
-docker compose up -d --build
+mkdir nightglass && cd nightglass
+curl -fsSLO https://raw.githubusercontent.com/SheilKumar/Nightglass/master/docker-compose.yml
+cat > .env <<'END'
+CLOUDFLARE_TUNNEL_TOKEN=paste-your-token-here
+PUBLIC_URL=https://play.example.com
+END
+nano .env            # paste the real token
+docker compose up -d
 ```
 
-The first build takes a few minutes (it compiles the app). After that:
+Then:
 
 ```bash
 docker compose ps                      # both services "running"
 docker compose logs -f cloudflared     # look for "Registered tunnel connection" (x4)
 ```
 
-Open **https://nightglass.party** on your phone. In Cloudflare's tunnel list the tunnel should show **Healthy**.
+Open **https://play.example.com** on your phone. In Cloudflare's tunnel list the tunnel should show **Healthy**.
 
 ### Quick checks
 
-- `https://nightglass.party/health` shows `"ok"`.
-- Host a room on your phone, then open `https://nightglass.party/tv` on the TV device and pair it.
-- Scan the TV's QR code with another phone: it should open `https://nightglass.party/join/XXXX`.
+- `https://play.example.com/health` shows `"ok"`.
+- Host a room on your phone, then open `https://play.example.com/tv` on the TV device and pair it.
+- Scan the TV's QR code with another phone: it should open `https://play.example.com/join/XXXX`.
 
 ## 4. Game night
 
 1. The TV device (iPad/Mac mirrored to the Apple TV, a laptop on HDMI, or a smart-TV browser) opens
-   `nightglass.party/tv`. The first time, pair it from your phone's lobby (**Show on a TV**).
+   `play.example.com/tv`. The first time, pair it from your phone's lobby (**Show on a TV**).
 2. Players scan the QR code on the TV.
 3. Tip for iPad: Safari → Share → **Add to Home Screen** for a full-screen app that opens straight to the TV view.
 
 ## Updating
 
 ```bash
-git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
 Restarting ends any game in progress (rooms live in memory), so update between game nights. Phones and paired
 TVs reconnect by themselves.
+
+## Just the app, no tunnel
+
+If you already have a reverse proxy (Caddy, Traefik, nginx, Nginx Proxy Manager…), you don't need `cloudflared`:
+
+```bash
+docker run -d --name nightglass --restart unless-stopped -p 8080:8080 ghcr.io/sheilkumar/nightglass
+```
+
+Point your proxy at port 8080 and make sure it passes WebSockets through.
+
+## Building from source
+
+Clone the repo, replace `image: ...` with `build: .` in `docker-compose.yml`, and run `docker compose up -d --build`.
 
 ## Without Docker (optional)
 
@@ -114,6 +136,6 @@ All optional, set as environment variables (in `docker-compose.yml` or `.env`):
 | **502 Bad Gateway** | The tunnel is fine but can't reach the app: the public hostname URL must be `nightglass:8080` (Docker) or `localhost:8080` (no Docker), and `nightglass` must be running. |
 | Page stuck on "The village is falling asleep…" | Rocket Loader is on (see step 1), or a browser extension is blocking WebAssembly. |
 | Phones keep showing "Reconnecting…" | Usually a phone sleeping; it recovers on unlock. If everyone sees it, check `docker compose logs nightglass`. |
-| QR code opens a local address | Set `PUBLIC_URL=https://nightglass.party` in `.env` and `docker compose up -d`. |
+| QR code opens a local address | Set `PUBLIC_URL=https://play.example.com` in `.env` and `docker compose up -d`. |
 
 Nothing is stored on disk and there are no accounts, so there's nothing to back up.

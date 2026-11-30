@@ -1,18 +1,21 @@
 # Nightglass + a Cloudflare Tunnel. Nothing is exposed on your router: cloudflared dials out to Cloudflare,
-# which serves https://nightglass.party and forwards to the nightglass container.
+# which serves your domain over HTTPS and forwards to the nightglass container.
 #
-#   cp .env.example .env        # paste your tunnel token
-#   docker compose up -d --build
+# All you need on the server is this file and a .env next to it:
+#   CLOUDFLARE_TUNNEL_TOKEN=eyJ...
+#   PUBLIC_URL=https://play.example.com
+# then:
+#   docker compose up -d
 #
+# Update: docker compose pull && docker compose up -d
 # See docs/DEPLOY.md.
 
 services:
   nightglass:
-    build: .
-    image: nightglass:latest
+    image: ghcr.io/sheilkumar/nightglass:latest
+    # To build from a clone of the repo instead, replace the line above with:  build: .
     restart: unless-stopped
     environment:
-      ASPNETCORE_ENVIRONMENT: Production
       Site__PublicUrl: ${PUBLIC_URL:-}
     # Uncomment to also reach it on your home network at http://<server-ip>:8080 (handy for testing).
     # ports:
