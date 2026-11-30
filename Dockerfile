@@ -1,6 +1,6 @@
 # Nightglass: one image serving the game server and the phone/TV web app.
-# Published as ghcr.io/sheilkumar/nightglass (see .github/workflows/publish.yml).
-#   docker run -d -p 8080:8080 ghcr.io/sheilkumar/nightglass
+# Published as ghcr.io/cobblestone-square-development/nightglass (see .github/workflows/release.yml).
+#   docker run -d -p 8080:8080 ghcr.io/cobblestone-square-development/nightglass
 # or build it yourself:
 #   docker build -t nightglass .
 
@@ -23,7 +23,7 @@ ARG VERSION=0.0.0-dev
 RUN dotnet publish src/Nightglass.Server/Nightglass.Server.csproj -c Release -o /app --no-restore -p:Version=$VERSION
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
-LABEL org.opencontainers.image.source="https://github.com/SheilKumar/Nightglass" \
+LABEL org.opencontainers.image.source="https://github.com/Cobblestone-Square-Development/Nightglass" \
       org.opencontainers.image.description="Nightglass: a one-night hidden-role party game for phones and a TV."
 WORKDIR /app
 COPY --from=build /app .

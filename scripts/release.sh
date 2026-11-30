@@ -36,7 +36,7 @@ git rev-parse -q --verify "refs/tags/$tag" >/dev/null && die "$tag already exist
 
 previous="$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -v -- - | head -1 || true)"
 today="$(date +%Y-%m-%d)"
-repo_url="https://github.com/SheilKumar/Nightglass"
+repo_url="https://github.com/Cobblestone-Square-Development/Nightglass"
 
 new_changelog="$(VERSION="$version" TODAY="$today" PREVIOUS="$previous" REPO="$repo_url" python3 - <<'PY'
 import os, re, sys

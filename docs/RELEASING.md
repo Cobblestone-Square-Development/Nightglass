@@ -66,7 +66,7 @@ Pushing the tag runs `.github/workflows/release.yml`, which:
 
 1. checks the tag is on `master` and the changelog has a `## [1.2.0]` entry,
 2. runs the tests,
-3. publishes `ghcr.io/sheilkumar/nightglass` as `:1.2.0`, `:1.2`, `:1` and `:latest` (Intel/AMD + ARM),
+3. publishes `ghcr.io/cobblestone-square-development/nightglass` as `:1.2.0`, `:1.2`, `:1` and `:latest` (Intel/AMD + ARM),
 4. creates the GitHub Release with that changelog section as its notes.
 
 ## Checking an image yourself
@@ -76,7 +76,7 @@ and every script and stylesheet the page loads. CI runs it on every pull request
 it before publishing anything.
 
 ```bash
-scripts/smoke-test.sh ghcr.io/sheilkumar/nightglass:1.0.0 1.0.0
+scripts/smoke-test.sh ghcr.io/cobblestone-square-development/nightglass:1.0.2 1.0.2
 ```
 
 ## Dependency updates
