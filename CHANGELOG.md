@@ -15,8 +15,8 @@ that section into the next version.
   where 3D isn't available. The models are built in Blender from scripts in `art/`.
 - **Five new roles (wave 2):** the **Spy** (Village) wakes with the Werewolves, who take it for one of their own;
   the **Wolf Shaman** (wolf team) sees the Werewolves with the Spy picked out; the **Apprentice Jester** knows the
-  Jester and wins when they do; the **Matchmaker** (Village) secretly binds two players, so if one dies so does the
-  other; and whoever the **Protector** (Village) votes for can't die. The dawn reveal and results show who died
+  Jester and wins when they do; the **Matchmaker** (Village) secretly binds two players' cards, so if one card's holder
+  dies so does the other's (the bond moves with the cards); and whoever the **Protector** (Village) votes for can't die. The dawn reveal and results show who died
   through a bond and who the Protector saved.
 
 ## [1.1.0] - 2026-11-30

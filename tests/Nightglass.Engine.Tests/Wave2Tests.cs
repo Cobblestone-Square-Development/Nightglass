@@ -256,16 +256,35 @@ public class Wave2Tests
     }
 
     [Fact]
-    public void Bonds_follow_players_not_cards()
+    public void Bonds_travel_with_the_cards()
     {
         var game = Deal(Matchmaker, Werewolf, Villager, Meddler, Villager, Seer, Villager, Hunter);
         game.SkipTo(Matchmaker);
-        game.Ok(new ChoosePlayers(0, [1, 2]));
+        game.Ok(new ChoosePlayers(0, [1, 2])); // binds the Werewolf card (P1) and a Villager card (P2)
         game.SkipTo(Meddler);
-        game.Ok(new ChoosePlayers(3, [1, 4])); // the Werewolf card moves to P4
+        game.Ok(new ChoosePlayers(3, [1, 4])); // the bound Werewolf card moves to P4
         var o = game.Vote(V(2), V(2), V(4), V(2), V(2));
-        Assert.Equal([1, 2], o.Dead); // P1 still dies with P2, holding a Villager now
-        Assert.Equal([Team.Wolves], o.WinningTeams);
+        Assert.Equal([2, 4], o.Dead); // P4 now holds the bound card; P1 no longer does
+        Assert.Equal(2, game.Events.OfType<PlayerDied>().Single(d => d.Seat == 4).CausedBy);
+        Assert.Equal([Team.Village], o.WinningTeams);
+
+        // The replay frames carry the bond on the cards (ids are the dealt seats).
+        var last = Review.NightFrames(game)[^1];
+        Assert.Equal([new CardBond(1, 2)], last.Bonds);
+        Assert.Equal(1, last.Players[4].Id);
+    }
+
+    [Fact]
+    public void A_matchmaker_whose_own_bound_card_is_taken_is_no_longer_bound()
+    {
+        var game = Deal(Matchmaker, Villager, Pickpocket, Werewolf, Villager, Seer, Villager, Hunter);
+        game.SkipTo(Matchmaker);
+        game.Ok(new ChoosePlayers(0, [0, 1]));
+        game.SkipTo(Pickpocket);
+        game.Ok(new ChoosePlayers(2, [0]));
+        game.Ok(new PickpocketDecide(2, true)); // the Pickpocket takes the Matchmaker's bound card
+        var o = game.Vote(V(1), V(3), V(1), V(1), V(1));
+        Assert.Equal([1, 2], o.Dead); // the Pickpocket dies with P1; the Matchmaker lives
     }
 
     // ── Protector ────────────────────────────────────────────────────────

@@ -122,9 +122,10 @@ public static class Roles
             "Your death does not stop the wolves from winning.",
             "Win if the Jester dies. If no player holds the Jester, win if you die."),
         new(RoleId.Matchmaker, "Matchmaker", Team.Village, 6, 1, false,
-            "Bind two players: if one dies, so does the other.",
-            "You may bind any two players, yourself included. If one of them dies, the other dies too. Only you know " +
-            "who is bound. The bond is between the players, not their cards, so it holds even if their cards move.",
+            "Bind two cards: if one's holder dies, so does the other's.",
+            "You may bind the cards of any two players, your own included. At dawn, if the player holding one bound card " +
+            "dies, the player holding the other dies too. Only you know which cards are bound. The bond travels with " +
+            "the cards, so if they're swapped later in the night, it binds their new holders.",
             "Village wins if a Werewolf dies, or if no player is a Werewolf and nobody dies."),
         new(RoleId.Protector, "Protector", Team.Village, null, 1, false,
             "The player you vote for can't die.",

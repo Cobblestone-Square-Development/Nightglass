@@ -559,6 +559,18 @@ button.link { background: none; border: 0; padding: 0; color: var(--moon); font:
 .replay-card .name { font-family: var(--serif); font-size: var(--card-text, 0.62rem); line-height: 1.05; max-width: 100%; hyphens: auto; -webkit-hyphens: auto; }
 .replay-card .mimic { font-size: 0.5rem; color: var(--text-faint); letter-spacing: 0.06em; text-transform: uppercase; }
 .replay-card.looked { box-shadow: 0 0 0 2px var(--moon), 0 0 24px rgba(243, 236, 214, 0.45); }
+.replay-threads { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.replay-thread {
+  stroke: var(--wolves); stroke-width: 2.5; stroke-dasharray: 5 4; stroke-linecap: round; opacity: 0.85;
+  vector-effect: non-scaling-stroke; animation: thread-in .6s var(--ease);
+}
+.replay-thread.late { animation: thread-in .5s var(--ease) .9s backwards; }
+@keyframes thread-in { from { opacity: 0; } }
+.replay-card.bound::after {
+  content: ""; position: absolute; top: -5px; right: -5px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--wolves); box-shadow: 0 0 8px var(--wolves);
+}
+@media (prefers-reduced-motion: reduce) { .replay-thread { animation: none; } }
 .replay-card.moved { border-color: var(--moon); box-shadow: 0 0 22px rgba(243, 236, 214, 0.3); z-index: 2; }
 .replay-controls { display: flex; justify-content: center; gap: 10px; }
 .replay.compact .replay-card .name { display: none; }

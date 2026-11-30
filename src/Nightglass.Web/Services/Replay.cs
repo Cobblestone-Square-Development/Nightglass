@@ -11,7 +11,8 @@ public sealed record ReplayStep(
     IReadOnlyList<Card> Center,
     IReadOnlySet<SlotRef> Looked,
     IReadOnlySet<SlotRef> Moved,
-    int? Actor);
+    int? Actor,
+    IReadOnlyList<CardBond>? Bonds = null);
 
 /// <summary>Builds the replay from the finished game's night frames.</summary>
 public static class Replay
@@ -33,6 +34,7 @@ public static class Replay
         var pack = result.Frames.Select(f => f.Event).OfType<WerewolvesWoke>().Select(w => w.Seat).Order().ToList();
 
         var heading = "Night";
+        IReadOnlyList<CardBond> bonds = [];
         foreach (var frame in result.Frames)
         {
             if (frame.Event is NightStepStarted s)
@@ -41,16 +43,17 @@ public static class Replay
                 continue;
             }
             if (Caption(frame.Event, names, starting, pack) is not { } beat) continue;
-            steps.Add(new ReplayStep(heading, beat.Line, frame.Players, frame.Center, beat.Looked, beat.Moved, beat.Actor));
+            steps.Add(new ReplayStep(heading, beat.Line, frame.Players, frame.Center, beat.Looked, beat.Moved, beat.Actor, frame.Bonds));
             players = frame.Players;
             center = frame.Center;
+            bonds = frame.Bonds;
         }
 
         var deaths = result.Deaths.Count == 0
             ? "Nobody died."
             : Text.List(result.Deaths.Select(d => names[d.Seat])) + " died.";
         steps.Add(new ReplayStep("Dawn", $"These are the final cards. {deaths} {Text.Winners(result.Outcome)}",
-            players, center, none, none, null));
+            players, center, none, none, null, bonds));
         return steps;
     }
 
@@ -104,9 +107,10 @@ public static class Replay
                     none, none, a.Seat);
 
             case PlayersBound b when b.A == b.Seat || b.B == b.Seat:
-                return new($"{Who(b.Seat, b.ActingAs)} bound themselves to {names[b.A == b.Seat ? b.B : b.A]}.", none, none, b.Seat);
+                return new($"{Who(b.Seat, b.ActingAs)} bound their own card to {names[b.A == b.Seat ? b.B : b.A]}'s.",
+                    none, none, b.Seat);
             case PlayersBound b:
-                return new($"{Who(b.Seat, b.ActingAs)} bound {names[b.A]} and {names[b.B]}.", none, none, b.Seat);
+                return new($"{Who(b.Seat, b.ActingAs)} bound {names[b.A]}'s and {names[b.B]}'s cards.", none, none, b.Seat);
 
             case HenchmanSawWolves { Wolves.Count: 0 } h:
                 return new($"{Who(h.Seat, RoleId.Henchman)} saw that no players woke as Werewolves.", none, none, h.Seat);

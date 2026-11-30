@@ -74,7 +74,7 @@ public class Wave2UiTests
         Assert.Equal(["You", "P1", "P2"], cut.Choices());
         cut.Choose("P1", "P2");
         cut.Press("Confirm");
-        Assert.Equal(["You bound P1 and P2. If one dies, so does the other."], cut.RevealLines());
+        Assert.Equal(["You bound P1's and P2's cards. If one card's holder dies, so does the other's."], cut.RevealLines());
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public class Wave2UiTests
         var cut = t.Render();
         cut.Choose("You", "P2");
         cut.Press("Confirm");
-        Assert.Equal(["You bound yourself to P2."], cut.RevealLines());
+        Assert.Equal(["You bound your card to P2's. If one card's holder dies, so does the other's."], cut.RevealLines());
     }
 
     [Fact]
@@ -198,7 +198,41 @@ public class Wave2UiTests
         Assert.Contains("P0 (Werewolf) woke as a Werewolf.", lines);
         Assert.Contains("P1 (Spy) woke with P0, who took them for a Werewolf.", lines);
         Assert.Contains("P2 (Wolf Shaman) saw the Werewolves: P0, and the Spy: P1.", lines);
-        Assert.Contains("P3 (Matchmaker) bound P0 and P4.", lines);
+        Assert.Contains("P3 (Matchmaker) bound P0's and P4's cards.", lines);
+    }
+
+    [Fact]
+    public void Replay_draws_a_thread_between_bound_cards_that_follows_them()
+    {
+        // P0 Matchmaker binds P1 (Werewolf) and P2; the Meddler (P3) then moves P1's card to P4.
+        using var t = new Table(0, Matchmaker, Werewolf, Villager, Meddler, Villager, Seer, Villager, Hunter);
+        t.Start();
+        t.SkipTo(Matchmaker);
+        t.Act(0, s => new ChoosePlayers(s, [1, 2]));
+        t.SkipTo(Meddler);
+        t.Act(3, s => new ChoosePlayers(s, [1, 4]));
+        t.ToDay();
+        Assert.Null(t.Room.StartVotingNow(t.Host));
+        t.Advance(20);
+        var cut = t.Render();
+        cut.FindAll(".tabs button").Single(b => b.TextContent == "Replay").Click();
+
+        string Line() => cut.Find(".replay-line").TextContent.Trim();
+        for (var i = 0; i < 20 && !Line().Contains("bound"); i++)
+        {
+            Assert.Empty(cut.FindAll(".replay-thread")); // no thread before the bond
+            cut.Find(".replay-board").Click();
+        }
+        var thread = cut.Find(".replay-thread");
+        var before = (thread.GetAttribute("x1"), thread.GetAttribute("y1"), thread.GetAttribute("x2"), thread.GetAttribute("y2"));
+        Assert.Equal(2, cut.FindAll(".replay-card.bound").Count);
+
+        while (!Line().Contains("swapped")) cut.Find(".replay-board").Click();
+        var moved = cut.Find(".replay-thread");
+        Assert.Contains("late", moved.ClassList); // reappears once the cards have slid
+        Assert.NotEqual(before, (moved.GetAttribute("x1"), moved.GetAttribute("y1"), moved.GetAttribute("x2"), moved.GetAttribute("y2")));
+        // The bound Werewolf card now sits at P4, and still carries the bond.
+        Assert.Contains(cut.FindAll(".replay-card.bound"), c => c.TextContent.Contains("Werewolf"));
     }
 
     [Fact]

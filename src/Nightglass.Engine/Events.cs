@@ -79,7 +79,7 @@ public sealed record ShamanSaw(int Seat, IReadOnlyList<int> Wolves, IReadOnlyLis
 /// <summary>The Apprentice Jester saw who was dealt the Jester (empty = nobody).</summary>
 public sealed record ApprenticeSawJester(int Seat, IReadOnlyList<int> Jesters) : GameEvent;
 
-/// <summary>The Matchmaker bound two players: if one dies, so does the other.</summary>
+/// <summary>The Matchmaker bound the cards of players A and B (as they were at the time).</summary>
 public sealed record PlayersBound(int Seat, RoleId ActingAs, int A, int B) : GameEvent;
 
 /// <summary>Someone looked at a card. <paramref name="ActingAs"/> is the role whose ability they used.</summary>

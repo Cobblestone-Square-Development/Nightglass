@@ -36,7 +36,7 @@ public sealed class Game
     private readonly RoleId[] _startingRoles;
     private readonly int? _mimicSeat;
     private RoleId? _mimicCopy;
-    private readonly List<(int A, int B)> _bonds = [];
+    private readonly List<CardBond> _bonds = [];
     private Step? _step;
     private VoteChoice[] _votes = [];
     private bool[] _locked = [];
@@ -252,7 +252,8 @@ public sealed class Game
             case (RoleId.Henchman or RoleId.Sibling or RoleId.WolfShaman or RoleId.ApprenticeJester, Acknowledge):
                 return Done(step, seat);
             case (RoleId.Matchmaker, ChoosePlayers { Targets: [var a, var b] }) when IsSeat(a) && IsSeat(b) && a != b:
-                _bonds.Add((a, b));
+                // The bond goes on the cards, so it moves with them if they're swapped later in the night.
+                _bonds.Add(new CardBond(_playerCards[a], _playerCards[b]));
                 Emit(new PlayersBound(seat, role, a, b) { Visibility = Visibility.To(seat) });
                 return Done(step, seat);
             case (RoleId.Seer, ChoosePlayers { Targets: [var t] }) when others(t):
@@ -476,14 +477,16 @@ public sealed class Game
 
         foreach (var seat in VoteResolver.Deaths(_votes)) Kill(seat, DeathCause.Vote, null);
 
-        // Death chains: a dead Hunter's vote target dies, a dead player's bound partner dies, and so on.
+        // Death chains: a dead Hunter's vote target dies, whoever holds a card bound to a dead player's card dies,
+        // and so on.
         for (var i = 0; i < dead.Count; i++)
         {
             var d = dead[i];
             if (finals[d] == RoleId.Hunter && _votes[d] is { Kind: VoteKind.Player, Seat: var target })
                 Kill(target, DeathCause.Hunter, d);
-            foreach (var (a, b) in _bonds)
-                if (a == d || b == d) Kill(a == d ? b : a, DeathCause.Bond, d);
+            foreach (var bond in _bonds.Where(b => b.Has(_playerCards[d])))
+                if (Array.IndexOf(_playerCards, bond.Other(_playerCards[d])) is var partner and >= 0)
+                    Kill(partner, DeathCause.Bond, d);
         }
 
         var center = _centerCards.Select(id => _cards[id].Effective).ToArray();

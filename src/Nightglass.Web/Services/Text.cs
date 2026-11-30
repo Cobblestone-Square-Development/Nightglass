@@ -120,7 +120,7 @@ public static class Text
             RoleId.Sibling => "Remember your Sibling, then tap Got it.",
             RoleId.WolfShaman => "Remember the Werewolves and the Spy, then tap Got it.",
             RoleId.ApprenticeJester => "Remember the Jester, then tap Got it.",
-            RoleId.Matchmaker => "Choose two players to bind, yourself included if you like. If one dies, so does the other.",
+            RoleId.Matchmaker => "Choose two players whose cards to bind, yourself included if you like. If one card's holder dies, so does the other's.",
             RoleId.Seer => "Choose a player to look at.",
             RoleId.Gravedigger => "Choose two center cards to look at.",
             RoleId.Pickpocket => "Choose a player. You'll see their card, then decide whether to take it.",
@@ -154,8 +154,9 @@ public static class Text
             ApprenticeSawJester { Jesters.Count: 0 } =>
                 "Nobody was dealt the Jester. Unless a player ends up with it, you are the Jester: win by dying.",
             ApprenticeSawJester a => $"The Jester: {Names(a.Jesters)}.",
-            PlayersBound b when b.A == me || b.B == me => $"You bound yourself to {N(b.A == me ? b.B : b.A)}.",
-            PlayersBound b => $"You bound {N(b.A)} and {N(b.B)}. If one dies, so does the other.",
+            PlayersBound b when b.A == me || b.B == me =>
+                $"You bound your card to {names[b.A == me ? b.B : b.A]}'s. If one card's holder dies, so does the other's.",
+            PlayersBound b => $"You bound {names[b.A]}'s and {names[b.B]}'s cards. If one card's holder dies, so does the other's.",
             CardViewed v => $"{Slot(v.Slot, names, me)}: {Name(v.Seen)}.",
             CardsSwapped { A.Kind: SlotKind.Player, B.Kind: SlotKind.Player } c when c.A.Index == me || c.B.Index == me =>
                 $"You swapped cards with {N(c.A.Index == me ? c.B.Index : c.A.Index)}.",

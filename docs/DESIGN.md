@@ -76,7 +76,7 @@ starting card**. Daytime abilities (Hunter, Protector) also come from your final
   Apprentice is the Jester and wins if they die.
 
 **Deaths** (wave 2): the vote kills everyone tied for most; then chains run until nothing changes: a dead
-Hunter's vote target dies, and a dead player's bound partner (Matchmaker) dies. A Protector's vote target
+Hunter's vote target dies, and whoever holds a card bound (Matchmaker) to a dead player's card dies. A Protector's vote target
 can't die from any of these; the save is announced at dawn.
 
 These rules will live in one place in the engine (`WinResolver`) with a test
@@ -124,7 +124,7 @@ Night Watch.
 | **Spy** | Village | Wakes *in* the Werewolf step and sees the wolves; they (and the Henchman) see the Spy as a Werewolf. A Werewolf with only the Spy beside it isn't alone, so gets no center peek. A Spy who wakes with nobody learns no Werewolves are among the players. | Roles that act in another role's step; misleading information |
 | **Wolf Shaman** | Wolves (helper) | Own step after the wolves: sees who woke as Werewolves with the Spy picked out. Nobody learns who it is. Wins like the Henchman. | Counter-information |
 | **Apprentice Jester** | Solo | Sees who was dealt the Jester (incl. a Mimic-Jester); they don't see it. Wins if the Jester wins; with no Jester among players, is the Jester. | Solo win tied to another role |
-| **Matchmaker** | Village | Binds any two players, itself included. Only the Matchmaker knows. If one dies, so does the other. Bonds follow players, not cards. | Death links → chains |
+| **Matchmaker** | Village | Binds the cards of any two players, its own included. Only the Matchmaker knows. At dawn, if one bound card's holder dies, so does the other's. The bond travels with the cards through later swaps (like every dawn effect, it follows the final cards). The replay draws a thread between bound cards. | Death links → chains |
 | **Protector** | Village | No night action. The player you vote for can't die (vote, Hunter or bond). | Vote modifiers |
 
 Considered and dropped: **Guardian** (wards a card from being looked at or moved; too invasive for every

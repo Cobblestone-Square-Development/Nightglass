@@ -1,7 +1,8 @@
 @implements IDisposable
 
 @* The night, replayed for everyone: a ring of seats with the center cards in the middle. Each card is rendered
-   by its identity, so when two cards swap they visibly slide to their new places. Cards that were looked at glow. *@
+   by its identity, so when two cards swap they visibly slide to their new places. Cards that were looked at glow.
+   Cards the Matchmaker bound are joined by a thread that follows them as they move. *@
 
 <div class="replay @(Large ? "large" : "") @(Compact ? "compact" : "")" style="@CardSize">
     <div class="replay-head">
@@ -16,12 +17,27 @@
             <div class="replay-seat @(Current.Actor == seat ? "actor" : "")" style="left:@Pct(x);top:@Pct(y + LabelOffset)">@Names[seat]</div>
         }
 
+        @if (Current.Bonds is { Count: > 0 } bonds)
+        {
+            <svg class="replay-threads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                @foreach (var bond in bonds)
+                {
+                    var (a, b) = (SlotOf(bond.CardA), SlotOf(bond.CardB));
+                    var (ax, ay) = Position(a);
+                    var (bx, by) = Position(b);
+                    @* A thread whose card just slid reappears once the slide has finished. *@
+                    var late = Current.Moved.Contains(a) || Current.Moved.Contains(b);
+                    <line @key="(bond, late ? _index : -1)" class="replay-thread @(late ? "late" : "")" x1="@Num(ax)" y1="@Num(ay)" x2="@Num(bx)" y2="@Num(by)" />
+                }
+            </svg>
+        }
+
         @foreach (var (card, slot) in Placed)
         {
             var (x, y) = Position(slot);
             var role = card.Effective;
             <div @key="card.Id"
-                 class="replay-card @Text.TeamClass(role) @(Current.Looked.Contains(slot) ? "looked" : "") @(Current.Moved.Contains(slot) ? "moved" : "")"
+                 class="replay-card @Text.TeamClass(role) @(Current.Looked.Contains(slot) ? "looked" : "") @(Current.Moved.Contains(slot) ? "moved" : "") @(IsBound(card) ? "bound" : "")"
                  style="left:@Pct(x);top:@Pct(y)">
                 <RoleIcon Role="role" />
                 <span class="name">@Text.Name(role)</span>
@@ -80,6 +96,12 @@
         Current.Players.Select((c, i) => (c, SlotRef.Player(i)))
             .Concat(Current.Center.Select((c, i) => (c, SlotRef.Center(i))))
             .OrderBy(p => p.Item1.Id); // stable DOM order, so moves animate rather than re-create
+
+    private SlotRef SlotOf(int cardId) => Placed.First(p => p.Card.Id == cardId).Slot;
+
+    private bool IsBound(Card card) => Current.Bonds?.Any(b => b.Has(card.Id)) ?? false;
+
+    private static string Num(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
     protected override void OnParametersSet()
     {
