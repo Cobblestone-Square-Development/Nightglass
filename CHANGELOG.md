@@ -9,6 +9,8 @@ that section into the next version.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-11-30
+
 ### Changed
 
 - **Smoke-tested images:** every release image is started and checked (health, version, home page and its
@@ -51,5 +53,6 @@ that section into the next version.
 - **Releases:** this changelog, versioned releases with GitHub Release notes, CI on every push and pull request,
   and Dependabot updates. The running version shows on the home screen and at `/health`.
 
-[Unreleased]: https://github.com/SheilKumar/Nightglass/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/SheilKumar/Nightglass/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/SheilKumar/Nightglass/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/SheilKumar/Nightglass/releases/tag/v1.0.0
