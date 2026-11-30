@@ -1,7 +1,8 @@
 # Runs when a version tag (v1.2.3, or a pre-release like v1.3.0-rc.1) is pushed, normally by scripts/release.sh.
 #   1. Checks the tag is on master and CHANGELOG.md has an entry for that version.
 #   2. Runs the tests.
-#   3. Publishes ghcr.io/sheilkumar/nightglass:1.2.3, :1.2, :1 and :latest (pre-releases get only their own tag).
+#   3. Builds the image, starts it and checks it serves the game (scripts/smoke-test.sh), then
+#      publishes ghcr.io/sheilkumar/nightglass:1.2.3, :1.2, :1 and :latest (pre-releases get only their own tag).
 #   4. Creates the GitHub Release, using that version's changelog section as the notes.
 name: Release
 
@@ -84,6 +85,17 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}},enable=${{ !startsWith(github.ref_name, 'v0.') }}
             type=raw,value=latest,enable=${{ needs.prepare.outputs.prerelease == 'false' }}
+      # Nothing is published unless the image actually starts and serves the game.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          build-args: VERSION=${{ needs.prepare.outputs.version }}
+          tags: nightglass:release
+          cache-from: type=gha
+      - name: Smoke test
+        run: scripts/smoke-test.sh nightglass:release ${{ needs.prepare.outputs.version }}
       - uses: docker/build-push-action@v6
         with:
           context: .
