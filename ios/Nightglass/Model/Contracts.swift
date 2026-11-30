@@ -1,0 +1,240 @@
+// Swift mirrors of src/Nightglass.Contracts/Views.cs and the engine types they carry.
+// The server sends camelCase JSON with enums as strings (HubSettings.Configure), so the default
+// JSONDecoder works as-is. Unknown enum values decode to `.unknown` instead of failing the whole view.
+
+import Foundation
+
+// MARK: - Enums
+
+enum RoleId: String, Codable, CaseIterable, Hashable {
+    case mimic = "Mimic", werewolf = "Werewolf", henchman = "Henchman", sibling = "Sibling", seer = "Seer"
+    case gravedigger = "Gravedigger", pickpocket = "Pickpocket", meddler = "Meddler", sleepwalker = "Sleepwalker"
+    case nightWatch = "NightWatch", hunter = "Hunter", jester = "Jester", villager = "Villager"
+    case unknown
+
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = RoleId(rawValue: raw) ?? .unknown
+    }
+}
+
+enum Team: String, Codable {
+    case village = "Village", wolves = "Wolves", solo = "Solo", unknown
+    init(from decoder: Decoder) throws {
+        self = Team(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+    }
+}
+
+enum RoomPhase: String, Codable {
+    case lobby = "Lobby", night = "Night", day = "Day", voting = "Voting", results = "Results", unknown
+    init(from decoder: Decoder) throws {
+        self = RoomPhase(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+    }
+}
+
+enum PromptKind: String, Codable {
+    case wait = "Wait", choosePlayers = "ChoosePlayers", chooseCenter = "ChooseCenter"
+    case pickpocketDecide = "PickpocketDecide", acknowledge = "Acknowledge", unknown
+    init(from decoder: Decoder) throws {
+        self = PromptKind(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+    }
+}
+
+enum VoteKind: String, Codable {
+    case abstain = "Abstain", noOne = "NoOne", player = "Player"
+}
+
+enum SlotKind: String, Codable {
+    case player = "Player", center = "Center"
+}
+
+enum IssueSeverity: String, Codable {
+    case error = "Error", warning = "Warning", unknown
+    init(from decoder: Decoder) throws {
+        self = IssueSeverity(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+    }
+}
+
+// MARK: - Small records
+
+struct VoteChoice: Codable, Hashable {
+    var kind: VoteKind
+    var seat: Int = -1
+
+    static let noOne = VoteChoice(kind: .noOne)
+    static func player(_ seat: Int) -> VoteChoice { VoteChoice(kind: .player, seat: seat) }
+}
+
+struct SlotRef: Codable, Hashable {
+    var kind: SlotKind
+    var index: Int
+}
+
+struct JoinResult: Codable {
+    var ok: Bool
+    var error: String?
+    var roomCode: String?
+    var playerId: String?
+    var token: String?
+}
+
+struct PlayerSummary: Codable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    var isHost: Bool
+    var isBot: Bool
+    var connected: Bool
+    var seat: Int?
+    var waiting: Bool
+    var wins: Int
+    var played: Int
+}
+
+struct RoomSettings: Codable {
+    var daySeconds: Int
+    var daySecondsIsDefault: Bool
+    var voteSeconds: Int
+    var nightStepSeconds: Int
+}
+
+/// A running timer as an absolute deadline (unix ms), or the time left while paused.
+struct Countdown: Codable {
+    var deadlineMs: Int64?
+    var pausedRemainingMs: Int64?
+}
+
+struct StepInfo: Codable {
+    var index: Int
+    var count: Int
+    var role: RoleId
+    var overdue: Bool
+}
+
+struct SetupIssue: Codable, Hashable {
+    var severity: IssueSeverity
+    var message: String
+}
+
+struct Prompt: Codable {
+    var kind: PromptKind
+    var isDecoy: Bool
+    var stepRole: RoleId
+    var actingAs: RoleId?
+    var count: Int = 0
+    var allowSelf: Bool = false
+    var canPass: Bool = false
+    var pickpocketTarget: Int?
+    var pickpocketSeen: RoleId?
+    var blind: Bool = false
+}
+
+// MARK: - Results
+
+struct Outcome: Codable {
+    var finalPlayerRoles: [RoleId]
+    var finalCenterRoles: [RoleId]
+    var dead: [Int]
+    var winners: [Int]
+    var winningTeams: [Team]
+}
+
+struct ReviewRow: Codable, Identifiable {
+    var seat: Int
+    var name: String
+    var starting: RoleId
+    var final: RoleId
+    var vote: VoteChoice
+    var died: Bool
+    var won: Bool
+    var id: Int { seat }
+}
+
+/// The end-of-game review. Frames and "who knew what" are left to the web app for now, so they aren't decoded.
+struct ResultInfo: Codable {
+    var outcome: Outcome
+    var table: [ReviewRow]
+}
+
+// MARK: - Events (only the ones a phone describes)
+
+/// GameEvent is polymorphic on "type" (see Events.cs). Events this app doesn't describe decode as `.other`.
+enum GameEvent: Decodable {
+    case roleDealt(seat: Int, role: RoleId)
+    case mimicCopied(target: Int, copied: RoleId)
+    case werewolvesWoke(otherWolves: [Int])
+    case henchmanSawWolves(wolves: [Int])
+    case siblingsWoke(otherSiblings: [Int])
+    case cardViewed(slot: SlotRef, seen: RoleId)
+    case cardsSwapped(a: SlotRef, b: SlotRef)
+    case sleepwalked
+    case pickpocketKept
+    case actionSkipped(forced: Bool)
+    case other
+
+    private enum K: String, CodingKey {
+        case type, seat, role, target, copied, otherWolves, wolves, otherSiblings, slot, seen, a, b, forced
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: K.self)
+        let type = try c.decodeIfPresent(String.self, forKey: .type) ?? ""
+        switch type {
+        case "roleDealt": self = .roleDealt(seat: try c.decode(Int.self, forKey: .seat), role: try c.decode(RoleId.self, forKey: .role))
+        case "mimicCopied": self = .mimicCopied(target: try c.decode(Int.self, forKey: .target), copied: try c.decode(RoleId.self, forKey: .copied))
+        case "werewolvesWoke": self = .werewolvesWoke(otherWolves: try c.decode([Int].self, forKey: .otherWolves))
+        case "henchmanSawWolves": self = .henchmanSawWolves(wolves: try c.decode([Int].self, forKey: .wolves))
+        case "siblingsWoke": self = .siblingsWoke(otherSiblings: try c.decode([Int].self, forKey: .otherSiblings))
+        case "cardViewed": self = .cardViewed(slot: try c.decode(SlotRef.self, forKey: .slot), seen: try c.decode(RoleId.self, forKey: .seen))
+        case "cardsSwapped": self = .cardsSwapped(a: try c.decode(SlotRef.self, forKey: .a), b: try c.decode(SlotRef.self, forKey: .b))
+        case "sleepwalked": self = .sleepwalked
+        case "pickpocketKept": self = .pickpocketKept
+        case "actionSkipped": self = .actionSkipped(forced: try c.decodeIfPresent(Bool.self, forKey: .forced) ?? false)
+        default: self = .other
+        }
+    }
+}
+
+/// An event plus its sequence number (every GameEvent carries one).
+struct KnownEvent: Decodable {
+    var sequence: Int
+    var event: GameEvent
+
+    private enum K: String, CodingKey { case sequence }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: K.self)
+        sequence = try c.decodeIfPresent(Int.self, forKey: .sequence) ?? 0
+        event = try GameEvent(from: decoder)
+    }
+}
+
+// MARK: - Views pushed by the server
+
+/// Everything one phone may know, pushed after every change. Never contains other players' secrets.
+struct PlayerView: Decodable {
+    var roomCode: String
+    var youId: String
+    var youAreHost: Bool
+    var botsAllowed: Bool
+    var phase: RoomPhase
+    var paused: Bool
+    var round: Int
+    var serverNowMs: Int64
+    var players: [PlayerSummary]
+    var roster: [RoleId]
+    var rosterIsAuto: Bool
+    var nightOrder: [RoleId]
+    var setupIssues: [SetupIssue]
+    var settings: RoomSettings
+    var countdown: Countdown?
+    var seatNames: [String]
+    var yourSeat: Int?
+    var startingRole: RoleId?
+    var step: StepInfo?
+    var prompt: Prompt?
+    var knowledge: [KnownEvent]
+    var lockedCount: Int
+    var yourVote: VoteChoice?
+    var yourVoteLocked: Bool
+    var result: ResultInfo?
+}

@@ -1,0 +1,12 @@
+@page "/table/{Code}/3d"
+@inject NavigationManager Nav
+
+@* A short link to the 3D table (/scene/table.html, built from scene/). It's a static page, so leave the app. *@
+<div class="boot"><div class="boot-moon"></div><div class="boot-sub">Opening the 3D table…</div></div>
+
+@code {
+    [Parameter] public string Code { get; set; } = "";
+
+    protected override void OnInitialized() =>
+        Nav.NavigateTo($"/scene/table.html?room={Uri.EscapeDataString(Code.ToUpperInvariant())}", forceLoad: true);
+}

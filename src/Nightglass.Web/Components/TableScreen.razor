@@ -8,6 +8,7 @@
     <span class="spacer"></span>
     @if (View.Paused) { <span class="badge">Paused</span> }
     @if (Client.State != LinkState.Online) { <span class="badge">Reconnecting…</span> }
+    <a class="badge" href="@($"/scene/table.html?room={Uri.EscapeDataString(View.RoomCode)}")">3D table</a>
 </header>
 
 @switch (View.Phase)

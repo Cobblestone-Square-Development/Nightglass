@@ -1,0 +1,113 @@
+// Entry for /scene/table.html: the 3D table for a room. Watches the room as a table screen (public
+// information only) and draws it. Query: ?room=CODE[&you=SEAT][&embed=1] or ?demo=1 for a scripted game.
+import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
+import { mountTable } from './table.js';
+import { stepTitle, winners, clock } from './text.js';
+import { demoViews } from './demo.js';
+
+const q = new URLSearchParams(location.search);
+const room = (q.get('room') || '').trim().toUpperCase();
+const embed = q.get('embed') === '1';
+const demo = q.get('demo') === '1' || !room;
+const youParam = q.get('you');
+document.body.classList.toggle('embed', embed);
+
+const $ = (id) => document.getElementById(id);
+const el = { code: $('code'), eyebrow: $('eyebrow'), title: $('title'), sub: $('sub'), steps: $('steps'),
+  join: $('join'), joinUrl: $('join-url'), joinCode: $('join-code'), qr: $('qr'), badge: $('badge') };
+
+let current = null;
+let offset = 0;                  // server clock minus local clock
+
+function text(node, value) { node.textContent = value ?? ''; node.hidden = !value; }
+
+function hud(v) {
+  current = v;
+  offset = v.serverNowMs - Date.now();
+  text(el.code, embed ? '' : v.roomCode);
+  el.steps.replaceChildren();
+  el.join.hidden = embed || v.phase !== 'Lobby' || demo;
+  if (!el.join.hidden) {
+    el.joinUrl.textContent = `${location.host}/join`;
+    el.joinCode.textContent = v.roomCode;
+    el.qr.src = `/qr/${encodeURIComponent(v.roomCode)}.svg`;
+  }
+  const n = v.phase === 'Lobby' ? v.players.length : v.seatNames.length;
+  switch (v.phase) {
+    case 'Lobby':
+      text(el.eyebrow, 'Waiting for players');
+      text(el.title, `${n} ${n === 1 ? 'player' : 'players'}`);
+      text(el.sub, '');
+      break;
+    case 'Night':
+      if (v.step) {
+        text(el.eyebrow, `Night · ${v.step.index + 1} of ${v.step.count}`);
+        text(el.title, stepTitle(v.step.role));
+        text(el.sub, v.step.overdue ? 'Waiting on someone…' : 'Everyone: keep tapping your phone.');
+        for (let i = 0; i < v.step.count; i++) {
+          const dot = document.createElement('span');
+          dot.className = i < v.step.index ? 'done' : i === v.step.index ? 'now' : '';
+          el.steps.appendChild(dot);
+        }
+      }
+      break;
+    case 'Day':
+      text(el.eyebrow, 'Day · talk it out');
+      text(el.sub, '');
+      break;
+    case 'Voting':
+      text(el.eyebrow, 'Vote');
+      text(el.sub, `${v.lockedCount} of ${n} locked in`);
+      break;
+    case 'Results':
+      text(el.eyebrow, 'Dawn');
+      text(el.title, v.result ? winners(v.result.outcome.winningTeams) : '');
+      text(el.sub, '');
+      break;
+  }
+  text(el.badge, v.paused ? 'Paused' : '');
+  tick();
+}
+
+function tick() {
+  const v = current;
+  if (!v || (v.phase !== 'Day' && v.phase !== 'Voting') || !v.countdown) return;
+  const c = v.countdown;
+  const left = c.pausedRemainingMs ?? (c.deadlineMs - (Date.now() + offset));
+  text(el.title, clock(left));
+  el.title.classList.toggle('urgent', left < (v.phase === 'Day' ? 30000 : 5000));
+}
+setInterval(tick, 250);
+
+const scene = mountTable($('stage'), { overlay: $('labels'), hud, you: youParam != null ? Number(youParam) : null });
+// For the iOS app: the native shell can tell the scene which seat is "you".
+window.nightglassScene = { setYou: (seat) => scene.setYou(seat) };
+
+if (demo) {
+  const views = demoViews();
+  // ?demo=1&at=Results starts the script at that phase.
+  const at = q.get('at');
+  let i = Math.max(0, views.findIndex((x) => x.view.phase.toLowerCase() === (at || '').toLowerCase()));
+  const hold = q.get('hold') === '1';   // stay on that phase
+  const next = () => { scene.setTable(views[i].view); if (!hold) setTimeout(next, views[i].ms); i = (i + 1) % views.length; };
+  next();
+} else {
+  const hub = new HubConnectionBuilder()
+    .withUrl('/hub')
+    .withAutomaticReconnect({ nextRetryDelayInMilliseconds: (c) => [0, 1000, 2000, 5000][Math.min(c.previousRetryCount, 3)] })
+    .configureLogging(LogLevel.Warning)
+    .build();
+  hub.on('Table', (v) => scene.setTable(v));
+  hub.on('RoomClosed', () => text(el.badge, 'This room has closed'));
+  const watch = async () => {
+    const error = await hub.invoke('WatchTable', room);
+    if (error) text(el.badge, error);
+  };
+  hub.onreconnecting(() => text(el.badge, 'Reconnecting…'));
+  hub.onreconnected(async () => { text(el.badge, current?.paused ? 'Paused' : ''); await watch(); });
+  hub.onclose(() => setTimeout(start, 2000));
+  async function start() {
+    try { await hub.start(); await watch(); } catch { setTimeout(start, 3000); }
+  }
+  start();
+}

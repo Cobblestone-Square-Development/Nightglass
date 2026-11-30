@@ -1,0 +1,42 @@
+# Nightglass for iOS
+
+A native SwiftUI app that plays on the same Nightglass server as the web app. The screens are native; the 3D
+table above them is the shared web scene (`/scene/table.html`, see `scene/README.md`) in a web view, so the
+phone and the TV draw the same table.
+
+## Run it
+
+Needs Xcode 16 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+```bash
+brew install xcodegen
+cd ios
+xcodegen                 # writes Nightglass.xcodeproj from project.yml
+open Nightglass.xcodeproj
+```
+
+Set your team under Signing to run on a device. Start a server (see the main README), then in the app open
+**Server** on the home screen and enter its address: `http://<your computer's IP>:5099` on your Wi-Fi, or your
+public `https://` address once deployed. Plain `http` is only allowed for local-network addresses.
+
+## What it covers
+
+Create or join a room, the lobby (host: start, add bots in development, make host, remove), your card (hold to
+see it, with the role's 3D model), every night prompt including decoys for players who aren't awake, the day
+with "your night", the vote, and the results. It reconnects after the phone locks and rejoins your seat.
+
+Still in the web app only: choosing roles and seat order, day length, pairing a TV, pausing, and the night
+replay and "who knew what" tabs on the results.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `Nightglass/Net/HubConnection.swift` | A small SignalR client (JSON hub protocol over a WebSocket). No dependencies. |
+| `Nightglass/Net/GameClient.swift` | The connection to the game: latest view, joining, reconnecting, actions. Mirrors `Services/GameClient.cs`. |
+| `Nightglass/Model/Contracts.swift` | Codable mirrors of `Nightglass.Contracts` (`PlayerView` and what it carries). |
+| `Nightglass/Model/Words.swift` | Role facts and all wording, mirroring `Roles.cs` and `Services/Text.cs`. |
+| `Nightglass/Views/` | The screens, the hold-to-see card, and the web views for the table and role models. |
+
+When the contracts change on the server, update `Contracts.swift` to match. Fields the app doesn't know are
+ignored, and unknown enum values decode as `.unknown` rather than failing.

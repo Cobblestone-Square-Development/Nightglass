@@ -1,0 +1,534 @@
+// The 3D table: a candlelit room where every seat is a stand-in figure. It draws public information only
+// (the same TableView the table screen gets), so it is safe on a shared TV and on every phone.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import {
+  V, rad, sm, canvasTex, woodTextures, stoneTextures, rugTexture, skyTexture, cardTextures, softSprite,
+  lathe, roundedRectShape, cardFaceGeo,
+} from './art.js';
+import { roleName, roleTeam, TEAM_COLOURS } from './text.js';
+
+const TABLE_R = 1.92;
+const CARD_R = 1.5;
+
+// Outfit tints per seat, so figures are told apart by colour only (never by role).
+const TINTS = [
+  { vl_vest: '#4a3e33', vl_shirt: '#cfc4a6', vl_pants: '#5f5b3e', vl_cap: '#4b4d45', hair_brown: '#3b2a1e', skin_mid: '#cf9a74' },
+  { vl_vest: '#34404e', vl_shirt: '#d8cfb4', vl_pants: '#4a4a3a', vl_cap: '#3a3631', hair_brown: '#1e1612', skin_mid: '#b98262' },
+  { vl_vest: '#5a3a2a', vl_shirt: '#b9bfa8', vl_pants: '#55503c', vl_cap: '#55544a', hair_brown: '#6a4a2a', skin_mid: '#d9ab86' },
+  { vl_vest: '#3f4a32', vl_shirt: '#e0d6bd', vl_pants: '#3e3b30', vl_cap: '#5a4a3a', hair_brown: '#2a1c14', skin_mid: '#8f5f45' },
+  { vl_vest: '#5a2f38', vl_shirt: '#cdc7b8', vl_pants: '#4f4a40', vl_cap: '#3c3f48', hair_brown: '#4a3020', skin_mid: '#c48d6a' },
+  { vl_vest: '#2f3a3a', vl_shirt: '#d4c19a', vl_pants: '#5a5040', vl_cap: '#6a5a40', hair_brown: '#1a1410', skin_mid: '#a9714f' },
+];
+
+function quality() {
+  const touch = (navigator.maxTouchPoints || 0) > 0 || matchMedia('(pointer: coarse)').matches;
+  const small = Math.min(screen.width || 9999, screen.height || 9999) < 900;
+  return touch && small ? 'low' : 'high';
+}
+
+export function mountTable(canvas, opts = {}) {
+  const base = opts.base || '/';
+  const low = (opts.quality || quality()) === 'low';
+  let dprCap = low ? 1.5 : 2;
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.95;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#05060d');
+  scene.fog = new THREE.FogExp2('#070915', 0.045);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.15;
+  const camera = new THREE.PerspectiveCamera(32, 16 / 9, 0.1, 80);
+
+  const mesh = (g, m, parent, x = 0, y = 0, z = 0) => {
+    const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true;
+    (parent || scene).add(o); return o;
+  };
+  const fabric = (c, sheen = '#ffffff') => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.82, sheen: 1, sheenColor: new THREE.Color(sheen), sheenRoughness: 0.35 });
+  const brass = new THREE.MeshPhysicalMaterial({ color: '#d6a24a', metalness: 1, roughness: 0.28 });
+
+  // ---------- Room ----------
+  const stone = stoneTextures(); stone.map.repeat.set(5, 5); stone.rough.repeat.set(5, 5);
+  mesh(new THREE.CircleGeometry(16, 96), new THREE.MeshPhysicalMaterial({ map: stone.map, roughnessMap: stone.rough, roughness: 1, color: '#9aa0c0' })).rotation.x = -Math.PI / 2;
+  mesh(new THREE.CircleGeometry(4.4, 128), new THREE.MeshPhysicalMaterial({ map: rugTexture(), roughness: 1, sheen: 1, sheenColor: new THREE.Color('#ffb080'), sheenRoughness: 0.8 }), null, 0, 0.006, 0).rotation.x = -Math.PI / 2;
+  const wallTex = stoneTextures(); wallTex.map.repeat.set(10, 3); wallTex.rough.repeat.set(10, 3);
+  const wall = mesh(new THREE.CylinderGeometry(12, 12, 10, 96, 1, true), new THREE.MeshPhysicalMaterial({ map: wallTex.map, roughnessMap: wallTex.rough, color: '#7078a0', side: THREE.BackSide }), null, 0, 5, 0);
+  wall.castShadow = false;
+  const winW = 3.2, winH = 4.6, winY = 0.9, winZ = -11.85;
+  const arch = new THREE.Shape();
+  arch.moveTo(-winW / 2, 0); arch.lineTo(winW / 2, 0); arch.lineTo(winW / 2, winH - winW / 2);
+  arch.absarc(0, winH - winW / 2, winW / 2, 0, Math.PI, false); arch.lineTo(-winW / 2, 0);
+  const archGeo = new THREE.ShapeGeometry(arch, 48);
+  { const p = archGeo.attributes.position, uv = archGeo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + winW / 2) / winW, p.getY(i) / winH); }
+  const sky = new THREE.Mesh(archGeo, new THREE.MeshBasicMaterial({ map: skyTexture(), toneMapped: false, fog: false, color: new THREE.Color(1.6, 1.6, 1.8) }));
+  sky.position.set(0, winY, winZ); scene.add(sky);
+  const frameMat = new THREE.MeshPhysicalMaterial({ color: '#0d0f1c', roughness: 0.7 });
+  [[0, winH / 2 - 0.3, 0.06, winH - 0.6], [0, 1.6, winW, 0.07], [0, 3.0, winW, 0.07]].forEach(([x, y, w, h]) => mesh(new THREE.BoxGeometry(w, h, 0.1), frameMat, null, x, winY + y, winZ + 0.05));
+  const archFrame = new THREE.Shape();
+  archFrame.moveTo(-winW / 2 - 0.3, -0.25); archFrame.lineTo(winW / 2 + 0.3, -0.25); archFrame.lineTo(winW / 2 + 0.3, winH - winW / 2);
+  archFrame.absarc(0, winH - winW / 2, winW / 2 + 0.3, 0, Math.PI, false); archFrame.closePath(); archFrame.holes.push(arch);
+  mesh(new THREE.ExtrudeGeometry(archFrame, { depth: 0.35, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, curveSegments: 40 }), new THREE.MeshPhysicalMaterial({ color: '#3a3d55', roughness: 0.9 }), null, 0, winY, winZ - 0.1);
+
+  // ---------- Lights ----------
+  const hemi = new THREE.HemisphereLight('#5866a8', '#120c10', 0.35); scene.add(hemi);
+  const moon = new THREE.DirectionalLight('#9fb4ff', 1.5);
+  moon.position.set(0.8, 6.5, -11); moon.target.position.set(0, 0.6, 0.5); scene.add(moon, moon.target);
+  moon.castShadow = true; moon.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048);
+  Object.assign(moon.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 30 });
+  moon.shadow.bias = -0.0004; moon.shadow.normalBias = 0.02;
+  const candle = new THREE.PointLight('#ff9a48', 5, 12, 2); candle.position.set(0, 1.62, 0);
+  candle.castShadow = !low; candle.shadow.mapSize.set(1024, 1024); candle.shadow.bias = -0.002; scene.add(candle);
+  const fill = new THREE.SpotLight('#ffb070', 5, 18, rad(32), 0.9, 1.2);
+  fill.position.set(1.0, 5.5, 6); fill.target.position.set(0, 1.5, -2.2); scene.add(fill, fill.target);
+  const holoLight = new THREE.PointLight('#ffc070', 0, 4, 2); holoLight.position.set(0, 2.3, 0.6); scene.add(holoLight);
+
+  // Moonbeam + dust
+  const beamFrom = V(0, winY + 2.2, winZ + 0.2), beamTo = V(0.1, 0.9, 0.3);
+  const beamLen = beamFrom.distanceTo(beamTo);
+  const beamGeo = new THREE.CylinderGeometry(1.25, 3.2, beamLen, 48, 1, true); beamGeo.translate(0, -beamLen / 2, 0);
+  const beamMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color('#8ea6ff') }, uStrength: { value: 0.42 } },
+    vertexShader: `varying vec3 vN; varying vec3 vV; varying float vH; varying vec3 vP;
+      void main(){ vec4 wp = modelMatrix*vec4(position,1.0); vP=position; vH = -position.y/${beamLen.toFixed(3)};
+        vN = normalize(normalMatrix*normal); vec4 mv = viewMatrix*wp; vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`,
+    fragmentShader: `uniform float uTime; uniform vec3 uColor; uniform float uStrength; varying vec3 vN; varying vec3 vV; varying float vH; varying vec3 vP;
+      void main(){ float f = pow(abs(dot(normalize(vN), normalize(vV))), 2.2);
+        float fade = smoothstep(0.0, 0.12, vH) * (1.0 - smoothstep(0.3, 0.85, vH));
+        float streak = 0.75 + 0.25*sin(atan(vP.z, vP.x)*9.0 + uTime*0.2) * sin(vP.y*1.3 - uTime*0.15);
+        gl_FragColor = vec4(uColor * f * fade * streak * uStrength, 1.0); }`,
+  });
+  const beam = new THREE.Mesh(beamGeo, beamMat);
+  beam.position.copy(beamFrom);
+  beam.quaternion.setFromUnitVectors(V(0, -1, 0), beamTo.clone().sub(beamFrom).normalize());
+  scene.add(beam);
+  const sprite = softSprite();
+  const dustN = low ? 120 : 240;
+  const dustGeo = new THREE.BufferGeometry();
+  const dustPos = new Float32Array(dustN * 3);
+  const dustSeed = Array.from({ length: dustN }, () => [Math.random(), Math.random() * Math.PI * 2, Math.sqrt(Math.random()) * (1.1 + Math.random() * 1.8), Math.random()]);
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+  scene.add(new THREE.Points(dustGeo, new THREE.PointsMaterial({ map: sprite, size: 0.05, color: '#c9d4ff', transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })));
+  const beamDir = beamTo.clone().sub(beamFrom).normalize();
+
+  // ---------- Table ----------
+  const wood = woodTextures();
+  const woodMat = new THREE.MeshPhysicalMaterial({ color: '#8a7060', map: wood.map, roughnessMap: wood.rough, roughness: 0.9, clearcoat: 0.35, clearcoatRoughness: 0.35 });
+  const darkWood = new THREE.MeshPhysicalMaterial({ color: '#3a2416', roughness: 0.55, clearcoat: 0.4, clearcoatRoughness: 0.3 });
+  mesh(new THREE.CircleGeometry(TABLE_R, 128), woodMat, null, 0, 1.0, 0).rotation.x = -Math.PI / 2;
+  mesh(lathe([[1.91, 1.0], [1.97, 0.985], [2.0, 0.95], [1.985, 0.9], [1.92, 0.87], [1.65, 0.85], [0.3, 0.85]], 128), darkWood);
+  mesh(lathe([[0, 0.02], [1.05, 0.02], [1.1, 0.07], [0.9, 0.12], [0.45, 0.2], [0.3, 0.35], [0.36, 0.5], [0.26, 0.62], [0.32, 0.78], [0.55, 0.86], [0, 0.86]], 64), darkWood);
+  mesh(new THREE.RingGeometry(0.86, 1.68, 128), fabric('#16303a', '#4fa3b8'), null, 0, 1.003, 0).rotation.x = -Math.PI / 2;
+  mesh(new THREE.TorusGeometry(1.695, 0.014, 12, 160), brass, null, 0, 1.006, 0).rotation.x = Math.PI / 2;
+  mesh(new THREE.TorusGeometry(0.85, 0.012, 12, 120), brass, null, 0, 1.006, 0).rotation.x = Math.PI / 2;
+  const wax = new THREE.MeshPhysicalMaterial({ color: '#f1e6cc', roughness: 0.45, sheen: 0.4, sheenColor: new THREE.Color('#fff0d0'), emissive: new THREE.Color('#ff9a40'), emissiveIntensity: 0.06 });
+  mesh(lathe([[0, 1.0], [0.26, 1.0], [0.3, 1.03], [0.28, 1.05], [0.18, 1.04], [0.14, 1.07], [0.13, 1.1], [0, 1.1]], 48), brass);
+  mesh(lathe([[0, 1.1], [0.1, 1.1], [0.102, 1.22], [0.098, 1.29], [0.082, 1.31], [0.0, 1.305]], 40, 7, 0.08), wax);
+  const flameCore = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3, 1.6), toneMapped: false }));
+  flameCore.position.set(0, 1.39, 0); flameCore.scale.set(1, 2.3, 1); scene.add(flameCore);
+  const flameGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprite, color: new THREE.Color(1.6, 0.8, 0.3), transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  flameGlow.position.set(0, 1.40, 0); flameGlow.scale.set(0.55, 0.75, 1); scene.add(flameGlow);
+
+  // ---------- Cards ----------
+  const backT = cardTextures('back');
+  const backMat = new THREE.MeshPhysicalMaterial({ map: backT.map, metalnessMap: backT.metal, metalness: 1, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35 });
+  const edgeMat = new THREE.MeshPhysicalMaterial({ color: '#e9dfc6', roughness: 0.5 });
+  const CW = 0.5, CH = 0.72, CT = 0.02;
+  const edgeGeo = new THREE.ExtrudeGeometry(roundedRectShape(CW, CH, 0.045), { depth: CT, bevelEnabled: false, curveSegments: 6 });
+  edgeGeo.translate(0, 0, -CT / 2);
+  const faceGeo = cardFaceGeo(CW, CH, 0.045);
+  const blankFace = new THREE.MeshPhysicalMaterial({ color: '#d9c9a2', roughness: 0.5 });
+  const faceCache = new Map();
+  const faceFor = (role) => {
+    if (!faceCache.has(role)) {
+      const team = roleTeam(role), col = TEAM_COLOURS[team];
+      const map = canvasTex(512, 736, (g, w, h) => {
+        const gr = g.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, 480);
+        gr.addColorStop(0, '#f6eed8'); gr.addColorStop(1, '#d6c49c');
+        g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        g.strokeStyle = col; g.lineWidth = 14; g.beginPath(); g.roundRect(22, 22, w - 44, h - 44, 26); g.stroke();
+        g.fillStyle = col; g.beginPath(); g.arc(w / 2, h * 0.4, 110, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#1b1630'; g.font = '600 150px Georgia, "Iowan Old Style", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(roleName(role).charAt(0), w / 2, h * 0.4 + 6);
+        g.font = '600 58px Georgia, "Iowan Old Style", serif';
+        g.fillText(roleName(role), w / 2, h * 0.72, w - 80);
+      });
+      faceCache.set(role, new THREE.MeshPhysicalMaterial({ map, roughness: 0.45, clearcoat: 0.4 }));
+    }
+    return faceCache.get(role);
+  };
+  const makeCard = () => {
+    const g = new THREE.Group(); g.scale.setScalar(0.52);
+    const inner = new THREE.Group(); inner.rotation.x = -Math.PI / 2; g.add(inner);
+    mesh(edgeGeo, edgeMat, inner);
+    mesh(faceGeo, backMat, inner, 0, 0, CT / 2 + 0.0008);
+    const f = mesh(faceGeo, blankFace, inner, 0, 0, -CT / 2 - 0.0008); f.rotation.y = Math.PI;
+    scene.add(g);
+    return { g, face: f, flip: 0, flipTo: 0, delay: 0, base: V(), yaw: 0 };
+  };
+  const cardY = 1.0 + CT / 2 + 0.003;
+
+  // ---------- Bone helpers (pose the stand-ins) ----------
+  const restQ = new Map();
+  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion();
+  const wa = V(), wb = V(), wc = V();
+  const boneMap = (root) => { const m = {}; root.traverse((o) => { if (o.isBone) m[o.name.replace(/[^a-z]/gi, '').toLowerCase()] = o; }); return m; };
+  const resetPose = (B) => { for (const k in B) { const q = restQ.get(B[k]); if (q) B[k].quaternion.copy(q); } };
+  function aimBone(bone, child, target) {
+    bone.updateWorldMatrix(true, true);
+    bone.getWorldPosition(wa); child.getWorldPosition(wb);
+    qa.setFromUnitVectors(wb.sub(wa).normalize(), wc.copy(target).sub(wa).normalize());
+    bone.getWorldQuaternion(qb); qb.premultiply(qa);
+    bone.parent.getWorldQuaternion(qc); bone.quaternion.copy(qc.invert().multiply(qb));
+    bone.updateWorldMatrix(false, true);
+  }
+  function turnBone(bone, axis, ang) {
+    bone.updateWorldMatrix(true, false);
+    qa.setFromAxisAngle(axis, ang);
+    bone.getWorldQuaternion(qb); qb.premultiply(qa);
+    bone.parent.getWorldQuaternion(qc); bone.quaternion.copy(qc.invert().multiply(qb));
+    bone.updateWorldMatrix(false, true);
+  }
+  function reachTo(B, sd, P, pole) {
+    const up = B['upperarm' + sd], fo = B['forearm' + sd], ha = B['hand' + sd];
+    if (!up || !fo || !ha) return;
+    up.updateWorldMatrix(true, true);
+    const S0 = up.getWorldPosition(V()), E0 = fo.getWorldPosition(V()), H0 = ha.getWorldPosition(V());
+    const a = S0.distanceTo(E0), b = E0.distanceTo(H0);
+    const dir = P.clone().sub(S0); let d = dir.length(); dir.normalize();
+    d = Math.min(Math.max(d, 0.08), a + b - 0.002);
+    const cosA = (a * a + d * d - b * b) / (2 * a * d), sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+    const bd = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize();
+    aimBone(up, fo, S0.clone().addScaledVector(dir, a * cosA).addScaledVector(bd, a * sinA));
+    aimBone(fo, ha, S0.clone().addScaledVector(dir, d));
+  }
+
+  // ---------- Stand-ins ----------
+  const loader = new GLTFLoader();
+  let standin = null;
+  loader.load(base + 'scene/standin.glb', (g) => { standin = g.scene; layoutKey = ''; apply(); }, undefined, (e) => console.warn('stand-in failed to load', e));
+
+  const labels = document.createElement('div');
+  labels.className = 'scene-labels';
+  (opts.overlay || canvas.parentElement).appendChild(labels);
+
+  let seats = [];         // { root, B, mats, label, card, angle, w: {...} }
+  let centers = [];
+  let layoutKey = '';
+  let view = null;
+  let you = opts.you ?? null;
+
+  function seatAngles(n) {
+    const span = Math.min(300, Math.max(0, (n - 1) * 40));
+    return Array.from({ length: n }, (_, i) => 270 - span / 2 + (n === 1 ? 0 : (span * i) / (n - 1)));
+  }
+  const seatR = (n) => 2.2 + Math.max(0, n - 6) * 0.12;
+
+  function clearSeats() {
+    for (const s of seats) { scene.remove(s.root); scene.remove(s.card.g); s.label.remove(); scene.remove(s.lantern); scene.remove(s.ring); }
+    for (const c of centers) scene.remove(c.g);
+    seats = []; centers = [];
+  }
+
+  function names(v) {
+    if (v.phase === 'Lobby') return v.players.map((p) => p.name);
+    return v.seatNames;
+  }
+
+  function layout() {
+    const list = names(view);
+    const key = (standin ? 's' : '-') + view.phase.charAt(0) + '|' + list.join('|');
+    if (key === layoutKey) return;
+    layoutKey = key;
+    clearSeats();
+    const n = list.length;
+    const angs = seatAngles(n), r = seatR(n);
+    list.forEach((name, i) => {
+      const ang = angs[i];
+      let root;
+      const mats = [];
+      if (standin) {
+        root = SkeletonUtils.clone(standin);
+        const tint = TINTS[i % TINTS.length];
+        root.traverse((o) => {
+          if (o.isMesh) {
+            o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+            o.material = o.material.clone();
+            if (tint[o.material.name]) o.material.color.set(tint[o.material.name]);
+            mats.push({ m: o.material, base: o.material.color.clone(), eye: /pupil|eyew/i.test(o.name) });
+          }
+          if (o.isBone) restQ.set(o, o.quaternion.clone());
+        });
+      } else {
+        root = new THREE.Group();
+      }
+      root.position.set(r * Math.cos(rad(ang)), 0, r * Math.sin(rad(ang)));
+      root.lookAt(0, 0, 0);
+      scene.add(root);
+      const label = document.createElement('div');
+      label.className = 'scene-label';
+      label.textContent = name;
+      labels.appendChild(label);
+      const card = makeCard();
+      card.base.set(CARD_R * Math.cos(rad(ang)), cardY, CARD_R * Math.sin(rad(ang)));
+      card.yaw = -rad(ang) - Math.PI / 2;
+      card.delay = i * 0.12;
+      const lantern = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprite, color: new THREE.Color(2.2, 1.4, 0.6), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+      lantern.scale.setScalar(0.35); scene.add(lantern);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.42, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.0, 1.3, 0.5), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+      ring.rotation.x = -Math.PI / 2; ring.position.set(root.position.x, 0.02, root.position.z); scene.add(ring);
+      seats.push({ root, B: standin ? boneMap(root) : null, mats, label, card, angle: ang, i, lantern, ring,
+        w: { sleep: 0, table: 0, dead: 0, win: 0, lock: 0, present: 1 } });
+    });
+    [[-0.42, 0.42, 0.3], [0.0, 0.56, -0.08], [0.42, 0.42, -0.35]].forEach(([x, z, yaw], k) => {
+      const c = makeCard(); c.base.set(x, cardY, z); c.yaw = yaw; c.delay = (n + k) * 0.12; centers.push(c);
+    });
+  }
+
+  // ---------- Step hologram (the role that is awake, from the role models in /models) ----------
+  const holo = { group: null, role: null, mixer: null, fade: 0, cache: new Map() };
+  function setHolo(role) {
+    if (role === holo.role) return;
+    holo.role = role;
+    if (holo.group) { scene.remove(holo.group); holo.group = null; holo.mixer = null; }
+    if (!role) return;
+    const url = base + 'models/' + role.toLowerCase() + '.glb';
+    if (!holo.cache.has(url)) holo.cache.set(url, loader.loadAsync(url));
+    holo.cache.get(url).then((g) => {
+      if (holo.role !== role) return;
+      const grp = new THREE.Group();
+      const m = SkeletonUtils.clone(g.scene);
+      grp.add(m); grp.scale.setScalar(0.001); grp.position.set(0, 1.8, 0);
+      scene.add(grp);
+      holo.group = grp; holo.fade = 0;
+      if (g.animations && g.animations.length) {
+        holo.mixer = new THREE.AnimationMixer(m);
+        g.animations.forEach((clip) => holo.mixer.clipAction(clip).play());
+      }
+    }).catch(() => {});
+  }
+
+  // ---------- Overlay text ----------
+  const hud = opts.hud || null;
+
+  // ---------- Post ----------
+  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: low ? 0 : 4 });
+  const composer = new EffectComposer(renderer, rt);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.55, 0.55, 0.82);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  const grade = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAspect: { value: 1.7 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform float uAspect; varying vec2 vUv;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+      void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 d = (vUv-0.5)*vec2(uAspect,1.0);
+        float v = smoothstep(1.05, 0.25, length(d)); c.rgb *= mix(0.45, 1.0, v);
+        c.rgb += (h(vUv*vec2(1920.0,1080.0) + fract(uTime)*100.0) - 0.5) * 0.024;
+        gl_FragColor = c; }`,
+  });
+  composer.addPass(grade);
+
+  let aspect = 16 / 9;
+  function resize() {
+    const w = Math.max(2, canvas.clientWidth), h = Math.max(2, canvas.clientHeight);
+    renderer.setPixelRatio(Math.min(dprCap, window.devicePixelRatio || 1));
+    renderer.setSize(w, h, false);
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.setSize(w, h);
+    if (low) bloom.setSize((w * renderer.getPixelRatio()) / 2, (h * renderer.getPixelRatio()) / 2);
+    aspect = w / h;
+    camera.aspect = aspect;
+    camera.fov = aspect < 1 ? Math.min(75, (2 * Math.atan(Math.tan(rad(25)) / aspect) * 180) / Math.PI) : 32;
+    camera.updateProjectionMatrix();
+    grade.uniforms.uAspect.value = aspect;
+  }
+  const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
+
+  // Drag to look around
+  let yaw = 0, pitch = 0, dragging = false, lx = 0, ly = 0;
+  const pd = (e) => { dragging = true; lx = e.clientX; ly = e.clientY; try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ } };
+  const pm = (e) => { if (!dragging) return; yaw = Math.max(-0.9, Math.min(0.9, yaw - (e.clientX - lx) * 0.005)); pitch = Math.max(-0.2, Math.min(0.3, pitch + (e.clientY - ly) * 0.003)); lx = e.clientX; ly = e.clientY; };
+  const pu = () => { dragging = false; };
+  canvas.addEventListener('pointerdown', pd); canvas.addEventListener('pointermove', pm);
+  canvas.addEventListener('pointerup', pu); canvas.addEventListener('pointercancel', pu);
+
+  // ---------- Applying a TableView ----------
+  function apply() {
+    if (!view) return;
+    layout();
+    const ph = view.phase;
+    const out = view.result && view.result.outcome;
+    const locked = new Set(view.lockedSeats || []);
+    seats.forEach((s, i) => {
+      const t = s.w;
+      t.sleepTo = ph === 'Night' ? 1 : 0;
+      t.tableTo = ph === 'Lobby' ? 0 : 1;
+      t.deadTo = out && out.dead.includes(i) ? 1 : 0;
+      t.winTo = out && out.winners.includes(i) ? 1 : 0;
+      t.lockTo = ph === 'Voting' && locked.has(i) ? 1 : 0;
+      const p = ph === 'Lobby' ? view.players[i] : view.players.find((pp) => pp.seat === i);
+      s.label.classList.toggle('away', !!p && !p.connected);
+      s.label.classList.toggle('you', you === i);
+      s.label.classList.toggle('dead', t.deadTo > 0);
+      s.card.flipTo = ph === 'Results' && out ? 1 : 0;
+      s.card.g.visible = ph !== 'Lobby';
+      if (out) s.card.face.material = faceFor(out.finalPlayerRoles[i]);
+    });
+    centers.forEach((c, k) => {
+      c.flipTo = ph === 'Results' && out ? 1 : 0;
+      c.g.visible = ph !== 'Lobby';
+      if (out) c.face.material = faceFor(out.finalCenterRoles[k]);
+    });
+    setHolo(ph === 'Night' && view.step && !view.paused ? view.step.role : null);
+    if (hud) hud(view);
+  }
+
+  // ---------- Frame ----------
+  let alive = true, raf = 0, prev = performance.now(), fpsN = 0, fpsT = -1;
+  const camPos = V(), camLook = V(), lookCur = V(0, 1.4, -1.2), headP = V(), proj = V();
+  let nightW = 0, firstFrame = true;
+  function frame(now) {
+    if (!alive) return;
+    raf = requestAnimationFrame(frame);
+    const real = Math.min(0.5, (now - prev) / 1000); prev = now;
+    const dt = Math.min(0.1, real);
+    const clock = now / 1000;
+    const k = 1 - Math.exp(-real * 1.8);
+    const ph = view ? view.phase : 'Lobby';
+
+    nightW += ((ph === 'Night' ? 1 : ph === 'Voting' ? 0.6 : 0.25) - nightW) * k * 0.6;
+    const fl = 0.85 + 0.1 * Math.sin(clock * 13.1) + 0.06 * Math.sin(clock * 23.7);
+    candle.intensity = (5 + 2.5 * (1 - nightW)) * fl;
+    hemi.intensity = 0.3 + 0.35 * (1 - nightW);
+    fill.intensity = 3 + 3 * (1 - nightW);
+    beamMat.uniforms.uStrength.value = 0.25 + 0.3 * nightW;
+    flameCore.scale.set(1, 2.3 * (0.9 + 0.12 * Math.sin(clock * 17)), 1);
+    flameGlow.material.opacity = 0.75 * fl;
+    beamMat.uniforms.uTime.value = clock; grade.uniforms.uTime.value = clock;
+
+    // Seats
+    seats.forEach((s) => {
+      const t = s.w;
+      t.sleep += (t.sleepTo - t.sleep) * k; t.table += (t.tableTo - t.table) * k;
+      t.dead += (t.deadTo - t.dead) * k; t.win += (t.winTo - t.win) * k; t.lock += (t.lockTo - t.lock) * k * 2;
+      s.lantern.material.opacity = 0.9 * t.lock;
+      s.ring.material.opacity = 0.55 * t.win * (0.8 + 0.2 * Math.sin(clock * 2 + s.i));
+      for (const mm of s.mats) {
+        mm.m.color.copy(mm.base).multiplyScalar(1 - 0.55 * t.dead);
+        if (mm.eye) mm.m.color.lerp(new THREE.Color('#b98262'), t.sleep > 0.5 ? 1 : 0);
+      }
+      s.root.position.y = -0.05 * t.dead;
+      if (s.B && s.B.spine) {
+        const B = s.B;
+        resetPose(B);
+        s.root.updateMatrixWorld(true);
+        const right = V(1, 0, 0).transformDirection(s.root.matrixWorld);
+        const fwd = V(0, 0, 1).transformDirection(s.root.matrixWorld);
+        const br = Math.sin(clock * 1.2 + s.i * 1.7);
+        const awake = 1 - t.sleep;
+        turnBone(B.spine, right, 0.04 + 0.14 * t.table + 0.08 * t.sleep + 0.35 * t.dead + 0.01 * br);
+        turnBone(B.chest, right, 0.05 * t.table);
+        const look = awake * (1 - t.dead) * (0.55 * Math.sin(clock * 0.31 + s.i * 1.9) + 0.2 * Math.sin(clock * 0.83 + s.i));
+        turnBone(B.head, V(0, 1, 0), look);
+        turnBone(B.head, right, 0.5 * t.sleep + 0.6 * t.dead + 0.03 * br - 0.08 * t.win);
+        ['l', 'r'].forEach((sd) => {
+          const x = sd === 'l' ? 1 : -1;
+          const onTable = s.root.localToWorld(V(0.16 * x, 1.04, 0.5));
+          const hang = s.root.localToWorld(V(0.27 * x, 0.92, 0.08 + 0.02 * br));
+          reachTo(B, sd, hang.lerp(onTable, t.table), right.clone().multiplyScalar(x).add(V(0, -1, 0)).addScaledVector(fwd, -0.3));
+        });
+        B.head.getWorldPosition(headP);
+      } else {
+        headP.copy(s.root.position).setY(1.9);
+      }
+      s.lantern.position.copy(headP).add(V(0, 0.55, 0));
+      // name label
+      proj.copy(headP).add(V(0, 0.42, 0)).project(camera);
+      const vis = proj.z < 1 && Math.abs(proj.x) < 1.1 && Math.abs(proj.y) < 1.1;
+      s.label.style.display = vis ? '' : 'none';
+      if (vis) s.label.style.transform = `translate(-50%, -100%) translate(${((proj.x + 1) / 2) * canvas.clientWidth}px, ${((1 - proj.y) / 2) * canvas.clientHeight}px)`;
+    });
+
+    // Cards: flip face up at the end, one after another
+    [...seats.map((s) => s.card), ...centers].forEach((c) => {
+      if (c.flipTo > 0) {
+        c.delayLeft = (c.delayLeft ?? c.delay) - real;
+        if (c.delayLeft <= 0) c.flip = Math.min(1, c.flip + real * 1.6);
+      } else {
+        c.delayLeft = c.delay;
+        c.flip = Math.max(0, c.flip - dt * 2);
+      }
+      const f = sm(c.flip);
+      c.g.position.copy(c.base); c.g.position.y += 0.18 * Math.sin(Math.PI * f);
+      c.g.rotation.set(0, c.yaw, 0); c.g.rotateZ(Math.PI * f);
+    });
+
+    // Hologram of the waking role
+    if (holo.group) {
+      holo.fade = Math.min(1, holo.fade + real * 1.2);
+      holo.group.rotation.y += dt * 0.5;
+      holo.group.position.y = 1.8 + 0.04 * Math.sin(clock * 1.3);
+      holo.group.scale.setScalar(0.6 * sm(holo.fade));
+      if (holo.mixer) holo.mixer.update(dt);
+    }
+    holoLight.intensity += ((holo.group ? 2.2 : 0) - holoLight.intensity) * k;
+
+    // Dust
+    for (let i = 0; i < dustN; i++) {
+      const [tt0, a0, r0, phs] = dustSeed[i];
+      const tl = (tt0 + clock * 0.006 * (0.5 + phs)) % 1;
+      const ang = a0 + clock * 0.05 * (phs - 0.5);
+      const rr = r0 * (0.45 + tl * 0.55);
+      const bx = beamFrom.x + beamDir.x * beamLen * (0.15 + tl * 0.8), by = beamFrom.y + beamDir.y * beamLen * (0.15 + tl * 0.8), bz = beamFrom.z + beamDir.z * beamLen * (0.15 + tl * 0.8);
+      dustPos[i * 3] = bx + Math.cos(ang) * rr * 0.9;
+      dustPos[i * 3 + 1] = by + Math.sin(ang) * rr * 0.35 + Math.sin(clock * 0.4 + phs * 9) * 0.05;
+      dustPos[i * 3 + 2] = bz + Math.sin(ang) * rr * 0.6;
+    }
+    dustGeo.attributes.position.needsUpdate = true;
+
+    // Camera: frame the seats, drift a little
+    const n = Math.max(1, seats.length);
+    const wide = Math.max(0, n - 5);
+    const tall = aspect < 1;
+    const yy = yaw + (dragging ? 0 : 0.05 * Math.sin(clock * 0.17));
+    const dist = (tall ? 6.2 : 5.7) + wide * (tall ? 0.5 : 0.4);
+    const hgt = (tall ? 3.6 : 2.7) + wide * 0.22 + pitch * 5;
+    camPos.set(Math.sin(yy) * dist, hgt, Math.cos(yy) * dist);
+    const ck = firstFrame ? 1 : 1 - Math.exp(-real * 2.5);
+    camera.position.lerp(camPos, ck);
+    camLook.set(0, tall ? 1.1 : 1.38, tall ? -0.7 : -1.2 + wide * 0.08);
+    lookCur.lerp(camLook, ck);
+    firstFrame = false;
+    camera.lookAt(lookCur);
+
+    composer.render(dt);
+    fpsN++; fpsT += dt;
+    if (fpsT > 2) {
+      const fps = fpsN / fpsT; fpsN = 0; fpsT = 0;
+      if (fps < 40 && dprCap > 1) { dprCap = Math.max(1, dprCap - 0.25); resize(); }
+    }
+  }
+  raf = requestAnimationFrame(frame);
+
+  return {
+    setTable(v) { view = v; apply(); },
+    setYou(seat) { you = seat; apply(); },
+    dispose() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); renderer.dispose(); labels.remove(); },
+  };
+}
