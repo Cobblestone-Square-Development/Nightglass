@@ -219,6 +219,14 @@ select.input { font-size: 1rem; }
 
 .role-icon { width: 28px; height: 28px; color: var(--team, var(--text)); flex: none; }
 
+/* Animated 3D model (RoleModel.razor): the icon shows, centred, until the model has drawn. */
+.role-model { position: relative; display: inline-grid; place-items: center; flex: none; width: 96px; height: 96px; }
+.role-model > .role-icon { width: 45%; height: 45%; transition: opacity .3s var(--ease); }
+.role-model > .role-model-canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0;
+  transition: opacity .4s var(--ease); pointer-events: none; }
+.role-model.has-model > .role-icon { opacity: 0; }
+.role-model.has-model > .role-model-canvas { opacity: 1; }
+
 /* ── Players ────────────────────────────────────────────────────────────── */
 
 .players { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -371,6 +379,8 @@ select.input { font-size: 1rem; }
 
 .role-sheet-head { display: flex; align-items: center; gap: 14px; }
 .role-sheet-head .role-icon { width: 48px; height: 48px; }
+.role-sheet-head .role-model { width: 104px; height: 104px; margin: -16px -8px -16px -20px; }
+.role-sheet-head .role-model > .role-icon { width: 48px; height: 48px; }
 .role-sheet-head .team { font-size: 0.75rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--team); }
 .rules h4 { margin: 0 0 4px; font-size: 0.75rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-faint); font-weight: 600; }
 
@@ -505,6 +515,8 @@ body.idle .screen-controls, body.idle .skip { opacity: 0; pointer-events: none; 
 .final-card:nth-child(6) { animation-delay: .40s; } .final-card:nth-child(7) { animation-delay: .48s; }
 .final-card:nth-child(n+8) { animation-delay: .56s; }
 .final-card .role-icon { width: 2.4em; height: 2.4em; }
+.final-card .role-model { width: 8em; height: 8em; margin: -1em auto -1.2em; }
+.final-card .role-model > .role-icon { width: 2.4em; height: 2.4em; }
 .final-card .role { font-family: var(--serif); font-size: 1.2em; }
 .final-card .was { font-size: 0.75em; color: var(--text-faint); }
 .final-card.won { box-shadow: 0 0 30px rgba(243, 236, 214, 0.18); border-color: var(--moon); }

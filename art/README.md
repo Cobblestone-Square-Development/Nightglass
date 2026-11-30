@@ -1,0 +1,38 @@
+# Role models
+
+Each role is a small animated 3D model, built by a Python script that runs inside Blender. The scripts
+write glTF binaries to `src/Nightglass.Web/wwwroot/models/<role>.glb`, which the web app loads.
+
+## Build
+
+Needs [Blender](https://www.blender.org/) 5.3 or later on your `PATH` (`brew install --cask blender`).
+
+```bash
+blender -b --factory-startup -P art/build.py                      # every role
+blender -b --factory-startup -P art/build.py -- --roles seer      # one role
+blender -b --factory-startup -P art/build.py -- --previews        # also render art/previews/<role>.png
+```
+
+The previews are a strip of four frames across the loop, lit like a night table. They aren't committed.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `kit.py` | Shared pieces: materials, primitives, the plinth every role stands on, looping animation, export. |
+| `roles/<role>.py` | One file per role: `TEAM` (its colour) and `build()`. |
+| `build.py` | Builds roles, exports `.glb`, renders previews. |
+
+## Making or replacing a model by hand
+
+A `.glb` made in Blender by hand works as long as it follows the same rules:
+
+- **Ground and size:** the model stands on the origin, its base at height 0, and fits inside a cylinder
+  0.65 wide (radius) and 1.4 tall. Front faces −Y in Blender (towards the viewer).
+- **Animation:** every animation loops in exactly 4 seconds (96 frames at 24 fps, frames 0–96, with the last
+  frame matching the first). The game plays every clip in the file together, on repeat.
+- **Team colour:** the material named `Team` may be re-tinted by the game, so use it for team-coloured trim.
+- **Budget:** low poly, under ~300 KB per file, no textures larger than 512 px.
+- Transform animation (move, rotate, scale) only. Animated lights and material values aren't exported.
+
+Built so far: Werewolf, Seer, Villager.

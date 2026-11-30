@@ -485,3 +485,7 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Role model preview renders (art/build.py --previews)
+art/previews/
+__pycache__/
