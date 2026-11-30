@@ -51,6 +51,8 @@ public sealed record PlayerView(
     IReadOnlyList<PlayerSummary> Players,
     IReadOnlyList<RoleId> Roster,
     bool RosterIsAuto,
+    /// <summary>The preset family the roster follows (see <c>Presets.Families</c>), or null for a custom roster.</summary>
+    string? PresetId,
     IReadOnlyList<RoleId> NightOrder,
     IReadOnlyList<SetupIssue> SetupIssues,
     RoomSettings Settings,
@@ -130,6 +132,7 @@ public static class HubMethods
     public const string SelectVote = nameof(SelectVote);
     public const string LockVote = nameof(LockVote);
     public const string SetRoster = nameof(SetRoster);
+    public const string SetPreset = nameof(SetPreset);
     public const string SetDaySeconds = nameof(SetDaySeconds);
     public const string MoveSeat = nameof(MoveSeat);
     public const string AddBots = nameof(AddBots);

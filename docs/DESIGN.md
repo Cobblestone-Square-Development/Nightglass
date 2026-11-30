@@ -138,11 +138,18 @@ action) and **Hermit** (wins if alive with no votes; too easy at larger tables).
 
 ### Setup help
 
-- Built-in **presets** per player count (e.g. "Classic 5", "Chaos 8").
+- Built-in **presets**, each a family with a roster for every player count (3–12). The host picks one with
+  the lobby tabs **Classic · Moonrise · Witching Hour · Custom**; a preset follows the player count as people
+  join and leave, and Custom starts from whatever is selected.
+  - **Classic** (default): the standard game, mostly wave 1.
+  - **Moonrise**: no plain Villagers; adds the Spy (7+), Protector (9+) and Matchmaker (11+).
+  - **Witching Hour**: a Spy in every game, both Jesters from 5, the Wolf Shaman (6+) and Matchmaker (7+),
+    and little information until large tables (the Seer only joins at 11).
+  Every preset roster passes validation with no warnings (a test enforces it).
 - Live validation: role count must equal players + 3. Warn about setups that
   give no possible wolves, more than half wolves, Siblings without their pair,
   etc.
-- The host's last roster is remembered in their browser.
+- The room keeps the host's preset or custom roster between rounds (not across server restarts).
 
 ---
 

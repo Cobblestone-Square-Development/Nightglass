@@ -18,6 +18,9 @@ that section into the next version.
   Jester and wins when they do; the **Matchmaker** (Village) secretly binds two players' cards, so if one card's holder
   dies so does the other's (the bond moves with the cards); and whoever the **Protector** (Village) votes for can't die. The dawn reveal and results show who died
   through a bond and who the Protector saved.
+- **Roster presets:** besides **Classic**, the host can pick **Moonrise** (every card does something, with the
+  Spy, Protector and Matchmaker) or **Witching Hour** (the most chaotic: a Spy every game, both Jesters, and
+  cards on the move), or build a **Custom** roster. Presets adjust to the number of players.
 
 ## [1.1.0] - 2026-11-30
 

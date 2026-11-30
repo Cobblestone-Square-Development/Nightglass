@@ -7,7 +7,8 @@ public class SetupTests
     [Fact]
     public void Every_preset_is_valid_and_warning_free()
     {
-        foreach (var preset in Presets.Classic)
+        foreach (var family in Presets.Families)
+        foreach (var preset in family.ByPlayers)
         {
             var issues = SetupRules.Validate(preset.Players, preset.Roster);
             Assert.True(issues.Count == 0, $"{preset.Name}: {string.Join("; ", issues.Select(i => i.Message))}");
@@ -17,8 +18,58 @@ public class SetupTests
     [Fact]
     public void Presets_cover_every_supported_player_count()
     {
-        for (var n = SetupRules.MinPlayers; n <= SetupRules.MaxPlayers; n++)
-            Assert.NotNull(Presets.ForPlayers(n));
+        foreach (var family in Presets.Families)
+            for (var n = SetupRules.MinPlayers; n <= SetupRules.MaxPlayers; n++)
+                Assert.Equal($"{family.Name} {n}", family.For(n)?.Name);
+    }
+
+    [Fact]
+    public void Preset_families_are_offered_gentlest_first_with_classic_as_the_default()
+    {
+        Assert.Equal(["classic", "moonrise", "witching-hour"], Presets.Families.Select(f => f.Id));
+        Assert.Same(Presets.ClassicFamily, Presets.Family(Presets.DefaultId));
+        Assert.Equal(Presets.ClassicFamily.For(7), Presets.ForPlayers(7));
+        Assert.Null(Presets.Family("nope"));
+    }
+
+    [Fact]
+    public void Moonrise_rosters()
+    {
+        Assert.Equal([Werewolf, Werewolf, Seer, Pickpocket, Meddler, Sleepwalker], Presets.Moonrise.For(3)!.Roster);
+        Assert.Equal([Werewolf, Werewolf, Seer, Pickpocket, Meddler, Sleepwalker, NightWatch, Henchman, Jester, Spy],
+            Presets.Moonrise.For(7)!.Roster);
+        Assert.Equal(
+            [Werewolf, Werewolf, Seer, Pickpocket, Meddler, Sleepwalker, NightWatch, Henchman, Jester, Spy, Hunter,
+             Protector, Mimic, Matchmaker, Gravedigger],
+            Presets.Moonrise.For(12)!.Roster);
+        Assert.DoesNotContain(Villager, Presets.Moonrise.ByPlayers.SelectMany(p => p.Roster));
+    }
+
+    [Fact]
+    public void Witching_hour_rosters()
+    {
+        Assert.Equal([Werewolf, Werewolf, Spy, Pickpocket, Meddler, Sleepwalker], Presets.WitchingHour.For(3)!.Roster);
+        Assert.Equal(
+            [Werewolf, Werewolf, Spy, Pickpocket, Meddler, Sleepwalker, Jester, ApprenticeJester, WolfShaman, Matchmaker],
+            Presets.WitchingHour.For(7)!.Roster);
+        Assert.Equal(
+            [Werewolf, Werewolf, Spy, Pickpocket, Meddler, Sleepwalker, Jester, ApprenticeJester, WolfShaman, Matchmaker,
+             Hunter, Mimic, Protector, Seer, NightWatch],
+            Presets.WitchingHour.For(12)!.Roster);
+        Assert.All(Presets.WitchingHour.ByPlayers, p => Assert.Contains(Spy, p.Roster));
+    }
+
+    [Fact]
+    public void Preset_games_play_to_the_end()
+    {
+        foreach (var family in Presets.Families)
+        foreach (var preset in family.ByPlayers)
+            for (ulong seed = 0; seed < 20; seed++)
+            {
+                var names = Enumerable.Range(0, preset.Players).Select(i => $"P{i}").ToArray();
+                var game = RandomBot.PlayRandomGame(new GameSetup(names, preset.Roster), seed, seed + 3);
+                Assert.Equal(Phase.Ended, game.Phase);
+            }
     }
 
     [Fact]

@@ -83,6 +83,7 @@ public sealed class RoomClient(Room room, string playerId, NavigationManager nav
             HubMethods.Pause => room.Pause(me),
             HubMethods.Unpause => room.Resume(me),
             HubMethods.SetRoster => room.SetRoster(me, (RoleId[]?)args[0]),
+            HubMethods.SetPreset => room.SetPreset(me, (string)args[0]!),
             HubMethods.SetDaySeconds => room.SetDaySeconds(me, (int?)args[0]),
             HubMethods.AddBots => room.AddBots(me, (int)args[0]!),
             HubMethods.CloseRoom => room.Close(me).Error,
