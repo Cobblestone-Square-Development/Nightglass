@@ -1,0 +1,33 @@
+# On every push to develop: open the develop → master release pull request, or refresh its title and body
+# (suggested version + highlights, the Unreleased changelog, and the pull requests since master).
+# Merge it with `scripts/release-pr.sh --merge [version]`, then cut the release with scripts/release.sh.
+#
+# Needs Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests".
+# Pull requests opened with GITHUB_TOKEN don't start CI themselves, but the required checks still show up:
+# they come from ci.yml's run on the same develop commit.
+name: Release PR
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  release-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Open or update the release pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release-pr.sh --update
