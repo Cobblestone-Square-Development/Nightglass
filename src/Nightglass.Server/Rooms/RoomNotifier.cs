@@ -5,7 +5,7 @@ using Nightglass.Server.Hubs;
 namespace Nightglass.Server.Rooms;
 
 /// <summary>Pushes every connected client its own view of a room. Views are built under the room lock and sent outside it.</summary>
-public sealed class RoomNotifier(IHubContext<GameHub, IGameClient> hub, RoomManager rooms, ILogger<RoomNotifier> log)
+public sealed class RoomNotifier(IHubContext<GameHub, IGameClient> hub, RoomManager rooms, ScreenRegistry screens, ILogger<RoomNotifier> log)
 {
     /// <summary>Re-point TVs at their owner's room and send them the new state.</summary>
     public async Task MoveScreensAsync(IReadOnlyList<ScreenRegistry.Move> moves)
@@ -35,6 +35,28 @@ public sealed class RoomNotifier(IHubContext<GameHub, IGameClient> hub, RoomMana
         }
     }
 
+    /// <summary>
+    /// Close a room for good: forget its code, send phones home, point paired TVs back to "waiting", and tell any
+    /// other table screens the room has closed.
+    /// </summary>
+    public async Task CloseAsync(Room room, Room.Closure closure, string reason)
+    {
+        rooms.Remove(room);
+        var moves = screens.RoomClosed(room.Code);
+        var paired = moves.Select(m => m.Connection).ToHashSet();
+        var sends = closure.Phones.Concat(closure.Tables.Where(c => !paired.Contains(c)))
+            .Select(c => hub.Clients.Client(c).RoomClosed(reason))
+            .Concat(moves.Select(m => hub.Clients.Client(m.Connection).Screen(m.View)));
+        try
+        {
+            await Task.WhenAll(sends);
+        }
+        catch (Exception e)
+        {
+            log.LogWarning(e, "Telling clients that room {Room} closed failed for some", room.Code);
+        }
+    }
+
     public Task KickAsync(IEnumerable<string> connections, string reason) =>
         Task.WhenAll(connections.Select(c => hub.Clients.Client(c).Kicked(reason)));
 }
@@ -56,7 +78,8 @@ public sealed class RoomTicker(RoomManager rooms, RoomNotifier notifier, TimePro
 
             if (time.GetUtcNow() - lastSweep > TimeSpan.FromMinutes(1))
             {
-                rooms.Sweep();
+                foreach (var expired in rooms.Sweep())
+                    await notifier.CloseAsync(expired, expired.Shutdown(), "This room closed after a long time with nobody in it.");
                 lastSweep = time.GetUtcNow();
             }
         }

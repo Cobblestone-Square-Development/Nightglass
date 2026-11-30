@@ -22,6 +22,8 @@ public sealed class RoomClient(Room room, string playerId, NavigationManager nav
     public void Dispose() { }
 
     public List<string> Calls { get; } = [];
+
+    protected override bool IsConnected => true;
     public string PlayerId => playerId;
 
     /// <summary>When true this client is the shared table screen, not a player's phone.</summary>
@@ -30,7 +32,7 @@ public sealed class RoomClient(Room room, string playerId, NavigationManager nav
     public void Sync()
     {
         if (AsTable) AcceptTable(room.TableViewNow());
-        else Accept(room.ViewFor(playerId));
+        else if (room.HasMember(playerId)) Accept(room.ViewFor(playerId));
     }
 
     /// <summary>Background calls (announcing to paired TVs), recorded rather than sent.</summary>
@@ -48,6 +50,9 @@ public sealed class RoomClient(Room room, string playerId, NavigationManager nav
         AcceptScreen(view);
         if (withTable) AcceptTable(room.TableViewNow());
     }
+
+    /// <summary>Pretend the server says this room has closed.</summary>
+    public void ShowRoomClosed(string reason) => AcceptRoomClosed(reason);
 
     public override Task<string?> WatchScreen() => Task.FromResult<string?>(null);
 
@@ -80,6 +85,8 @@ public sealed class RoomClient(Room room, string playerId, NavigationManager nav
             HubMethods.SetRoster => room.SetRoster(me, (RoleId[]?)args[0]),
             HubMethods.SetDaySeconds => room.SetDaySeconds(me, (int?)args[0]),
             HubMethods.AddBots => room.AddBots(me, (int)args[0]!),
+            HubMethods.CloseRoom => room.Close(me).Error,
+            HubMethods.Leave => room.Leave(me),
             _ => throw new NotSupportedException($"Test client doesn't support {method}."),
         };
         Sync();

@@ -92,6 +92,8 @@ public interface IGameClient
     Task Table(TableView view);
     Task Screen(ScreenView view);
     Task Kicked(string reason);
+    /// <summary>The room is gone (closed by the host, everyone left, or it expired). Phones go home; table screens say so.</summary>
+    Task RoomClosed(string reason);
 }
 
 public static class HubSettings
@@ -118,6 +120,7 @@ public static class HubMethods
     public const string ShowOnScreens = nameof(ShowOnScreens);
     public const string UnpairScreens = nameof(UnpairScreens);
     public const string Leave = nameof(Leave);
+    public const string CloseRoom = nameof(CloseRoom);
     public const string ChoosePlayers = nameof(ChoosePlayers);
     public const string ChooseCenter = nameof(ChooseCenter);
     public const string PickpocketDecide = nameof(PickpocketDecide);

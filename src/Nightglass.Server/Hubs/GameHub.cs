@@ -100,7 +100,23 @@ public sealed class GameHub(RoomManager rooms, RoomNotifier notifier, ScreenRegi
         var error = room.Leave(me);
         if (error is not null) return error;
         Context.Items.Remove(PlayerKey);
-        await notifier.PushAsync(room);
+        Context.Items.Remove(RoomKey);
+        if (room.IsEmpty)
+            await notifier.CloseAsync(room, room.Shutdown(), "Everyone has left the room.");
+        else
+            await notifier.PushAsync(room);
+        return null;
+    }
+
+    /// <summary>The host ends the room for everyone: phones go home, TVs stop showing it, the code stops working.</summary>
+    public async Task<string?> CloseRoom()
+    {
+        if (!TryGetPlayer(out var room, out var me)) return "Join a room first.";
+        var (error, closure) = room.Close(me);
+        if (error is not null) return error;
+        Context.Items.Remove(PlayerKey);
+        Context.Items.Remove(RoomKey);
+        await notifier.CloseAsync(room, closure!, "The host closed the room.");
         return null;
     }
 
