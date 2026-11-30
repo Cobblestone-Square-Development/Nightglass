@@ -9,6 +9,8 @@ that section into the next version.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-30
+
 ### Changed
 
 - **New home:** Nightglass now lives at
@@ -61,6 +63,7 @@ that section into the next version.
 - **Releases:** this changelog, versioned releases with GitHub Release notes, CI on every push and pull request,
   and Dependabot updates. The running version shows on the home screen and at `/health`.
 
-[Unreleased]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Cobblestone-Square-Development/Nightglass/releases/tag/v1.0.0
