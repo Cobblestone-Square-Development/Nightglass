@@ -101,6 +101,7 @@ public class RoomTests
         var (_, b, _) = ThreeHumans();
         Assert.Contains("host", _room.StartGame(b));
         Assert.Contains("host", _room.SetRoster(b, null));
+        Assert.Contains("host", _room.SetPreset(b, "moonrise"));
         Assert.Contains("host", _room.Pause(b));
     }
 
@@ -127,6 +128,53 @@ public class RoomTests
         Assert.Equal(Presets.ForPlayers(3)!.Roster, view.Roster);
         Join("Dee");
         Assert.Equal(Presets.ForPlayers(4)!.Roster, _room.ViewFor(host).Roster);
+    }
+
+    [Fact]
+    public void Classic_is_the_default_preset()
+    {
+        var (host, _, _) = ThreeHumans();
+        Assert.Equal(Presets.DefaultId, _room.ViewFor(host).PresetId);
+    }
+
+    [Fact]
+    public void A_chosen_preset_follows_the_player_count()
+    {
+        var (host, b, _) = ThreeHumans();
+        Ok(_room.SetPreset(host, "witching-hour"));
+        Assert.Equal("witching-hour", _room.ViewFor(b).PresetId);
+        Assert.True(_room.ViewFor(b).RosterIsAuto);
+        Assert.Equal(Presets.WitchingHour.For(3)!.Roster, _room.ViewFor(host).Roster);
+        Join("Dee");
+        Assert.Equal(Presets.WitchingHour.For(4)!.Roster, _room.ViewFor(host).Roster);
+        Assert.Empty(_room.ViewFor(host).SetupIssues);
+    }
+
+    [Fact]
+    public void A_custom_roster_clears_the_preset_and_a_preset_replaces_it_again()
+    {
+        var (host, _, _) = ThreeHumans();
+        Ok(_room.SetPreset(host, "moonrise"));
+        var custom = Presets.Moonrise.For(3)!.Roster.ToArray();
+        custom[^1] = RoleId.Villager;
+        Ok(_room.SetRoster(host, custom));
+        Assert.Null(_room.ViewFor(host).PresetId);
+        Assert.False(_room.ViewFor(host).RosterIsAuto);
+        Assert.Equal(custom, _room.ViewFor(host).Roster);
+
+        Ok(_room.SetPreset(host, "classic"));
+        Assert.Equal(Presets.ForPlayers(3)!.Roster, _room.ViewFor(host).Roster);
+    }
+
+    [Fact]
+    public void Unknown_presets_are_rejected_and_presets_stay_between_rounds()
+    {
+        var (host, _, _) = ThreeHumans();
+        Assert.Equal("Unknown preset.", _room.SetPreset(host, "nope"));
+        Ok(_room.SetPreset(host, "moonrise"));
+        Ok(_room.StartGame(host));
+        Assert.NotNull(_room.SetPreset(host, "classic")); // not mid-game
+        Assert.Equal("moonrise", _room.ViewFor(host).PresetId);
     }
 
     [Fact]

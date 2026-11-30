@@ -183,6 +183,8 @@ select.input { font-size: 1rem; }
 .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--ink-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px; }
 .tabs button { appearance: none; border: 0; background: transparent; border-radius: 999px; min-height: 42px; font-weight: 600; white-space: nowrap; padding: 0 10px; font-size: clamp(0.82rem, 3.6vw, 1rem); color: var(--text-dim); cursor: pointer; }
 .tabs button.active { background: var(--ink-4); color: var(--text); }
+.preset-tabs button { white-space: normal; line-height: 1.1; padding: 4px 6px; }
+.preset-blurb { margin: 0; }
 
 /* ── Status bits ────────────────────────────────────────────────────────── */
 
