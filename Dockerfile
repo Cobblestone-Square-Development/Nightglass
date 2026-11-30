@@ -22,7 +22,7 @@ COPY src/ src/
 ARG VERSION=0.0.0-dev
 RUN dotnet publish src/Nightglass.Server/Nightglass.Server.csproj -c Release -o /app --no-restore -p:Version=$VERSION
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 LABEL org.opencontainers.image.source="https://github.com/SheilKumar/Nightglass" \
       org.opencontainers.image.description="Nightglass: a one-night hidden-role party game for phones and a TV."
 WORKDIR /app
