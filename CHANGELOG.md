@@ -9,6 +9,13 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Changed
+
+- **Smoke-tested images:** every release image is started and checked (health, version, home page and its
+  scripts and stylesheets) before it's published.
+- **Updated build actions:** the GitHub Actions used for CI and releases are on their current major versions. If
+  you run these workflows on your own self-hosted runners, they need runner v2.327.1 or later.
+
 ## [1.0.0] - 2026-11-30
 
 ### Added
