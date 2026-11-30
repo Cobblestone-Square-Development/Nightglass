@@ -44,7 +44,7 @@ dotnet test
 A ready-made image is published for Intel/AMD and ARM:
 
 ```bash
-docker run -d -p 8080:8080 ghcr.io/sheilkumar/nightglass
+docker run -d -p 8080:8080 ghcr.io/cobblestone-square-development/nightglass
 ```
 
 For a public HTTPS address with no router changes, use the included `docker-compose.yml` with a Cloudflare
@@ -52,7 +52,7 @@ Tunnel: see **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 
 ## Releases
 
-See the **[changelog](CHANGELOG.md)** and the [releases page](https://github.com/SheilKumar/Nightglass/releases).
+See the **[changelog](CHANGELOG.md)** and the [releases page](https://github.com/Cobblestone-Square-Development/Nightglass/releases).
 Images are tagged `:1.2.3`, `:1.2`, `:1` and `:latest`; `:latest` only moves when a version is released.
 How releases are cut: [docs/RELEASING.md](docs/RELEASING.md).
 

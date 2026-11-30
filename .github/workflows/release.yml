@@ -2,7 +2,7 @@
 #   1. Checks the tag is on master and CHANGELOG.md has an entry for that version.
 #   2. Runs the tests.
 #   3. Builds the image, starts it and checks it serves the game (scripts/smoke-test.sh), then
-#      publishes ghcr.io/sheilkumar/nightglass:1.2.3, :1.2, :1 and :latest (pre-releases get only their own tag).
+#      publishes ghcr.io/cobblestone-square-development/nightglass:1.2.3, :1.2, :1 and :latest (pre-releases get only their own tag).
 #   4. Creates the GitHub Release, using that version's changelog section as the notes.
 name: Release
 
@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 env:
-  IMAGE: ghcr.io/sheilkumar/nightglass
+  IMAGE: ghcr.io/cobblestone-square-development/nightglass
 
 jobs:
   prepare:

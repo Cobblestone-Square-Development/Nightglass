@@ -47,12 +47,12 @@ Then check two settings for the domain in Cloudflare (both are off by default on
 
 ## 3. Run it on the server
 
-No need to clone or build anything: the image is published at `ghcr.io/sheilkumar/nightglass` for both
+No need to clone or build anything: the image is published at `ghcr.io/cobblestone-square-development/nightglass` for both
 Intel/AMD and ARM (Raspberry Pi, ARM NAS, Apple Silicon).
 
 ```bash
 mkdir nightglass && cd nightglass
-curl -fsSLO https://raw.githubusercontent.com/SheilKumar/Nightglass/master/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/Cobblestone-Square-Development/Nightglass/master/docker-compose.yml
 cat > .env <<'END'
 CLOUDFLARE_TUNNEL_TOKEN=paste-your-token-here
 PUBLIC_URL=https://play.example.com
@@ -91,7 +91,7 @@ docker compose up -d
 ```
 
 The running version is shown at the bottom of the home screen and at `/health`. What changed in each version is
-in the [changelog](../CHANGELOG.md) and on the [releases page](https://github.com/SheilKumar/Nightglass/releases).
+in the [changelog](../CHANGELOG.md) and on the [releases page](https://github.com/Cobblestone-Square-Development/Nightglass/releases).
 
 ### Choosing an image tag
 
@@ -113,7 +113,7 @@ TVs reconnect by themselves.
 If you already have a reverse proxy (Caddy, Traefik, nginx, Nginx Proxy Manager…), you don't need `cloudflared`:
 
 ```bash
-docker run -d --name nightglass --restart unless-stopped -p 8080:8080 ghcr.io/sheilkumar/nightglass
+docker run -d --name nightglass --restart unless-stopped -p 8080:8080 ghcr.io/cobblestone-square-development/nightglass
 ```
 
 Point your proxy at port 8080 and make sure it passes WebSockets through.

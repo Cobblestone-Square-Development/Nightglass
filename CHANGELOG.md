@@ -9,6 +9,14 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Changed
+
+- **New home:** Nightglass now lives at
+  [Cobblestone-Square-Development/Nightglass](https://github.com/Cobblestone-Square-Development/Nightglass), and
+  images are published as `ghcr.io/cobblestone-square-development/nightglass`. The 1.0.0 and 1.0.1 images stay
+  at `ghcr.io/sheilkumar/nightglass` but won't get new versions, so update your `docker run` command or
+  `docker-compose.yml` to the new image name.
+
 ## [1.0.1] - 2026-11-30
 
 ### Changed
@@ -53,6 +61,6 @@ that section into the next version.
 - **Releases:** this changelog, versioned releases with GitHub Release notes, CI on every push and pull request,
   and Dependabot updates. The running version shows on the home screen and at `/health`.
 
-[Unreleased]: https://github.com/SheilKumar/Nightglass/compare/v1.0.1...HEAD
-[1.0.1]: https://github.com/SheilKumar/Nightglass/compare/v1.0.0...v1.0.1
-[1.0.0]: https://github.com/SheilKumar/Nightglass/releases/tag/v1.0.0
+[Unreleased]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.0.0...v1.0.1
+[1.0.0]: https://github.com/Cobblestone-Square-Development/Nightglass/releases/tag/v1.0.0
