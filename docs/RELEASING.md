@@ -1,0 +1,65 @@
+# Releasing
+
+`:latest` and the versioned images only change when a release is cut. Pushing to a branch runs CI (tests +
+an image build) but publishes nothing.
+
+## Branches
+
+| Branch | What's on it |
+|---|---|
+| `master` | Released code only. Every release tag is on `master`; the deploy guide downloads files from here. |
+| `develop` | The next release, collecting finished features. |
+| `feature/…`, `fix/…` | One change each, branched from `develop` and merged back with a pull request. |
+
+```
+feature/close-room ──PR──▶ develop ──PR "Release 1.1.0"──▶ master ──scripts/release.sh 1.1.0──▶ v1.1.0
+```
+
+1. `git checkout -b feature/thing develop`, do the work, add a changelog line, open a pull request into `develop`.
+2. CI runs on the pull request; merge when it's green.
+3. When `develop` is ready to ship, open a pull request from `develop` into `master` and merge it.
+4. Cut the release from `master` (below). The script merges the release commit back into `develop` for you.
+
+Urgent fix to a release: branch `fix/…` from `master`, pull request into `master`, release a patch; the release
+script then carries it into `develop`.
+
+## As you work
+
+Add a line to the **Unreleased** section of `CHANGELOG.md` for anything a player or self-hoster would notice,
+under **Added**, **Changed**, **Fixed** or **Removed**. CI checks that the section exists.
+
+## Cutting a release
+
+From an up-to-date, clean `master` (with `develop` merged in):
+
+```bash
+scripts/release.sh 1.2.0 --dry-run   # preview the changelog section
+scripts/release.sh 1.2.0             # runs the tests, commits "Release v1.2.0", tags, asks, pushes
+```
+
+Pushing the tag runs `.github/workflows/release.yml`, which:
+
+1. checks the tag is on `master` and the changelog has a `## [1.2.0]` entry,
+2. runs the tests,
+3. publishes `ghcr.io/sheilkumar/nightglass` as `:1.2.0`, `:1.2`, `:1` and `:latest` (Intel/AMD + ARM),
+4. creates the GitHub Release with that changelog section as its notes.
+
+## Which number?
+
+[Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
+
+- **Patch** (1.2.0 → 1.2.1): fixes only.
+- **Minor** (1.2.1 → 1.3.0): new features or roles; existing setups keep working.
+- **Major** (1.3.0 → 2.0.0): something a self-hoster must act on (a changed setting, port or required step).
+
+## Pre-releases
+
+`scripts/release.sh 1.3.0-rc.1` publishes only `:1.3.0-rc.1` and marks the GitHub Release as a pre-release, so
+`:latest` and `:1` don't move. Handy for trying a build on your own server first.
+
+## If a release goes wrong
+
+- **Workflow failed before publishing** (tests, changelog check): fix on `master`, delete the tag
+  (`git push --delete origin v1.2.0 && git tag -d v1.2.0`), and release again.
+- **Bad image already published**: don't reuse the number. Fix it and release the next patch (1.2.1).
+  Self-hosters on `:latest` or `:1` get the fix with `docker compose pull`.

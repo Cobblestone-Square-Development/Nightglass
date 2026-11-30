@@ -90,6 +90,21 @@ docker compose pull
 docker compose up -d
 ```
 
+The running version is shown at the bottom of the home screen and at `/health`. What changed in each version is
+in the [changelog](../CHANGELOG.md) and on the [releases page](https://github.com/SheilKumar/Nightglass/releases).
+
+### Choosing an image tag
+
+`docker-compose.yml` uses `:latest`, which only moves when a new version is released. To be more conservative,
+change the `image:` line to:
+
+| Tag | You get |
+|---|---|
+| `:latest` | every release |
+| `:1` | every 1.x release: new features and fixes, but nothing that needs you to change your setup |
+| `:1.2` | fixes to 1.2 only |
+| `:1.2.0` | exactly that version, never changes |
+
 Restarting ends any game in progress (rooms live in memory), so update between game nights. Phones and paired
 TVs reconnect by themselves.
 

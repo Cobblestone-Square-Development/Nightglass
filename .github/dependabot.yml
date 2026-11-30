@@ -1,0 +1,25 @@
+# Weekly update pull requests. CI runs on each; merging one doesn't release anything until the next version tag.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      dotnet:
+        patterns: ["Microsoft.*", "System.*"]
+      tests:
+        patterns: ["xunit*", "bunit*", "coverlet*"]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

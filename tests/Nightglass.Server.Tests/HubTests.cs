@@ -173,6 +173,9 @@ public class HubTests(WebApplicationFactory<Program> factory) : IClassFixture<We
     {
         var response = await factory.CreateClient().GetAsync("/health");
         response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("\"status\":\"ok\"", body);
+        Assert.Contains("\"version\":\"0.0.0-dev\"", body);
         Assert.NotNull(factory.Services.GetService<Rooms.RoomManager>());
     }
 }

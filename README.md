@@ -50,6 +50,12 @@ docker run -d -p 8080:8080 ghcr.io/sheilkumar/nightglass
 For a public HTTPS address with no router changes, use the included `docker-compose.yml` with a Cloudflare
 Tunnel: see **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 
+## Releases
+
+See the **[changelog](CHANGELOG.md)** and the [releases page](https://github.com/SheilKumar/Nightglass/releases).
+Images are tagged `:1.2.3`, `:1.2`, `:1` and `:latest`; `:latest` only moves when a version is released.
+How releases are cut: [docs/RELEASING.md](docs/RELEASING.md).
+
 ## Layout
 
 | Path | What |
@@ -60,3 +66,4 @@ Tunnel: see **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 | `src/Nightglass.Web` | Blazor WebAssembly app for phones (`/room`) and TVs (`/table`, `/tv`). |
 | `docs/DESIGN.md` | The agreed design and milestones. |
 | `docs/FUTURE.md` | Parked ideas. |
+| `scripts/release.sh` | Cuts a release (see `docs/RELEASING.md`). |

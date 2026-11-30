@@ -568,3 +568,5 @@ button.link { background: none; border: 0; padding: 0; color: var(--moon); font:
 .knew-list:empty::after { content: "Nothing: they didn't wake up."; color: var(--text-faint); }
 .share-results { margin-top: 8px; }
 .table-replay-actions { display: flex; justify-content: center; gap: 12px; margin-top: 1.5em; }
+
+.version { margin-top: auto; padding-top: 24px; opacity: 0.6; }
