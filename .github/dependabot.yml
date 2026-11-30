@@ -1,8 +1,16 @@
-# Weekly update pull requests. CI runs on each; merging one doesn't release anything until the next version tag.
+# Weekly update pull requests into develop (never master: master only changes when a release is cut).
+# CI runs on each, including starting the Docker image. Merging one doesn't release anything until the next tag.
+#
+# Note: Dependabot reads this file from the default branch (master), so changes here take effect after the
+# next release.
+#
+# Moving to a new major .NET version (10 → 11) is done by hand, all at once: target framework, SDK in
+# global.json, Docker images and Microsoft.* packages together. So those major bumps are ignored here.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
     groups:
@@ -11,8 +19,16 @@ updates:
 
   - package-ecosystem: nuget
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.*"
+        update-types: ["version-update:semver-major"]
     groups:
       dotnet:
         patterns: ["Microsoft.*", "System.*"]
@@ -21,5 +37,9 @@ updates:
 
   - package-ecosystem: docker
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]

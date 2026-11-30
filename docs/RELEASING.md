@@ -44,6 +44,22 @@ Pushing the tag runs `.github/workflows/release.yml`, which:
 3. publishes `ghcr.io/sheilkumar/nightglass` as `:1.2.0`, `:1.2`, `:1` and `:latest` (Intel/AMD + ARM),
 4. creates the GitHub Release with that changelog section as its notes.
 
+## Checking an image yourself
+
+`scripts/smoke-test.sh IMAGE [VERSION]` starts an image and checks `/health` (and the version), the home page,
+and every script and stylesheet the page loads. CI runs it on every pull request and the release workflow runs
+it before publishing anything.
+
+```bash
+scripts/smoke-test.sh ghcr.io/sheilkumar/nightglass:1.0.0 1.0.0
+```
+
+## Dependency updates
+
+Dependabot opens weekly pull requests into `develop` for GitHub Actions, NuGet packages and the Docker base
+images. Major .NET versions (e.g. 10 → 11) are skipped: that upgrade is done by hand in one go (target
+framework, `global.json`, Docker images and `Microsoft.*` packages together).
+
 ## Which number?
 
 [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
