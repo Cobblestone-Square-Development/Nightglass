@@ -121,7 +121,7 @@ struct GameScreen: View {
                         // A new round starts with only your card; the night begins once everyone has tapped Continue.
                         if let role = view.startingRole { RoleCard(role: role, large: true) }
                         if view.youAreReady == true {
-                            Text("\(view.readyCount ?? 0) / \(view.seatNames.count)")
+                            Text("Waiting for other players")
                                 .foregroundStyle(Color.textDim).frame(maxWidth: .infinity)
                             if view.youAreHost {
                                 Button("Start now") { Task { await client.send("ForceStep") } }

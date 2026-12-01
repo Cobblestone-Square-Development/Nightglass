@@ -23,12 +23,6 @@
     }
 
     <div class="screen-bottom">
-        <div class="lock-meter" aria-label="@View.LockedCount of @c.Alive.Count locked">
-            @for (var i = 0; i < c.Alive.Count; i++)
-            {
-                <span class="@(i < View.LockedCount ? "on" : "")"></span>
-            }
-        </div>
         @if (alive && !View.YourVoteLocked)
         {
             <button class="btn btn-primary btn-block" disabled="@(View.YourVote is not { Kind: not VoteKind.Abstain })"
@@ -36,7 +30,7 @@
         }
         else if (alive)
         {
-            <p class="center dim">Locked in</p>
+            <p class="center dim">Waiting for other players</p>
         }
     </div>
 </div>

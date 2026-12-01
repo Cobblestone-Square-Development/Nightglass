@@ -97,8 +97,9 @@ public sealed record ClassicDeath(int Seat, int Day, bool ByVote);
 public sealed record NameSuspect(int Seat, int Target) : PlayerCommand(Seat);
 
 /// <summary>
-/// Classic Werewolf: nights and days repeat until one side wins. Each night the Werewolves agree on a victim while
-/// everyone alive (wolves too) answers "Who do you suspect?"; each day the living vote someone out, with one revote
+/// Classic Werewolf: nights and days repeat until one side wins. Each night one Werewolf (a different one each night,
+/// when there are several) chooses the victim while everyone else alive answers their own question about the players;
+/// each day the living vote someone out, with one revote
 /// between the tied if the vote ties. Roles are hidden until the end. Deterministic for a given seed and commands.
 /// </summary>
 public sealed class ClassicGame
@@ -174,8 +175,22 @@ public sealed class ClassicGame
     private IEnumerable<int> Wolves() => Enumerable.Range(0, PlayerCount).Where(IsWolf);
     private IEnumerable<int> LivingWolves() => Wolves().Where(s => _alive[s]);
 
-    /// <summary>The living Werewolves' current choices of victim. Only ever sent to Werewolves.</summary>
+    /// <summary>Tonight's victim, once the choosing Werewolf has confirmed it. Only ever sent to Werewolves.</summary>
     public IReadOnlyDictionary<int, int> WolfPicks => _wolfPicks;
+
+    /// <summary>
+    /// The Werewolf who chooses tonight's victim. The pack takes turns: night by night it moves along the living
+    /// wolves, starting from a seat set by the seed. Null outside the night.
+    /// </summary>
+    public int? Chooser
+    {
+        get
+        {
+            if (Phase != Phase.Night) return null;
+            var wolves = LivingWolves().ToList();
+            return wolves.Count == 0 ? null : wolves[(int)((Seed % (ulong)wolves.Count + (ulong)(Day - 1)) % (ulong)wolves.Count)];
+        }
+    }
 
     /// <summary>The seat's own question tonight: none for a Werewolf (they choose the victim) or the dead.</summary>
     public string? QuestionFor(int seat) =>
@@ -184,26 +199,21 @@ public sealed class ClassicGame
     /// <summary>The seat's own answer to tonight's question, if any.</summary>
     public int? SuspectOf(int seat) => _suspects.TryGetValue(seat, out var t) ? t : null;
 
-    /// <summary>The wolves agree on a living victim, and everyone else alive has answered their question.</summary>
+    /// <summary>The choosing Werewolf has confirmed a victim, and everyone else alive but the wolves has answered.</summary>
     public bool IsStepComplete =>
         Phase == Phase.Night && AgreedVictim() is not null && Living.Where(s => !IsWolf(s)).All(_suspects.ContainsKey);
 
-    private int? AgreedVictim()
-    {
-        var wolves = LivingWolves().ToList();
-        if (wolves.Count == 0 || !wolves.All(_wolfPicks.ContainsKey)) return null;
-        var picks = wolves.Select(w => _wolfPicks[w]).Distinct().ToList();
-        return picks.Count == 1 ? picks[0] : null;
-    }
+    private int? AgreedVictim() => Chooser is { } c && _wolfPicks.TryGetValue(c, out var v) ? v : null;
 
     /// <summary>
     /// Every living player gets the same kind of prompt at night (choose a player), so nobody can tell who's awake.
-    /// For a Werewolf it's the victim; for everyone else it's a real choice too: the night question.
+    /// For the choosing Werewolf it's the victim; for everyone else it's a decoy (the villagers' real choice is their
+    /// night question).
     /// </summary>
     public Prompt? GetPrompt(int seat)
     {
         if (Phase != Phase.Night || !_alive[seat]) return null;
-        return IsWolf(seat)
+        return seat == Chooser
             ? new Prompt(PromptKind.ChoosePlayers, false, RoleId.Werewolf, RoleId.Werewolf, Count: 1)
             : new Prompt(PromptKind.ChoosePlayers, true, RoleId.Werewolf, Count: 1);
     }
@@ -238,6 +248,8 @@ public sealed class ClassicGame
     {
         if (Phase != Phase.Night) return "It is not night.";
         if (!IsWolf(c.Seat) || !_alive[c.Seat]) return "Only the Werewolves choose tonight's victim.";
+        if (c.Seat != Chooser) return "Another Werewolf chooses tonight.";
+        if (_wolfPicks.ContainsKey(c.Seat)) return "You've already chosen.";
         if (c.Targets.Count != 1) return "Choose one player.";
         var t = c.Targets[0];
         if (t < 0 || t >= PlayerCount || !_alive[t] || IsWolf(t)) return "Choose a living player who isn't a Werewolf.";
@@ -257,15 +269,8 @@ public sealed class ClassicGame
 
     private string? EndNight(bool force)
     {
-        // Forced (host skip or timeout): the most-picked victim, or nobody if the wolves are split evenly.
+        // Forced (host skip or timeout) before the choosing Werewolf confirmed: nobody dies.
         var victim = AgreedVictim();
-        if (victim is null && force && _wolfPicks.Count > 0)
-        {
-            var counts = _wolfPicks.Where(p => _alive[p.Key]).GroupBy(p => p.Value).Select(g => (Seat: g.Key, N: g.Count())).ToList();
-            var top = counts.Count == 0 ? 0 : counts.Max(x => x.N);
-            var leaders = counts.Where(x => x.N == top).ToList();
-            victim = leaders.Count == 1 ? leaders[0].Seat : null;
-        }
         // Every question with its answer, shuffled so the order never gives away who answered.
         var answers = _suspects.OrderBy(a => a.Key)
             .Select(a => new NightAnswer(ClassicQuestions.For(Seed, Day, a.Key, PlayerCount), a.Value)).ToList();
@@ -395,8 +400,8 @@ public sealed class ClassicGame
 /// <summary>Random legal play for classic games: dev-mode bots and simulation tests.</summary>
 public static class ClassicBot
 {
-    /// <summary>A bot's night: a Werewolf picks the victim (siding with a fellow wolf's pick if there is one); anyone
-    /// else answers their question.</summary>
+    /// <summary>A bot's night: the choosing Werewolf picks the victim; anyone else but the wolves answers their
+    /// question.</summary>
     public static IEnumerable<Command> Night(ClassicGame game, int seat, Rng rng)
     {
         if (game.Phase != Phase.Night || !game.IsAlive(seat)) yield break;
@@ -405,13 +410,10 @@ public static class ClassicBot
             var others = game.Living.Where(s => s != seat).ToList();
             if (others.Count > 0) yield return new NameSuspect(seat, others[rng.Next(others.Count)]);
         }
-        if (game.IsWolf(seat))
+        if (seat == game.Chooser && !game.WolfPicks.ContainsKey(seat))
         {
-            var agreed = game.WolfPicks.Where(p => p.Key != seat).Select(p => (int?)p.Value).FirstOrDefault();
             var prey = game.Living.Where(s => !game.IsWolf(s)).ToList();
-            var target = agreed ?? (prey.Count > 0 ? prey[rng.Next(prey.Count)] : (int?)null);
-            if (target is { } t && (!game.WolfPicks.TryGetValue(seat, out var mine) || mine != t))
-                yield return new ChoosePlayers(seat, [t]);
+            if (prey.Count > 0) yield return new ChoosePlayers(seat, [prey[rng.Next(prey.Count)]]);
         }
     }
 

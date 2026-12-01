@@ -39,7 +39,7 @@
             <PlayerRing Names="View.SeatNames" Class="dim-ring">
                 <div class="night-moon"></div>
                 <h1>Check your cards</h1>
-                <p class="dim">@View.ReadyCount of @View.SeatNames.Count ready</p>
+                <p class="dim">Waiting for players</p>
             </PlayerRing>
         </div>
         break;
@@ -89,7 +89,7 @@
                         Badge="LockedBadge">
                 <div class="eyebrow">Vote on your phones</div>
                 <CountdownTimer Countdown="View.Countdown" UrgentMs="5_000" />
-                <p class="dim">@View.LockedCount of @View.SeatNames.Count locked in</p>
+                <p class="dim">Waiting for votes</p>
             </PlayerRing>
             <div class="table-side">
                 <h3>In this game</h3>

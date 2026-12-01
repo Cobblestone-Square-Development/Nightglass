@@ -1,33 +1,59 @@
 @inject UiState Ui
 
-@* Every role in this game and what it does. Tap one for the full rules. *@
+@* ☰ → Roles: every role in this game (or, at home, every role there is), its team and what it does. Tap one for the
+   full rules. *@
 <div class="sheet-backdrop" @onclick="OnClose"></div>
 <div class="sheet" role="dialog" aria-label="Roles">
     <div class="grab"></div>
-    <div class="stack" style="gap:14px">
-        <h2>Roles</h2>
-        @foreach (var group in View.Roster.GroupBy(r => r).OrderBy(g => Roles.SortKey(g.Key)))
-        {
-            var role = group.Key;
-            var def = Roles.Get(role);
-            <button class="role-line @Text.TeamClass(role)" @onclick="() => Ui.Inspect(role)">
-                <RoleChip Role="role" />
-                @if (group.Count() > 1)
-                {
-                    <span class="faint small">×@group.Count()</span>
-                }
-                <span class="role-line-summary">@def.Summary</span>
-            </button>
-        }
-        @if (View.Classic is null && View.NightOrder.Count > 0)
-        {
-            <h3>Night order</h3>
-            <NightOrderStrip Order="View.NightOrder" />
-        }
+    <div class="stack" style="gap:10px">
+        <h2>@(View is null ? "All roles" : "Roles in this game")</h2>
+        <div class="role-list">
+            @foreach (var (role, count) in Lines)
+            {
+                var r = role;
+                var def = Roles.Get(role);
+                <button class="role-row @Text.TeamClass(role)" @onclick="() => Ui.Inspect(r)">
+                    <span class="role-row-head">
+                        <RoleIcon Role="role" />
+                        <strong>@def.Name</strong>
+                        @if (count > 1)
+                        {
+                            <span class="faint">×@count</span>
+                        }
+                        <span class="role-team">@Text.TeamName(def.Team)</span>
+                    </span>
+                    <span class="role-row-what">@What(def)</span>
+                    <span class="role-row-win">@Win(def)</span>
+                </button>
+            }
+        </div>
+        <button class="btn btn-block" @onclick="OnClose">Done</button>
     </div>
 </div>
 
 @code {
-    [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+    /// <summary>The room's view, or null on the home screen (every role).</summary>
+    [Parameter] public PlayerView? View { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
+
+    private bool Classic => View?.Classic is not null;
+
+    // Classic has its own night and its own way to win.
+    private string What(RoleDefinition def) => (Classic, def.Id) switch
+    {
+        (true, RoleId.Werewolf) => "Knows the other Werewolves. Each night one of you chooses who to kill.",
+        (true, RoleId.Villager) => "Each night, answers a question about the players. By day, finds the Werewolves.",
+        _ => def.Summary,
+    };
+
+    private string Win(RoleDefinition def) => (Classic, def.Id) switch
+    {
+        (true, RoleId.Werewolf) => "Wins when there are as many Werewolves as everyone else.",
+        (true, RoleId.Villager) => "Wins when every Werewolf is out.",
+        _ => def.WinCondition,
+    };
+
+    private IEnumerable<(RoleId Role, int Count)> Lines => View is null
+        ? Roles.All.OrderBy(r => Roles.SortKey(r.Id)).ThenBy(r => r.Id).Select(r => (r.Id, 1))
+        : View.Roster.GroupBy(r => r).OrderBy(g => Roles.SortKey(g.Key)).Select(g => (g.Key, g.Count()));
 }

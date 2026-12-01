@@ -34,15 +34,41 @@ public class ClassicUiTests
     }
 
     [Fact]
-    public void The_werewolf_only_picks_who_dies()
+    public void The_choosing_werewolf_picks_then_confirms_the_kill()
     {
         using var t = Classic(0);
+        Assert.Equal(0, t.View.Classic!.WolfChooser);
         var cut = t.Render();
 
-        Assert.Equal("Who dies tonight?", cut.HudTitle());
+        Assert.Equal("Choose who to kill", cut.HudTitle());
         Assert.Equal(["P1", "P2", "P3"], cut.Choices());
+        Assert.Contains("your-turn", cut.Find(".table-tray").ClassName);
         cut.Choose("P2");
+        Assert.Empty(t.Client.Calls);                       // a tap only picks
+        cut.Button("Kill P2").Click();
         Assert.Equal(["ChoosePlayers"], t.Client.Calls);
+        cut.Render();
+        Assert.Equal("You're killing P2", cut.HudTitle());
+        Assert.False(cut.HasButton("Kill P2"));
+        Assert.DoesNotContain("your-turn", cut.Find(".table-tray").ClassName);
+    }
+
+    [Fact]
+    public void Only_one_werewolf_chooses_and_the_others_see_who()
+    {
+        var t = new Table(1, Werewolf, Villager, Seer, Villager, Werewolf, Villager, Villager);
+        Assert.Null(t.Room.SetMode(t.Host, GameMode.Classic));
+        t.Room.ClassicFactory = (names, seed) => ClassicGame.CreateWithDeal(names, [Werewolf, Werewolf, Villager, Villager], seed);
+        t.Start();
+        using var _ = t;
+        var chooser = t.View.Classic!.WolfChooser!.Value;
+        var other = 1 - chooser;
+        var otherView = t.Room.ViewFor(t.Ids[other]).Classic!;
+        Assert.Equal(chooser, otherView.WolfChooser);
+        Assert.Null(t.Room.ViewFor(t.Ids[2]).Classic!.WolfChooser);   // villagers never learn it
+        Assert.NotNull(t.Room.Act(t.Ids[other], s => new ChoosePlayers(s, [2])));
+        Assert.Null(t.Room.Act(t.Ids[chooser], s => new ChoosePlayers(s, [3])));
+        Assert.Equal([new WolfPick(chooser, 3)], t.Room.ViewFor(t.Ids[other]).Classic!.WolfPicks);
     }
 
     [Fact]
@@ -100,13 +126,14 @@ public class CardFirstUiTests
     }
 
     [Fact]
-    public void The_i_button_explains_what_to_do_now()
+    public void How_to_play_says_what_to_do_now()
     {
         using var t = new Table(1, Werewolf, Villager, Werewolf, Seer, Villager, Villager);
         t.Start();
         var cut = t.Render();
 
-        cut.Find("button.info-btn").Click();
-        Assert.Contains("tap around anyway", cut.Find(".info-lines").TextContent);
+        cut.OpenMenu("How to play");
+        Assert.Contains("keep tapping your screen", cut.Find(".guide-now").TextContent);
+        Assert.NotEmpty(cut.FindAll(".guide-steps li"));
     }
 }

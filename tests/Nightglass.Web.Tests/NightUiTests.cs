@@ -52,7 +52,9 @@ public class NightUiTests
         var cut = t.Render();
 
         Assert.Equal("Not your turn", cut.HudTitle());
-        Assert.Equal("Tap around.", cut.Instruction());
+        Assert.Equal("", cut.Instruction());               // just the title
+        Assert.Empty(cut.FindAll(".table-hud .steps"));
+        Assert.DoesNotContain("your-turn", cut.Find(".table-tray").ClassName);
         Assert.Empty(cut.Choices());
         Assert.Empty(cut.RevealLines());
         Assert.False(cut.HasButton("Confirm"));
@@ -198,14 +200,17 @@ public class NightUiTests
     }
 
     [Fact]
-    public void Step_header_counts_steps()
+    public void Night_order_lists_the_roles_and_marks_the_one_awake()
     {
         using var t = new Table(0, Seer, Werewolf, Villager, Villager, Villager, Meddler);
         t.Start();
         var cut = t.Render();
-        Assert.Equal(3, cut.FindAll(".table-hud .steps span").Count);
         Assert.Equal("The Werewolves wake", cut.HudTitle());
-        Assert.Equal(3, cut.FindAll(".steps span").Count);
+        cut.Find("button.menu-btn").Click();
+        Assert.Equal("Werewolf", cut.Find(".menu-badge").TextContent.Trim());
+        cut.FindAll(".menu-item").Single(b => b.TextContent.Contains("Night order")).Click();
+        Assert.Equal(["Werewolves", "Seer", "Meddler"], cut.FindAll(".night-order .link-role").Select(e => e.TextContent.Trim()));
+        Assert.Equal("now", cut.FindAll(".night-order li")[0].ClassName);
     }
 
     [Fact]

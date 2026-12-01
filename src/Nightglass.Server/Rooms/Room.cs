@@ -702,6 +702,7 @@ public sealed class Room
             WolfPicks = wolf && game.Phase == Phase.Night
                 ? game.WolfPicks.Select(p => new WolfPick(p.Key, p.Value)).OrderBy(p => p.Seat).ToList()
                 : null,
+            WolfChooser = wolf ? game.Chooser : null,
         };
         return new PlayerView(
             RoomCode: Code,

@@ -3,6 +3,7 @@
 @inject GameClient Client
 @inject NavigationManager Nav
 @inject IJSRuntime JS
+@inject UiState Ui
 
 @if (Client.ClosedReason is { } closed)
 {
@@ -36,7 +37,7 @@ else
             <span class="dot @DotClass" title="@Client.State"></span>
             <span class="faint">reconnecting…</span>
         }
-        <button class="info-btn" aria-label="What to do now" title="What to do now" @onclick="() => _sheet = Sheet.Info">i</button>
+        <GameMenu Items="MenuItems" OnPick="OpenSheet" />
     </header>
 
     <div class="table-hud" @ref="_hud">
@@ -46,9 +47,10 @@ else
         }
     </div>
 
-    @* The tray: closed, only the choice in front of you; slide it up for your card, the roles and settings. *@
-    <div class="table-tray @(_open ? "open" : "")" @ref="_tray">
-        <button class="tray-handle" aria-label="@(_open ? "Close" : "Your card, roles and settings")" aria-expanded="@(_open ? "true" : "false")"
+    @* The tray: only your card and what you can do. Closed, it shows the choice in front of you; slide it up for your
+       card. On your turn it bounces until you've acted. *@
+    <div class="table-tray @(_open ? "open" : "") @(YourTurn && !_open ? "your-turn" : "")" @ref="_tray">
+        <button class="tray-handle" aria-label="@(_open ? "Close" : "Your card")" aria-expanded="@(_open ? "true" : "false")"
                 @onclick="ToggleTray" @onpointerdown="HandleDown" @onpointerup="HandleUp">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" /></svg>
         </button>
@@ -65,7 +67,7 @@ else
                     }
                     else
                     {
-                        <button class="btn btn-block" disabled>@View.ReadyCount / @View.SeatNames.Count</button>
+                        <button class="btn btn-block" disabled>Waiting for other players</button>
                         @if (View.YouAreHost)
                         {
                             <button class="btn btn-ghost btn-small" @onclick="() => Client.Do(HubMethods.ForceStep)">Start now</button>
@@ -104,7 +106,7 @@ else
                     <VoteScreen View="View" />
                     break;
                 case RoomPhase.Results:
-                    <ResultsScreen View="View" />
+                    <ResultsScreen View="View" OnStory="() => _sheet = Sheet.Story" />
                     break;
             }
             }
@@ -114,35 +116,34 @@ else
         {
             <div class="tray-more">
                 <TrayDetails View="View" />
-                <div class="tray-icons">
-                    <button class="tray-icon" aria-label="Roles" title="Roles" @onclick="() => _sheet = Sheet.Roles">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="11" height="15" rx="2" /><path d="M9 21h9a2 2 0 0 0 2-2V7" /></svg>
-                    </button>
-                    @if (View.YourSeat is not null && View.Phase is not RoomPhase.Lobby)
-                    {
-                        <button class="tray-icon tray-icon-known" aria-label="What you know" title="What you know" @onclick="() => _sheet = Sheet.Known">?</button>
-                    }
-                    <button class="tray-icon" aria-label="Settings" title="Settings" @onclick="() => _sheet = Sheet.Settings">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.84 10.53 L22.53 10.75 L22.53 13.25 L18.84 13.47 L17.88 15.80 L20.32 18.56 L18.56 20.32 L15.80 17.88 L13.47 18.84 L13.25 22.53 L10.75 22.53 L10.53 18.84 L8.20 17.88 L5.44 20.32 L3.68 18.56 L6.12 15.80 L5.16 13.47 L1.47 13.25 L1.47 10.75 L5.16 10.53 L6.12 8.20 L3.68 5.44 L5.44 3.68 L8.20 6.12 L10.53 5.16 L10.75 1.47 L13.25 1.47 L13.47 5.16 L15.80 6.12 L18.56 3.68 L20.32 5.44 L17.88 8.20 Z" /><circle cx="12" cy="12" r="3" /></svg>
-                    </button>
-                </div>
+                @if (View.YourSeat is not null && View.StartingRole is not null && View.Phase is not (RoomPhase.Lobby or RoomPhase.Results))
+                {
+                    @* What you've learned goes with your card. *@
+                    <button class="btn btn-block known-btn" @onclick="() => _sheet = Sheet.Known">What you know</button>
+                }
             </div>
         }
     </div>
 
     @switch (_sheet)
     {
+        case Sheet.Guide:
+            <GuideSheet View="View" CardFirst="CardFirst" OnClose="() => _sheet = Sheet.None" />
+            break;
         case Sheet.Roles:
             <RolesSheet View="View" OnClose="() => _sheet = Sheet.None" />
             break;
-        case Sheet.Settings:
-            <SettingsSheet View="View" OnClose="() => _sheet = Sheet.None" />
+        case Sheet.Order:
+            <NightOrderSheet View="View" OnClose="() => _sheet = Sheet.None" />
+            break;
+        case Sheet.Party:
+            <PartySheet View="View" OnClose="() => _sheet = Sheet.None" />
             break;
         case Sheet.Known:
             <KnownSheet View="View" OnClose="() => _sheet = Sheet.None" />
             break;
-        case Sheet.Info:
-            <InfoSheet View="View" CardFirst="CardFirst" OnClose="() => _sheet = Sheet.None" />
+        case Sheet.Story:
+            <StorySheet View="View" OnClose="() => _sheet = Sheet.None" />
             break;
     }
 }
@@ -171,7 +172,41 @@ else
 
     [Parameter] public string Code { get; set; } = "";
 
-    private enum Sheet { None, Roles, Settings, Info, Known }
+    private enum Sheet { None, Guide, Roles, Order, Party, Known, Story }
+
+    /// <summary>The ☰ menu. During the night, Night order names the role awake now.</summary>
+    private IReadOnlyList<GameMenu.Item> MenuItems =>
+    [
+        new("guide", "How to play", "guide"),
+        new("roles", "Roles", "roles"),
+        new("order", "Night order", "order",
+            View is { Phase: RoomPhase.Night, Classic: null, Paused: false, Step: { } s } ? Text.Name(s.Role) : null),
+        new("party", "Party", "party"),
+    ];
+
+    private void OpenSheet(string key) => _sheet = key switch
+    {
+        "guide" => Sheet.Guide,
+        "roles" => Sheet.Roles,
+        "order" => Sheet.Order,
+        "party" => Sheet.Party,
+        _ => Sheet.None,
+    };
+
+    /// <summary>Something for you to do right now: your night action, your question or kill, or your vote.</summary>
+    private bool YourTurn => View is { Paused: false, YourSeat: { } me } v && (v.Classic is { } c
+        ? v.Phase switch
+        {
+            RoomPhase.Night when c.Alive.Contains(me) => c.WolfChooser == me ? c.WolfPicks is not { Count: > 0 } : c.FellowWolves is null && c.YourSuspect is null,
+            RoomPhase.Voting => c.Alive.Contains(me) && !v.YourVoteLocked,
+            _ => false,
+        }
+        : v.Phase switch
+        {
+            RoomPhase.Night => v.Prompt is { IsDecoy: false } && !(Ui.Unread is { } u && u.Round == v.Round && v.Step is { } st && u.StepIndex == st.Index),
+            RoomPhase.Voting => !v.YourVoteLocked,
+            _ => false,
+        });
 
     /// <summary>A dealt game starts with only your card: the night begins once everyone has tapped Continue.</summary>
     private bool CardFirst => View is { Phase: RoomPhase.Reveal, YourSeat: not null, StartingRole: not null };
@@ -205,6 +240,9 @@ else
         if (View is not { } v || _trayFor == (v.Round, v.Phase)) return;
         _trayFor = (v.Round, v.Phase);
         _open = _wide;
+        // The end of a one-night game: the story of the night opens by itself. Any other sheet closes on a new phase.
+        _sheet = v is { Phase: RoomPhase.Results, Classic: null, Result: not null } ? Sheet.Story
+            : _sheet is Sheet.Story or Sheet.Known ? Sheet.None : _sheet;
     }
 
     /// <summary>A wide screen (a computer): the tray sits at the side of the table, fully open.</summary>

@@ -49,9 +49,8 @@ public static class Replay
             bonds = frame.Bonds;
         }
 
-        var deaths = result.Deaths.Count == 0
-            ? "Nobody died."
-            : Text.List(result.Deaths.Select(d => names[d.Seat])) + " died.";
+        var fates = Text.Fates(result.Deaths, result.Saves).Select(f => Text.FateLine(f, names) + ".").ToList();
+        var deaths = fates.Count == 0 ? "Nobody died." : string.Join(" ", fates);
         steps.Add(new ReplayStep("Dawn", $"These are the final cards. {deaths} {Text.Winners(result.Outcome)}",
             players, center, none, none, null, bonds));
         return steps;

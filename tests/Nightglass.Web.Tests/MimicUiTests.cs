@@ -144,9 +144,9 @@ public class DayVoteResultsUiTests
         slider.PointerUp(new() { ClientX = 500, PointerId = 1 });
         Assert.Empty(cut.Find(".role-card .front").TextContent.Trim());
 
-        // What you know is behind the ? button.
+        // What you know is under your card.
         Assert.Empty(cut.FindAll(".knowledge li"));
-        cut.Find("button.tray-icon[aria-label=\"What you know\"]").Click();
+        cut.Button("What you know").Click();
         Assert.Equal(["You were dealt the Seer.", "P1's card: Werewolf."],
             cut.FindAll(".knowledge li").Select(l => l.TextContent.Trim()));
     }
@@ -185,7 +185,7 @@ public class DayVoteResultsUiTests
         Assert.True(cut.Button("Lock my vote").HasAttribute("disabled"));
         cut.FindAll(".choice").Single(c => c.TextContent.Trim() == "P1").Click();
         cut.Press("Lock my vote");
-        Assert.Contains("Locked in", cut.Markup);
+        Assert.Contains("Waiting for other players", cut.Markup);
         Assert.All(cut.FindAll(".choice"), c => Assert.True(c.HasAttribute("disabled")));
     }
 

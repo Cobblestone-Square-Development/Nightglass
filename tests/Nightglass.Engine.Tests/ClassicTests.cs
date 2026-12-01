@@ -23,8 +23,7 @@ public class ClassicTests
             var next = g.Living.First(o => o != s);
             Ok(g, new NameSuspect(s, next));
         }
-        if (victim is { } v)
-            foreach (var w in g.Living.Where(g.IsWolf)) Ok(g, new ChoosePlayers(w, [v]));
+        if (victim is { } v) Ok(g, new ChoosePlayers(g.Chooser!.Value, [v]));
         Ok(g, victim is null ? new ForceAdvanceNight() : new AdvanceNight());
     }
 
@@ -81,18 +80,20 @@ public class ClassicTests
             Assert.NotNull(p);
             Assert.Equal(PromptKind.ChoosePlayers, p!.Kind);
             Assert.Equal(1, p.Count);
-            Assert.Equal(!g.IsWolf(s), p.IsDecoy);
+            Assert.Equal(s != g.Chooser, p.IsDecoy);
         }
     }
 
     [Fact]
-    public void The_night_waits_for_the_wolves_to_agree_and_for_everyone_else_to_answer()
+    public void The_night_waits_for_the_chosen_wolf_and_for_everyone_else_to_answer()
     {
         var g = SixPlayers();
-        Ok(g, new ChoosePlayers(0, [2]));
-        Ok(g, new ChoosePlayers(1, [3]));
+        var chooser = g.Chooser!.Value;
+        var other = 1 - chooser;
+        Assert.False(g.Execute(new ChoosePlayers(other, [3])).IsAccepted);    // only one wolf chooses
         Assert.False(g.IsStepComplete);
-        Ok(g, new ChoosePlayers(1, [2]));
+        Ok(g, new ChoosePlayers(chooser, [2]));
+        Assert.False(g.Execute(new ChoosePlayers(chooser, [3])).IsAccepted);  // a confirmed kill is final
         Assert.False(g.IsStepComplete);              // the questions aren't answered yet
         foreach (var s in new[] { 2, 3, 4, 5 }) Ok(g, new NameSuspect(s, s == 4 ? 5 : 4));
         Assert.True(g.IsStepComplete);               // the wolves don't answer
@@ -104,6 +105,19 @@ public class ClassicTests
         Assert.Equal(4, dawn.Answers.Count);
         Assert.Equal([4, 4, 4, 5], dawn.Answers.Select(a => a.Seat).Order().ToList());
         Assert.Equal(4, dawn.Answers.Select(a => a.Question).Distinct().Count());
+    }
+
+    [Fact]
+    public void The_wolves_take_turns_choosing()
+    {
+        var g = SixPlayers();
+        var first = g.Chooser!.Value;
+        Assert.True(g.IsWolf(first));
+        Night(g, victim: 2);
+        Ok(g, new StartVoting());
+        Vote(g, _ => VoteChoice.NoOne);
+        Assert.Equal(Phase.Night, g.Phase);
+        Assert.Equal(1 - first, g.Chooser);
     }
 
     [Fact]
@@ -156,11 +170,9 @@ public class ClassicTests
     }
 
     [Fact]
-    public void Split_wolves_forced_on_kill_nobody()
+    public void Forced_before_the_wolf_chooses_kills_nobody()
     {
         var g = SixPlayers();
-        Ok(g, new ChoosePlayers(0, [2]));
-        Ok(g, new ChoosePlayers(1, [3]));
         Ok(g, new ForceAdvanceNight());
         Assert.Null(g.Dawns.Single().Killed);
         Assert.Equal(6, g.Living.Count);

@@ -651,23 +651,8 @@ body.on-table .topbar, body.on-table .table-hud { will-change: transform; }
 .tray-more { display: grid; gap: 18px; padding: 16px 0 4px; border-top: 1px solid var(--line); margin-top: 10px; animation: rise .35s var(--ease); }
 .tray-more > .screen { animation: none; }
 .tray-more .role-card { width: min(48vw, 190px); }
-.tray-icons { display: flex; justify-content: center; gap: 28px; }
-.tray-icon {
-  width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%;
-  background: var(--ink-3); border: 1px solid var(--line-strong); color: var(--text-dim); cursor: pointer;
-}
-.tray-icon:hover, .tray-icon:focus-visible { color: var(--moon); border-color: var(--moon); }
-.tray-icon-known { font-family: var(--serif); font-size: 1.35rem; font-weight: 700; }
-.tray-icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .lobby-actions { display: flex; gap: 10px; }
 .lobby-actions .btn { flex: 1; }
-.info-btn {
-  margin-left: auto; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
-  background: rgba(11, 13, 23, 0.55); border: 1px solid var(--line-strong); color: var(--text-dim);
-  font-family: var(--serif); font-style: italic; font-weight: 700; font-size: 1rem; line-height: 1;
-}
-.info-btn:hover, .info-btn:focus-visible { color: var(--moon); border-color: var(--moon); }
-.info-lines { display: grid; gap: 10px; margin: 0; padding-left: 1.1em; color: var(--text-dim); }
 .deal-card { display: grid; gap: 12px; }
 /* The deal: the card is the whole point, so the bar grows to hold a big one. */
 .table-tray:has(.deal-card) { max-height: 88dvh; }
@@ -677,6 +662,101 @@ body.on-table .topbar, body.on-table .table-hud { will-change: transform; }
   padding: 10px 12px; border-radius: var(--radius-sm); background: var(--ink-3); border: 1px solid var(--line); cursor: pointer;
 }
 .role-line-summary { font-size: 0.9rem; color: var(--text-dim); }
+/* ☰ menu (top right, in a room and at home). */
+.topbar { position: relative; }
+.topbar:has(.menu) { z-index: 60; }
+.menu-btn {
+  margin-left: auto; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  background: rgba(11, 13, 23, 0.6); border: 1px solid var(--line-strong); pointer-events: auto; padding: 0;
+}
+.menu-btn span, .menu-btn span::before, .menu-btn span::after {
+  display: block; width: 17px; height: 2px; border-radius: 2px; background: var(--text); position: relative; content: "";
+}
+.menu-btn span::before { position: absolute; top: -5.5px; }
+.menu-btn span::after { position: absolute; top: 5.5px; }
+.menu-btn:hover, .menu-btn:focus-visible, .menu-btn.on { border-color: var(--moon); background: var(--ink-4); }
+.menu-scrim { position: fixed; inset: 0; background: rgba(4, 5, 10, 0.55); pointer-events: auto; animation: fade .15s; z-index: 0; }
+.menu {
+  position: absolute; top: calc(100% + 2px); right: 0; z-index: 1; width: min(250px, 80vw); padding: 6px; pointer-events: auto;
+  background: var(--ink-2); border: 1px solid var(--line-strong); border-radius: 18px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  display: grid; animation: rise .2s var(--ease); text-shadow: none;
+}
+.menu-item {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 12px; border: 0; border-radius: 12px; cursor: pointer;
+  background: none; color: var(--text); font: inherit; font-size: 1rem; text-align: left;
+}
+.menu-item + .menu-item { border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; }
+.menu-item:hover, .menu-item:focus-visible { background: var(--ink-3); }
+.menu-item svg { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--moon); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.menu-chev { margin-left: auto; color: var(--text-faint); font-size: 1.2rem; }
+.menu-badge { margin-left: auto; font-size: 0.72rem; font-weight: 700; color: #15131a; background: var(--moon); border-radius: 20px; padding: 2px 9px; }
+.home-bar { padding-bottom: 0; }
+
+/* The guide, night order and roles sheets. */
+.guide h4, .sheet h4 { margin: 14px 0 6px; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-faint); font-weight: 700; }
+.guide-now { margin: 0; padding: 12px 14px; border-radius: var(--radius-sm); background: rgba(243, 236, 214, 0.07); border: 1px solid rgba(243, 236, 214, 0.25); }
+.guide-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 10px; }
+.guide-steps li { counter-increment: step; display: grid; grid-template-columns: 24px 1fr; gap: 10px; line-height: 1.45; }
+.guide-steps li::before {
+  content: counter(step); width: 24px; height: 24px; border-radius: 50%; background: var(--ink-3); color: var(--text-dim);
+  display: grid; place-items: center; font-size: 0.75rem; font-weight: 700;
+}
+.guide-wins { margin: 0; padding-left: 1.1em; display: grid; gap: 8px; line-height: 1.45; }
+.guide-wins strong { color: var(--team); }
+.night-order { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.night-order li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--line); }
+.night-order li.done { opacity: 0.5; }
+.night-order li.now { border-color: var(--moon); background: rgba(243, 236, 214, 0.06); }
+.night-order .n { width: 26px; height: 26px; border-radius: 50%; background: var(--ink-3); display: grid; place-items: center; font-size: 0.8rem; font-weight: 700; color: var(--text-dim); }
+.night-order strong, .link-role { color: var(--team); font-weight: 700; }
+.link-role { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; cursor: pointer; }
+.night-order p { margin: 2px 0 0; color: var(--text-dim); font-size: 0.92rem; line-height: 1.4; }
+.now-tag { margin-left: 6px; border-color: var(--moon); color: var(--moon); }
+.role-list { display: grid; gap: 8px; }
+.role-row {
+  display: grid; gap: 4px; width: 100%; text-align: left; padding: 12px 14px; border-radius: var(--radius-sm); cursor: pointer;
+  background: var(--ink-2); border: 1px solid var(--line); border-left: 3px solid var(--team); color: var(--text); font: inherit;
+}
+.role-row-head { display: flex; align-items: center; gap: 8px; }
+.role-row-head strong { color: var(--team); }
+.role-team { margin-left: auto; font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 700; color: var(--team); opacity: 0.85; }
+.role-row-what { font-size: 0.95rem; line-height: 1.4; }
+.role-row-win { font-size: 0.85rem; color: var(--text-dim); line-height: 1.4; }
+.party-code { font-family: var(--serif); letter-spacing: 0.25em; font-size: 1.1rem; }
+.btn-end { color: #ffb3bd; }
+.known-btn { margin-top: -6px; }
+
+/* Lobby: only the host sees what stops the deal, behind the red ! */
+.issue-btn {
+  flex: none !important; width: 48px; border-radius: 14px; cursor: pointer; font-weight: 800; font-size: 1.2rem;
+  background: var(--wolves-soft); border: 1px solid var(--wolves); color: var(--wolves);
+}
+.issue-btn.warn { background: var(--village-soft); border-color: var(--village); color: var(--village); }
+.issue-pop { padding: 12px 14px; border-radius: 14px; background: var(--ink-2); border: 1px solid var(--wolves); display: grid; gap: 4px; animation: rise .2s var(--ease); }
+.issue-pop strong { color: var(--wolves); }
+.issue-pop.warn, .issue-pop.warn strong { border-color: var(--village); color: var(--village); }
+.issue-pop p { margin: 0; color: var(--text); font-size: 0.95rem; }
+
+/* Classic: the kill is confirmed with a red button. */
+.kill-choice.selected { border-color: var(--wolves); background: var(--wolves-soft); }
+.choice.kill-choice:disabled { opacity: 1; }
+.btn-kill { background: var(--wolves); border-color: transparent; color: #fff; font-weight: 700; }
+
+/* Your turn: the bar bounces (and its edge glows) until you've acted. Phones only; on a computer it's the side panel. */
+@keyframes tray-bounce {
+  0%, 55%, 100% { transform: translateY(0); }
+  64% { transform: translateY(-14px); }
+  74% { transform: translateY(0); }
+  82% { transform: translateY(-6px); }
+  90% { transform: translateY(0); }
+}
+@keyframes tray-glow { 0%, 100% { box-shadow: -4px 0 0 0 transparent; } 50% { box-shadow: -4px 0 0 0 var(--moon); } }
+.table-tray.your-turn { border-top-color: rgba(243, 236, 214, 0.6); box-shadow: 0 -8px 30px rgba(243, 236, 214, 0.12); }
+.table-tray.your-turn .tray-handle svg { stroke: var(--moon); }
+@media (max-width: 899px) { .table-tray.your-turn { animation: tray-bounce 2.2s cubic-bezier(.3, .7, .3, 1) infinite; } }
+@media (min-width: 900px) { body.on-table .table-tray.your-turn { animation: tray-glow 2.2s ease-in-out infinite; } }
+@media (prefers-reduced-motion: reduce) { .table-tray.your-turn { animation: none !important; } }
+
 @media (min-width: 520px) { .table-tray { margin-inline: 0; border-inline: 1px solid var(--line-strong); } }
 
 /* On a computer the tray is a panel at the side of the table, always open. */
@@ -700,21 +780,6 @@ body.on-table .topbar, body.on-table .table-hud { will-change: transform; }
 }
 
 /* How to play, on the home screen */
-.how-to-play { margin-top: 18px; }
-.how-to-play > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; font-family: var(--serif); font-size: 1.2rem; font-weight: 600; padding: 6px 2px; }
-.how-to-play > summary::-webkit-details-marker { display: none; }
-.how-to-play > summary::after { content: "+"; color: var(--text-faint); font-family: var(--sans); }
-.how-to-play[open] > summary::after { content: "−"; }
-.how-to-play-body { display: grid; gap: 8px; margin-top: 8px; }
-.how-to-play-body details { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-2); padding: 12px 14px; }
-.how-to-play-body summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; }
-.how-to-play-body summary::-webkit-details-marker { display: none; }
-.how-to-play-body summary::after { content: "+"; color: var(--text-faint); }
-.how-to-play-body details[open] summary::after { content: "−"; }
-.how-to-play-body details[open] summary { margin-bottom: 10px; }
-.how-to-play ol { margin: 0 0 10px; padding-left: 1.2em; display: grid; gap: 6px; color: var(--text-dim); }
-.how-to-play p { color: var(--text-dim); font-size: 0.95rem; }
-.how-to-play strong { color: var(--text); font-weight: 600; }
 
 /* The moon over a dark room while the 3D table loads */
 .table-loading { display: none; }
@@ -726,7 +791,25 @@ body.on-table .table-loading .moon { animation: pulse 2.4s ease-in-out infinite;
 body.table-ready .table-loading { opacity: 0; pointer-events: none; }
 
 /* What happened in the night, at the end of a one-night game */
-.story { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; color: var(--text); }
-.story li::marker { color: var(--text-faint); }
-.story-end { display: grid; gap: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
-.story-end p { margin: 0; font-weight: 600; color: var(--moon); }
+
+/* What happened: the night's story, full screen. */
+.story-screen {
+  position: fixed; inset: 0; z-index: 45; background: var(--ink-0); display: flex; flex-direction: column;
+  padding: max(env(safe-area-inset-top), 12px) 16px max(env(safe-area-inset-bottom), 16px); animation: fade .25s;
+}
+.story-top { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px 10px; }
+.story-top h2 { font-size: 1.5rem; }
+.story-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; max-width: 640px; width: 100%; margin: 0 auto; }
+.story-body .replay { gap: 12px; }
+.replay-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.replay-list button {
+  display: grid; grid-template-columns: 26px 1fr; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; cursor: pointer;
+  border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--ink-1); color: var(--text); font: inherit;
+}
+.replay-list li.now button { border-color: var(--moon); background: rgba(243, 236, 214, 0.07); }
+.replay-list li.past button { opacity: 0.7; }
+.replay-list-n { width: 26px; height: 26px; border-radius: 50%; background: var(--ink-3); display: grid; place-items: center; font-size: 0.78rem; font-weight: 700; color: var(--text-dim); }
+.replay-list-head { display: block; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); font-weight: 700; }
+.replay-list-line { display: block; line-height: 1.4; margin-top: 2px; }
+.result-bar { gap: 10px; }
+.result-fates { margin: 0; text-align: center; font-weight: 600; color: var(--moon); }

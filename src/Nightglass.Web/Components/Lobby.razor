@@ -4,99 +4,42 @@
 
 @if (!Details)
 {
-    @* Closed tray: invite and deal. Everything else is in the tray's upper part. *@
+    @* Closed tray: invite and deal. Only the host sees what's stopping the deal: behind the red ! *@
     <div class="screen">
-        @foreach (var issue in View.SetupIssues.Where(i => i.Severity == IssueSeverity.Error))
-        {
-            <div class="banner error">@issue.Message</div>
-        }
         <div class="lobby-actions">
             <button class="btn" @onclick="Share">@(_shared ? "Link copied" : "Invite")</button>
             @if (View.YouAreHost)
             {
                 <button class="btn btn-primary" disabled="@HasErrors" @onclick="() => Client.Do(HubMethods.StartGame)">Deal</button>
+                @if (View.SetupIssues.Count > 0)
+                {
+                    <button class="issue-btn @(HasErrors ? "" : "warn")" aria-label="@(HasErrors ? "Why you can't deal yet" : "Something to check")"
+                            aria-expanded="@(_issues ? "true" : "false")" @onclick="() => _issues = !_issues">!</button>
+                }
             }
         </div>
+        @if (_issues && View.YouAreHost && View.SetupIssues.Count > 0)
+        {
+            <div class="issue-pop @(HasErrors ? "" : "warn")" role="alert">
+                <strong>@(HasErrors ? "Can't deal yet" : "Worth a look")</strong>
+                @foreach (var issue in View.SetupIssues.OrderBy(i => i.Severity == IssueSeverity.Error ? 0 : 1))
+                {
+                    <p>@issue.Message</p>
+                }
+            </div>
+        }
     </div>
 }
 else
 {
 <div class="screen">
-    <div class="room-code">
-        @if (View.YouAreHost)
-        {
-            <details class="tv-pair">
-                <summary>Show on a TV</summary>
-                <div class="stack">
-                    <p class="dim small">
-                        On the TV device (a Mac or iPad mirrored to an Apple TV, a laptop, or a smart-TV browser) open
-                        <strong>@Host/tv</strong> and enter the code it shows. Paired TVs follow whichever room you host.
-                    </p>
-                    <form class="row" @onsubmit="Pair" @onsubmit:preventDefault>
-                        <input class="input input-code" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="0000"
-                               aria-label="TV code" @bind="_tvCode" @bind:event="oninput" />
-                        <button class="btn btn-primary" type="submit" disabled="@(_tvCode.Trim().Length != 4)">Pair</button>
-                    </form>
-                    @if (_tvStatus is not null)
-                    {
-                        <p class="small tv-status">@_tvStatus</p>
-                    }
-                    <p class="faint small">
-                        Just this room instead? Open <a href="@($"/table/{View.RoomCode}")" target="_blank" style="color:var(--moon)">@TableUrl</a>.
-                        <button type="button" class="link" @onclick="Unpair">Unpair all TVs</button>
-                    </p>
-                </div>
-            </details>
-        }
-    </div>
-
-    <section class="stack">
-        <div class="row">
-            <h3>Players</h3>
-            <span class="faint small">@View.Players.Count</span>
-        </div>
-        <ul class="players">
-            @for (var i = 0; i < View.Players.Count; i++)
-            {
-                var p = View.Players[i];
-                var index = i;
-                <li class="player @(p.Connected ? "" : "away")">
-                    <span class="dot @(p.Connected ? "" : "off")"></span>
-                    <span class="name">@p.Name@(p.Id == View.YouId ? " (you)" : "")</span>
-                    @if (p.IsHost) { <span class="tag host">Host</span> }
-                    @if (p.IsBot) { <span class="tag">Bot</span> }
-                    @if (p.Played > 0) { <span class="tag">@p.Wins/@p.Played won</span> }
-                    @if (View.YouAreHost)
-                    {
-                        <button class="icon-btn" disabled="@(index == 0)" aria-label="Move up"
-                                @onclick="() => Client.Do(HubMethods.MoveSeat, p.Id, index - 1)">↑</button>
-                        @if (p.Id != View.YouId)
-                        {
-                            <button class="icon-btn" aria-label="Player options" @onclick="() => _menuFor = _menuFor == p.Id ? null : p.Id">⋯</button>
-                        }
-                    }
-                </li>
-                @if (_menuFor == p.Id)
-                {
-                    <li class="row" style="justify-content:flex-end">
-                        @if (!p.IsBot)
-                        {
-                            <button class="btn btn-small" @onclick="() => Then(Client.Do(HubMethods.TransferHost, p.Id))">Make host</button>
-                        }
-                        <button class="btn btn-small btn-danger" @onclick="() => Then(Client.Do(HubMethods.Kick, p.Id))">Remove</button>
-                    </li>
-                }
-            }
-        </ul>
-        @if (View.YouAreHost && View.BotsAllowed)
-        {
-            <button class="btn btn-small btn-ghost" @onclick="() => Client.Do(HubMethods.AddBots, 1)">+ Add a bot (dev)</button>
-        }
-    </section>
-
     <section class="stack">
         <h3>Game</h3>
-        @if (View.YouAreHost)
+        @if (!View.YouAreHost)
+        {
+            <p>@(Classic ? "Classic" : "One night")@(!Classic && View.PresetId is { } pid && Presets.Family(pid) is { } fam ? $" · {fam.Name}" : "")</p>
+        }
+        else
         {
             <div class="tabs" role="tablist" aria-label="Game">
                 <button role="tab" aria-selected="@(Classic ? "false" : "true")" class="@(Classic ? "" : "active")"
@@ -112,10 +55,6 @@ else
         <section class="stack">
             <h3>Roles</h3>
             <RosterChips Roster="View.Roster" />
-            @foreach (var issue in View.SetupIssues)
-            {
-                <div class="banner @(issue.Severity == IssueSeverity.Error ? "error" : "warn")">@issue.Message</div>
-            }
         </section>
     }
     else
@@ -123,7 +62,10 @@ else
         <section class="stack">
             <div class="row">
                 <h3>Roles</h3>
-                <span class="faint small">@View.Roster.Count / @(View.Players.Count + SetupRules.CenterCards)</span>
+                @if (View.YouAreHost)
+                {
+                    <span class="faint small">@View.Roster.Count of @(View.Players.Count + SetupRules.CenterCards) cards</span>
+                }
             </div>
 
             @if (View.YouAreHost)
@@ -139,7 +81,7 @@ else
                             class="@(View.PresetId is null ? "active" : "")" @onclick="UseCustom">Custom</button>
                 </div>
             }
-            @if (View.PresetId is { } presetId && Presets.Family(presetId) is { } preset)
+            @if (View.YouAreHost && View.PresetId is { } presetId && Presets.Family(presetId) is { } preset)
             {
                 <p class="preset-blurb dim small"><strong>@preset.Name.</strong> @preset.Description</p>
             }
@@ -165,15 +107,6 @@ else
                 <RosterChips Roster="View.Roster" />
             }
 
-            @foreach (var issue in View.SetupIssues)
-            {
-                <div class="banner @(issue.Severity == IssueSeverity.Error ? "error" : "warn")">@issue.Message</div>
-            }
-        </section>
-
-        <section class="stack">
-            <h3>Night order</h3>
-            <NightOrderStrip Order="View.NightOrder" />
         </section>
     }
 
@@ -202,42 +135,15 @@ else
 @code {
     [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
 
-    /// <summary>The tray's upper part (players, game, roles, day length) rather than the closed tray's actions.</summary>
+    /// <summary>The tray's upper part (the game, its roles, the day length) rather than the closed tray's actions.</summary>
     [Parameter] public bool Details { get; set; }
 
-    private string? _menuFor;
-    private bool _shared;
-    private string _tvCode = "";
-    private string? _tvStatus;
-
-    private string Host => new Uri(Nav.BaseUri).Authority;
-
-    private async Task Pair()
-    {
-        if (await Client.PairScreen(_tvCode))
-        {
-            _tvStatus = "TV paired. It's showing this room now.";
-            _tvCode = "";
-        }
-    }
-
-    private async Task Unpair()
-    {
-        if (await Client.UnpairScreens()) _tvStatus = "All TVs unpaired.";
-    }
-
-    private string TableUrl => $"{new Uri(Nav.BaseUri).Authority}/table/{View.RoomCode}";
+    private bool _shared, _issues;
 
     private bool HasErrors => View.SetupIssues.Any(i => i.Severity == IssueSeverity.Error);
 
     // Mirrors RoomOptions.DefaultDaySeconds on the server.
     private int DefaultSeconds => Math.Max(300, 300 + 30 * Math.Max(0, View.Players.Count - 5));
-
-    private async Task Then(Task<bool> action)
-    {
-        await action;
-        _menuFor = null;
-    }
 
     private bool Classic => View.Settings.Mode == GameMode.Classic;
 

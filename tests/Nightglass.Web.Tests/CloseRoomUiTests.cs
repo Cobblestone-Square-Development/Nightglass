@@ -19,7 +19,7 @@ public class CloseRoomUiTests
         using var t = NewTable(0);
         var cut = t.Render();
 
-        cut.OpenSettings();
+        cut.OpenParty();
         cut.FindAll("button").Single(b => b.TextContent == "Close room for everyone").Click();
         Assert.False(t.Room.Closed); // only asks first
         cut.FindAll("button").Single(b => b.TextContent == "Keep playing").Click();
@@ -39,7 +39,7 @@ public class CloseRoomUiTests
     {
         using var t = NewTable(1);
         var cut = t.Render();
-        cut.OpenSettings();
+        cut.OpenParty();
         Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent == "Close room for everyone");
         Assert.Contains(cut.FindAll("button"), b => b.TextContent == "Leave room");
     }
@@ -51,7 +51,7 @@ public class CloseRoomUiTests
         t.Start();
         var cut = t.Render();
 
-        cut.OpenSettings();
+        cut.OpenParty();
         cut.FindAll("button").Single(b => b.TextContent == "Close room for everyone").Click();
         cut.FindAll("button").Single(b => b.TextContent == "Yes, close the room").Click();
 
@@ -98,7 +98,7 @@ public class CloseRoomUiTests
         Assert.Equal(RoomPhase.Results, t.View.Phase);
         var cut = t.Render();
 
-        cut.OpenSettings();
+        cut.OpenParty();
         cut.FindAll("button").Single(b => b.TextContent == "Leave room").Click();
 
         Assert.False(t.Room.HasMember(t.Ids[1]));

@@ -64,6 +64,24 @@
         <button class="btn btn-small" @onclick="TogglePlay">@(_playing ? "Pause" : _index == Steps.Count - 1 ? "Play again" : "Play")</button>
         <button class="btn btn-ghost btn-small" @onclick="Next" disabled="@(_index == Steps.Count - 1)" aria-label="Next step">▶</button>
     </div>
+
+    @if (List)
+    {
+        @* Every step at once, in order: tap one to see the cards at that moment. *@
+        <ol class="replay-list">
+            @for (var i = 0; i < Steps.Count; i++)
+            {
+                var at = i;
+                var step = Steps[i];
+                <li class="@(i == _index ? "now" : i < _index ? "past" : "")">
+                    <button @onclick="() => GoTo(at)">
+                        <span class="replay-list-n">@(i + 1)</span>
+                        <span><span class="replay-list-head">@step.Heading</span><span class="replay-list-line">@step.Line</span></span>
+                    </button>
+                </li>
+            }
+        </ol>
+    }
 </div>
 
 @code {
@@ -73,6 +91,8 @@
     /// <summary>TV-sized layout.</summary>
     [Parameter] public bool Large { get; set; }
     [Parameter] public int BeatMs { get; set; } = 2200;
+    /// <summary>Also list every step under the board (the What happened screen).</summary>
+    [Parameter] public bool List { get; set; }
 
     private IReadOnlyList<ReplayStep> Steps = [];
     private ResultInfo? _builtFor;
@@ -123,6 +143,12 @@
         : (50 + (slot.Index - 1) * 16, 46);
 
     private static string Pct(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
+
+    private void GoTo(int index)
+    {
+        Stop();
+        _index = index;
+    }
 
     private void Next()
     {

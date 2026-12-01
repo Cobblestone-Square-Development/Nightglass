@@ -14,15 +14,9 @@
     </div>
 
     <div class="screen-bottom">
-        <div class="lock-meter" aria-label="@View.LockedCount of @View.SeatNames.Count locked">
-            @for (var i = 0; i < View.SeatNames.Count; i++)
-            {
-                <span class="@(i < View.LockedCount ? "on" : "")"></span>
-            }
-        </div>
         @if (View.YourVoteLocked)
         {
-            <p class="center dim">Locked in</p>
+            <p class="center dim">Waiting for other players</p>
         }
         else
         {

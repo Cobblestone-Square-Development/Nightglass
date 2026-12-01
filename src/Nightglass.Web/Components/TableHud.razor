@@ -11,15 +11,6 @@
     {
         <h1 class="hud-title @(View.Phase == RoomPhase.Lobby ? "hud-code" : "")">@title</h1>
     }
-    @if (View.Phase == RoomPhase.Night && View.Classic is null && View.Step is { } step && !View.Paused)
-    {
-        <div class="steps" aria-hidden="true">
-            @for (var i = 0; i < step.Count; i++)
-            {
-                <span class="@(i < step.Index ? "done" : i == step.Index ? "now" : "")"></span>
-            }
-        </div>
-    }
     @if (clock)
     {
         <CountdownTimer Countdown="View.Countdown" Small="View.Phase == RoomPhase.Voting || title is not null" UrgentMs="@(View.Phase == RoomPhase.Day ? 30_000 : 5_000)" />
@@ -47,7 +38,7 @@
             var dawn = c.Dawns.LastOrDefault();
             return View.Phase switch
             {
-                RoomPhase.Night when c.FellowWolves is not null && outNote is null => ("Who dies tonight?", null),
+                RoomPhase.Night when c.FellowWolves is not null && outNote is null => WolfLines(c),
                 RoomPhase.Night => (c.Question, outNote),
                 RoomPhase.Day => ("It's daytime", dawn is null ? null : dawn.Killed is { } k ? $"The Werewolves killed {names[k]}" : "Nobody was killed"),
                 RoomPhase.Voting => (c.VoteRound == 2 ? "Revote" : "Vote", outNote),
@@ -60,8 +51,8 @@
         {
             case RoomPhase.Night when View.Step is { } step:
                 var acted = Ui.Unread is { } u && u.Round == View.Round && u.StepIndex == step.Index;
-                // Not your turn: say so, and nothing else (the bar stays empty). Tapping around keeps it from showing.
-                if (View.Prompt is { IsDecoy: true }) return (acted ? "Done" : "Not your turn", "Tap around.");
+                // Not your turn: say so, and nothing else (the bar stays empty).
+                if (View.Prompt is { IsDecoy: true }) return (acted ? "Done" : "Not your turn", null);
                 string? line = View.Prompt switch
                 {
                     null => null,
@@ -76,6 +67,21 @@
             default:
                 return (null, null);
         }
+    }
+
+    /// <summary>A Werewolf's night: one of the pack chooses the kill; the rest see who's choosing, then who dies.</summary>
+    private (string?, string?) WolfLines(ClassicInfo c)
+    {
+        var names = View.SeatNames;
+        var victim = c.WolfPicks?.FirstOrDefault()?.Target;
+        return (c.WolfChooser, victim) switch
+        {
+            ({ } w, { } v) when w == View.YourSeat => ($"You're killing {names[v]}", null),
+            ({ } w, null) when w == View.YourSeat => ("Choose who to kill", null),
+            ({ } w, { } v) => ($"{names[w]} is killing {names[v]}", null),
+            ({ } w, null) => ($"{names[w]} chooses tonight", null),
+            _ => ("Who dies tonight?", null),
+        };
     }
 
     private string Verdict(Outcome outcome) =>

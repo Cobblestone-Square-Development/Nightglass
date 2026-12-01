@@ -73,6 +73,7 @@ struct ChoiceButton: View {
     let title: String
     let selected: Bool
     var disabled = false
+    var tint: Color = .village
     let action: () -> Void
 
     var body: some View {
@@ -82,12 +83,23 @@ struct ChoiceButton: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .foregroundStyle(selected ? Color.ink1 : Color.text)
-                .background(selected ? Color.village : Color.ink3, in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? Color.village : Color.line))
+                .background(selected ? tint : Color.ink3, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? tint : Color.line))
         }
         .buttonStyle(.plain)
         .disabled(disabled)
-        .opacity(disabled ? 0.5 : 1)
+        .opacity(disabled && !selected ? 0.5 : 1)
+    }
+}
+
+/// Classic: the choosing Werewolf confirms the kill with this. It can't be taken back.
+struct KillButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 17, weight: .bold))
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .foregroundStyle(.white)
+            .background(Color.wolves.opacity(configuration.isPressed ? 0.8 : 1), in: RoundedRectangle(cornerRadius: 14))
     }
 }
 

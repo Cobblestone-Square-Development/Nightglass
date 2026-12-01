@@ -1,4 +1,4 @@
-// Classic Werewolf: many nights and days. Each night the Werewolves pick a victim, and everyone else answers their
+// Classic Werewolf: many nights and days. Each night one Werewolf picks the victim, and everyone else answers their
 // own question about the players. The question, the clock and the news are written over the table
 // (TableHud); these are the tray's controls.
 
@@ -14,13 +14,15 @@ private let twoColumns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible
 struct ClassicNightView: View {
     @EnvironmentObject private var client: GameClient
     let view: PlayerView
+    /// The choosing Werewolf's tap, before they confirm it.
+    @State private var pick: Int?
 
     var body: some View {
         let c = view.classic!
         VStack(alignment: .leading, spacing: 14) {
             if view.alive, !view.paused {
                 if let pack = c.fellowWolves {
-                    // A Werewolf only chooses the victim; fellow wolves' picks show on the names.
+                    // One Werewolf chooses (the title says who): a tap picks, the red button confirms, and it's final.
                     victimPicker(c, pack: pack)
                 } else {
                     // Everyone else answers their own question, written over the table.
@@ -40,17 +42,25 @@ struct ClassicNightView: View {
     }
 
     private func victimPicker(_ c: ClassicInfo, pack: [Int]) -> some View {
-        let picks = c.wolfPicks ?? []
-        let mine = picks.first { $0.seat == view.yourSeat }?.target
-        return LazyVGrid(columns: twoColumns, spacing: 10) {
-            ForEach(c.alive.filter { $0 != view.yourSeat && !pack.contains($0) }, id: \.self) { seat in
-                let backers = picks.filter { $0.target == seat && $0.seat != view.yourSeat }.map { view.name($0.seat) }
-                ChoiceButton(title: view.name(seat) + (backers.isEmpty ? "" : " · " + backers.joined(separator: ", ")),
-                             selected: mine == seat) {
-                    Task { await client.send("ChoosePlayers", AnyEncodable([seat])) }
+        let victim = c.wolfPicks?.first?.target
+        let choosing = c.wolfChooser == view.yourSeat && victim == nil
+        let shown = victim ?? (choosing ? pick : nil)
+        return VStack(spacing: 12) {
+            LazyVGrid(columns: twoColumns, spacing: 10) {
+                ForEach(c.alive.filter { $0 != view.yourSeat && !pack.contains($0) }, id: \.self) { seat in
+                    ChoiceButton(title: view.name(seat), selected: shown == seat, disabled: !choosing, tint: .wolves) {
+                        pick = seat
+                    }
                 }
             }
+            if choosing, let p = pick, c.alive.contains(p) {
+                Button("Kill \(view.name(p))") {
+                    Task { if !(await client.send("ChoosePlayers", AnyEncodable([p]))) { pick = nil } }
+                }
+                .buttonStyle(KillButton())
+            }
         }
+        .onChange(of: c.day) { _, _ in pick = nil }
     }
 }
 
@@ -86,16 +96,9 @@ struct ClassicVoteView: View {
                 }
             }
 
-            HStack(spacing: 5) {
-                ForEach(0..<c.alive.count, id: \.self) { i in
-                    Capsule().fill(i < view.lockedCount ? Color.village : Color.line).frame(height: 6)
-                }
-            }
-            .accessibilityLabel("\(view.lockedCount) of \(c.alive.count) locked")
-
             if view.alive {
                 if view.yourVoteLocked {
-                    Text("Locked in").foregroundStyle(Color.textDim).frame(maxWidth: .infinity)
+                    Text("Waiting for other players").foregroundStyle(Color.textDim).frame(maxWidth: .infinity)
                 } else {
                     Button("Lock my vote") { Task { await client.send("LockVote") } }
                         .buttonStyle(PrimaryButton())

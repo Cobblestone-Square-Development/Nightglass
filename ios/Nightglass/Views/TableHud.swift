@@ -19,9 +19,6 @@ struct TableHud: View {
                     .foregroundStyle(Color.moon)
                     .multilineTextAlignment(.center)
             }
-            if view.phase == .night, view.classic == nil, !view.paused, let step = view.step {
-                StepDots(index: step.index, count: step.count)
-            }
             if view.phase == .day || view.phase == .voting, !view.paused {
                 CountdownText(countdown: view.countdown, size: view.phase == .day && title == nil ? 48 : 30,
                               urgentMs: view.phase == .day ? 30_000 : 5_000)
@@ -48,7 +45,15 @@ struct TableHud: View {
             let out: String? = me.map { c.alive.contains($0) } == true ? nil : "You're out"
             switch view.phase {
             case .night where c.fellowWolves != nil && out == nil:
-                return ("Who dies tonight?", nil)
+                // One of the pack chooses the kill; the rest see who's choosing, then who dies.
+                let victim = c.wolfPicks?.first?.target
+                switch (c.wolfChooser, victim) {
+                case let (w?, v?) where w == me: return ("You're killing \(name(v))", nil)
+                case let (w?, nil) where w == me: return ("Choose who to kill", nil)
+                case let (w?, v?): return ("\(name(w)) is killing \(name(v))", nil)
+                case let (w?, nil): return ("\(name(w)) chooses tonight", nil)
+                default: return ("Who dies tonight?", nil)
+                }
             case .night:
                 return (c.question, out)
             case .day:
@@ -69,9 +74,9 @@ struct TableHud: View {
             guard let step = view.step else { return (nil, nil) }
             var line: String?
             if let p = view.prompt, p.isDecoy {
-                // Not your turn: say so, and nothing else (the bar stays empty). Tapping around keeps it from showing.
+                // Not your turn: say so, and nothing else (the bar stays empty).
                 let acted = client.unread.map { $0.round == view.round && $0.stepIndex == step.index } ?? false
-                return (acted ? "Done" : "Not your turn", "Tap around.")
+                return (acted ? "Done" : "Not your turn", nil)
             }
             if let p = view.prompt {
                 if let acting = p.actingAs, acting != view.startingRole {

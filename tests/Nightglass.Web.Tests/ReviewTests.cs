@@ -105,13 +105,12 @@ public class ReviewTests
     }
 
     [Fact]
-    public void Replay_tab_steps_through_the_night_and_cards_slide()
+    public void What_happened_steps_through_the_night_and_cards_slide()
     {
         var (t, _) = SeerAndMeddlerGame();
         using var __ = t;
         var cut = t.Render();
-        cut.OpenTray();
-        cut.FindAll(".tabs button").Single(b => b.TextContent == "Replay").Click();
+        Assert.NotNull(cut.Find(".story-screen"));          // What happened opens by itself at the end
 
         Assert.Equal("Everyone gets a card. Three go to the center.", cut.Find(".replay-line").TextContent.Trim());
         string WolfLeft() => cut.FindAll(".replay-card").Single(c => c.TextContent.Contains("Werewolf")).GetAttribute("style")!;

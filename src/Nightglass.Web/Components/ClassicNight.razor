@@ -1,31 +1,34 @@
 @inject GameClient Client
 
-@* A classic night: the Werewolves agree on a victim; everyone else answers their own question about the players. *@
+@* A classic night: one Werewolf chooses the victim and confirms it; everyone else answers their own question. *@
 @{
     var c = View.Classic!;
     var me = View.YourSeat;
     var names = View.SeatNames;
     var alive = me is { } m && c.Alive.Contains(m);
     var wolf = c.FellowWolves is not null;
-    var picks = c.WolfPicks ?? [];
-    var myPick = picks.FirstOrDefault(p => p.Seat == me)?.Target;
+    var victim = (c.WolfPicks ?? []).FirstOrDefault()?.Target;
+    var choosing = c.WolfChooser == me && victim is null;
 }
 
 <div class="screen">
     @if (alive && !View.Paused && wolf)
     {
-        @* A Werewolf only chooses the victim; fellow wolves' picks show on the names. *@
+        @* One Werewolf chooses (the title says who); a tap picks, the red button confirms, and it's final. The rest of
+           the pack sees the names, and the victim once it's chosen. *@
         <div class="panel stack">
             <div class="choices">
                 @foreach (var seat in c.Alive.Where(s => s != me && !c.FellowWolves!.Contains(s)))
                 {
                     var s = seat;
-                    var backers = picks.Where(p => p.Target == s && p.Seat != me).Select(p => names[p.Seat]).ToList();
-                    <button class="choice @(myPick == s ? "selected" : "")" @onclick="() => Client.Do(HubMethods.ChoosePlayers, new[] { s })">
-                        @names[s]@(backers.Count > 0 ? $" · {Text.List(backers)}" : "")
-                    </button>
+                    var shown = victim ?? (choosing ? _pick : null);
+                    <button class="choice kill-choice @(shown == s ? "selected" : "")" disabled="@(!choosing)" @onclick="() => _pick = s">@names[s]</button>
                 }
             </div>
+            @if (choosing && _pick is { } p && c.Alive.Contains(p))
+            {
+                <button class="btn btn-danger btn-block btn-kill" @onclick="() => Kill(p)">Kill @names[p]</button>
+            }
         </div>
     }
     else if (alive && !View.Paused)
@@ -51,4 +54,17 @@
 
 @code {
     [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+
+    private int? _pick;
+    private int _night;
+
+    protected override void OnParametersSet()
+    {
+        if (View.Classic!.Day != _night) { _night = View.Classic.Day; _pick = null; }
+    }
+
+    private async Task Kill(int seat)
+    {
+        if (!await Client.Do(HubMethods.ChoosePlayers, new[] { seat })) _pick = null;
+    }
 }

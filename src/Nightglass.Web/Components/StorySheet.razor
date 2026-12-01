@@ -1,0 +1,19 @@
+@* What happened: the whole night, step by step, full screen. The cards slide on the board as they moved, and every
+   step is listed in order underneath (tap one to jump to it). Opens by itself when a one-night game ends. *@
+@if (View.Result is { } result)
+{
+    <div class="story-screen" role="dialog" aria-label="What happened">
+        <header class="story-top">
+            <h2>What happened</h2>
+            <button class="icon-btn story-close" aria-label="Close" @onclick="OnClose">✕</button>
+        </header>
+        <div class="story-body">
+            <NightReplay Result="result" Names="View.SeatNames" Autoplay List BeatMs="2600" />
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+    [Parameter] public EventCallback OnClose { get; set; }
+}

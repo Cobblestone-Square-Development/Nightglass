@@ -4,6 +4,10 @@
 @inject Storage Storage
 @inject NavigationManager Nav
 
+<header class="topbar home-bar">
+    <GameMenu Items="Menu" OnPick="k => _sheet = k" />
+</header>
+
 <div class="screen">
     <div class="hero">
         <div class="moon"></div>
@@ -45,13 +49,30 @@
             </button>
         </form>
     }
-    <HowToPlay />
     <p class="version faint small center">v@(AppVersion.Current)</p>
 </div>
+
+@switch (_sheet)
+{
+    case "guide":
+        <GuideSheet OnClose="() => _sheet = null" />
+        break;
+    case "roles":
+        <RolesSheet OnClose="() => _sheet = null" />
+        break;
+}
 
 @code {
     [Parameter] public string? Code { get; set; }
 
+    /// <summary>The ☰ menu: the rules and every role, before you're in a room.</summary>
+    private static readonly IReadOnlyList<GameMenu.Item> Menu =
+    [
+        new("guide", "How to play", "guide"),
+        new("roles", "All roles", "roles"),
+    ];
+
+    private string? _sheet;
     private bool _joining = true;
     private bool _checking = true;
     private bool _busy;

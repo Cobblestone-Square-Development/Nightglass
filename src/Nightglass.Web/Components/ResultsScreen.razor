@@ -11,31 +11,15 @@
 
     @if (!Details)
     {
-        @* The bar: what happened in the night, one line per action, then who died. The full review is slid up. *@
-        <div class="screen">
-            @if (result.Story is { Count: > 0 } story)
-            {
-                <ol class="story">
-                    @foreach (var line in story)
-                    {
-                        <li>@line</li>
-                    }
-                </ol>
-            }
-            <div class="story-end">
-                @if (deaths.Count == 0)
-                {
-                    <p>Nobody died.</p>
-                }
-                @foreach (var fate in Text.Fates(result.Deaths, result.Saves))
-                {
-                    <p>@(fate is PlayerDied { Cause: DeathCause.Vote } d ? $"{names[d.Seat]} is voted out" : Text.Fate(fate, names)).</p>
-                }
-            </div>
+        @* The bar stays small: who died, the button for the whole story (it also opens by itself), and the host's
+           next step. *@
+        <div class="screen result-bar">
+            <p class="result-fates">@(deaths.Count == 0 && (result.Saves?.Count ?? 0) == 0 ? "Nobody died." : string.Join(" ", Text.Fates(result.Deaths, result.Saves).Select(f => Text.FateLine(f, names) + ".")))</p>
+            <button class="btn btn-block @(View.YouAreHost ? "" : "btn-primary")" @onclick="OnStory">What happened</button>
             @if (View.YouAreHost)
             {
                 <button class="btn btn-primary btn-block" @onclick="() => Client.Do(HubMethods.StartGame)">Deal again</button>
-                <button class="btn btn-block" @onclick="() => Client.Do(HubMethods.ReturnToLobby)">Change roles or players</button>
+                <button class="btn btn-ghost btn-block" @onclick="() => Client.Do(HubMethods.ReturnToLobby)">Change roles or players</button>
             }
         </div>
     }
@@ -44,15 +28,10 @@
     <div class="screen">
         <div class="tabs" role="tablist">
             <button role="tab" class="@(_tab == Tab.Summary ? "active" : "")" @onclick="() => _tab = Tab.Summary">Summary</button>
-            <button role="tab" class="@(_tab == Tab.Replay ? "active" : "")" @onclick="() => _tab = Tab.Replay">Replay</button>
             <button role="tab" class="@(_tab == Tab.Knew ? "active" : "")" @onclick="() => _tab = Tab.Knew">Who knew what</button>
         </div>
 
-        @if (_tab == Tab.Replay)
-        {
-            <NightReplay Result="result" Names="names" />
-        }
-        else if (_tab == Tab.Knew)
+        @if (_tab == Tab.Knew)
         {
             var chosen = _knewSeat ?? me ?? 0;
             <section class="stack">
@@ -140,11 +119,13 @@
 
 @code {
     [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+    /// <summary>Open the What happened screen.</summary>
+    [Parameter] public EventCallback OnStory { get; set; }
 
     /// <summary>The review (the tray's upper part) rather than the closed tray's host actions.</summary>
     [Parameter] public bool Details { get; set; }
 
-    private enum Tab { Summary, Replay, Knew }
+    private enum Tab { Summary, Knew }
     private Tab _tab;
     private int? _knewSeat;
     private string? _shareStatus;

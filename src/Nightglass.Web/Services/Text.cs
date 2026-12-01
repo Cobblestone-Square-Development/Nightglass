@@ -60,6 +60,10 @@ public static class Text
     };
 
     /// <summary>Deaths and saves together, in the order they happened.</summary>
+    /// <summary>A fate for the end of the night's story: a vote death reads "Cleo is voted out".</summary>
+    public static string FateLine(GameEvent e, IReadOnlyList<string> names) =>
+        e is PlayerDied { Cause: DeathCause.Vote } d ? $"{names[d.Seat]} is voted out" : Fate(e, names);
+
     public static IReadOnlyList<GameEvent> Fates(IReadOnlyList<PlayerDied> deaths, IReadOnlyList<PlayerSaved> saves) =>
         deaths.Cast<GameEvent>().Concat(saves).OrderBy(e => e.Sequence).ToList();
 

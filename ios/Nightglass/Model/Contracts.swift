@@ -157,6 +157,8 @@ struct ClassicInfo: Codable {
     var wolfPicks: [WolfPick]?
     /// Your own question tonight (none for a Werewolf).
     var question: String?
+    /// The Werewolf who chooses tonight's victim (sent to Werewolves only).
+    var wolfChooser: Int?
 }
 
 /// A running timer as an absolute deadline (unix ms), or the time left while paused.

@@ -37,15 +37,8 @@ struct VoteView: View {
                 Task { await client.send("SelectVote", AnyEncodable(VoteChoice.noOne)) }
             }
 
-            HStack(spacing: 5) {
-                ForEach(view.seatNames.indices, id: \.self) { i in
-                    Capsule().fill(i < view.lockedCount ? Color.village : Color.line).frame(height: 6)
-                }
-            }
-            .accessibilityLabel("\(view.lockedCount) of \(view.seatNames.count) locked")
-
             if view.yourVoteLocked {
-                Text("Locked in").foregroundStyle(Color.textDim).frame(maxWidth: .infinity)
+                Text("Waiting for other players").foregroundStyle(Color.textDim).frame(maxWidth: .infinity)
             } else {
                 Button("Lock my vote") { Task { await client.send("LockVote") } }
                     .buttonStyle(PrimaryButton())
@@ -124,7 +117,7 @@ struct VoteNow: View {
     var body: some View {
         if view.youAreReady == true {
             VStack(spacing: 8) {
-                Text("Vote now · \(view.readyCount ?? 0) / \(view.classic?.alive.count ?? view.seatNames.count)")
+                Text("Waiting for other players")
                     .foregroundStyle(Color.textDim).frame(maxWidth: .infinity, minHeight: 48)
                 if view.youAreHost {
                     Button("Start now") { Task { await client.send("StartVotingNow") } }

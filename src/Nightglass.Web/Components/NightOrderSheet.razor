@@ -1,0 +1,63 @@
+@* ☰ → Night order: who wakes when, and what they do. During the night the role awake now is marked. *@
+<div class="sheet-backdrop" @onclick="OnClose"></div>
+<div class="sheet" role="dialog" aria-label="Night order">
+    <div class="grab"></div>
+    <div class="stack" style="gap:12px">
+        <h2>Night order</h2>
+        @if (View.Classic is not null)
+        {
+            <ol class="night-order">
+                <li class="@Now(0)">
+                    <span class="n">1</span>
+                    <div><strong class="team-wolves">The Werewolves</strong><p>One of them chooses who to kill. They take turns, night by night.</p></div>
+                </li>
+                <li class="@Now(0)">
+                    <span class="n">1</span>
+                    <div><strong class="team-village">Everyone else</strong><p>At the same time, answers a question about the players.</p></div>
+                </li>
+            </ol>
+        }
+        else if (View.NightOrder.Count == 0)
+        {
+            <p class="dim">Nobody wakes up at night in this game.</p>
+        }
+        else
+        {
+            <ol class="night-order">
+                @for (var i = 0; i < View.NightOrder.Count; i++)
+                {
+                    var role = View.NightOrder[i];
+                    var def = Roles.Get(role);
+                    <li class="@Now(i)">
+                        <span class="n">@(i + 1)</span>
+                        <div>
+                            <button class="link-role @Text.TeamClass(role)" @onclick="() => Ui.Inspect(role)">@Name(role)</button>
+                            @if (Now(i) == "now")
+                            {
+                                <span class="tag now-tag">Now</span>
+                            }
+                            <p>@def.Summary</p>
+                        </div>
+                    </li>
+                }
+            </ol>
+        }
+        <button class="btn btn-block" @onclick="OnClose">Done</button>
+    </div>
+</div>
+
+@code {
+    [Inject] private UiState Ui { get; set; } = default!;
+    [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private string Now(int i) =>
+        View.Phase != RoomPhase.Night || View.Step is not { } s ? "" : i < s.Index ? "done" : i == s.Index ? "now" : "";
+
+    private static string Name(RoleId role) => role switch
+    {
+        RoleId.Werewolf => "Werewolves",
+        RoleId.Sibling => "Siblings",
+        _ => Text.Name(role),
+    };
+}

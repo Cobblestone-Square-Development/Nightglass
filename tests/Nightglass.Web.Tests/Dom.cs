@@ -24,12 +24,15 @@ public static class Dom
         if (cut.FindAll(".table-tray.open").Count == 0) cut.Find(".tray-handle").Click();
     }
 
-    /// <summary>Open the Settings sheet (under the card, in the slid-up tray).</summary>
-    public static void OpenSettings(this IRenderedComponent<RoomPage> cut)
+    /// <summary>Open one of the ☰ menu's sheets: "How to play", "Roles", "Night order" or "Party".</summary>
+    public static void OpenMenu(this IRenderedComponent<RoomPage> cut, string item)
     {
-        cut.OpenTray();
-        cut.Find("button.tray-icon[aria-label=\"Settings\"]").Click();
+        cut.Find("button.menu-btn").Click();
+        cut.FindAll(".menu-item").Single(b => b.QuerySelector("span")!.TextContent.Trim() == item).Click();
     }
+
+    /// <summary>Open the Party sheet (☰ → Party): players, invite, the host's controls, leaving.</summary>
+    public static void OpenParty(this IRenderedComponent<RoomPage> cut) => cut.OpenMenu("Party");
 
     /// <summary>The big title written over the table.</summary>
     public static string HudTitle(this IRenderedComponent<RoomPage> cut) =>

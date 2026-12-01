@@ -153,12 +153,13 @@ public class Wave2UiTests
     {
         using var t = BoundGame(4, 3, 3, 4, 3);
         var cut = t.Render();
-        Assert.Equal(["P3 is voted out.", "P2 is bound to P3 and dies with them."], cut.FindAll(".story-end p").Select(f => f.TextContent.Trim()));
-        Assert.NotEmpty(cut.FindAll(".story li"));                       // what happened in the night, line by line
+        Assert.Equal("P3 is voted out. P2 is bound to P3 and dies with them.", cut.Find(".result-fates").TextContent.Trim());
+        Assert.NotEmpty(cut.FindAll(".story-screen .replay-list li"));    // What happened opens by itself, step by step
+        Assert.Contains("P3 is voted out.", cut.FindAll(".replay-list-line").Last().TextContent);
 
         using var saved = BoundGame(2, 3, 3, 2, 3);
         var cut2 = saved.Render();
-        Assert.Equal(["P3 is voted out.", "P2 is saved by the Protector, P0."], cut2.FindAll(".story-end p").Select(f => f.TextContent.Trim()));
+        Assert.Equal("P3 is voted out. P2 is saved by the Protector, P0.", cut2.Find(".result-fates").TextContent.Trim());
     }
 
     [Fact]
@@ -216,8 +217,7 @@ public class Wave2UiTests
         Assert.Null(t.Room.StartVotingNow(t.Host));
         t.Advance(20);
         var cut = t.Render();
-        cut.OpenTray();
-        cut.FindAll(".tabs button").Single(b => b.TextContent == "Replay").Click();
+        Assert.NotNull(cut.Find(".story-screen"));          // What happened opens by itself at the end
 
         string Line() => cut.Find(".replay-line").TextContent.Trim();
         for (var i = 0; i < 20 && !Line().Contains("bound"); i++)
