@@ -657,6 +657,7 @@ body.on-table .topbar, body.on-table .table-hud { will-change: transform; }
   background: var(--ink-3); border: 1px solid var(--line-strong); color: var(--text-dim); cursor: pointer;
 }
 .tray-icon:hover, .tray-icon:focus-visible { color: var(--moon); border-color: var(--moon); }
+.tray-icon-known { font-family: var(--serif); font-size: 1.35rem; font-weight: 700; }
 .tray-icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .lobby-actions { display: flex; gap: 10px; }
 .lobby-actions .btn { flex: 1; }
@@ -668,7 +669,9 @@ body.on-table .topbar, body.on-table .table-hud { will-change: transform; }
 .info-btn:hover, .info-btn:focus-visible { color: var(--moon); border-color: var(--moon); }
 .info-lines { display: grid; gap: 10px; margin: 0; padding-left: 1.1em; color: var(--text-dim); }
 .deal-card { display: grid; gap: 12px; }
-.deal-card .role-card { width: min(36vw, 140px); }
+/* The deal: the card is the whole point, so the bar grows to hold a big one. */
+.table-tray:has(.deal-card) { max-height: 88dvh; }
+.deal-card .role-card { width: min(70vw, calc((88dvh - 230px) * 5 / 7), 320px); }
 .role-line {
   display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 10px; width: 100%; text-align: left;
   padding: 10px 12px; border-radius: var(--radius-sm); background: var(--ink-3); border: 1px solid var(--line); cursor: pointer;
@@ -691,6 +694,9 @@ body.on-table .topbar, body.on-table .table-hud { will-change: transform; }
   /* The card and its slider fill the side panel's width. */
   body.on-table .table-tray .role-card { width: min(300px, 100%); }
   body.on-table .table-tray .slider { width: min(320px, 100%); }
+  /* The deal: a wider panel and a card as tall as the screen allows. */
+  body.on-table:has(.deal-card) { --side: 480px; }
+  body.on-table .table-tray .deal-card .role-card { width: min(100%, calc((100dvh - 220px) * 5 / 7)); }
 }
 
 /* How to play, on the home screen */

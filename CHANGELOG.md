@@ -39,6 +39,8 @@ that section into the next version.
   slide it up for your card, then **Roles** (every role in the game and what it does) and **Settings** (host
   controls, leaving). The table frames itself in the space between.
 - **On a computer the tray sits at the side** of the table, always open; the table frames itself beside it.
+- **What you know (?)**: under your card, a ? button opens everything you've learned so far (the card you were
+  dealt, what you saw at night, your fellow wolves).
 - **The i button** (top right) explains what to do right now, and why: the screens themselves stay bare.
 - **A round starts with only your card** (a new Reveal phase): slide to look, then Continue. The night begins once
   every player has; bots are ready on their own, and the host can start without anyone who's slow.

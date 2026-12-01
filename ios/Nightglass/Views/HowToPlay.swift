@@ -19,7 +19,7 @@ struct HowToPlay: View {
                 "Everyone plays on their own phone. One person starts a room; the others join with its code.",
                 "A TV or laptop can show the table for everyone: the host sets it up in the lobby (web app).",
                 "The line at the top tells you what's happening. Your choices are in the tray at the bottom.",
-                "Slide the tray up for your card, every role in the game, and settings. Keep your card to yourself.",
+                "Slide the bar up for your card, what you know (?), every role in the game, and settings. Keep your card to yourself.",
             ])
 
             section("One night", steps: [

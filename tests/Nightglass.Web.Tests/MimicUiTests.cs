@@ -140,12 +140,15 @@ public class DayVoteResultsUiTests
         slider.PointerDown(new() { ClientX = 0, PointerId = 1 });
         slider.PointerMove(new() { ClientX = 500, PointerId = 1 });
         Assert.Contains("Seer", cut.Find(".role-card .front").TextContent);
-        Assert.Equal(["You were dealt the Seer.", "P1's card: Werewolf."],
-            cut.FindAll(".knowledge li").Select(l => l.TextContent.Trim()));
 
         slider.PointerUp(new() { ClientX = 500, PointerId = 1 });
         Assert.Empty(cut.Find(".role-card .front").TextContent.Trim());
+
+        // What you know is behind the ? button.
         Assert.Empty(cut.FindAll(".knowledge li"));
+        cut.Find("button.tray-icon[aria-label=\"What you know\"]").Click();
+        Assert.Equal(["You were dealt the Seer.", "P1's card: Werewolf."],
+            cut.FindAll(".knowledge li").Select(l => l.TextContent.Trim()));
     }
 
     [Fact]

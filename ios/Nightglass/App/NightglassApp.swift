@@ -77,7 +77,7 @@ struct GameScreen: View {
 
                     Spacer(minLength: 12)
 
-                    tray(maxHeight: root.size.height * (open ? 0.86 : 0.46))
+                    tray(maxHeight: root.size.height * (open || cardFirst ? 0.86 : 0.46))
                         .background(GeometryReader { g in Color.clear.preference(key: TrayHeight.self, value: g.size.height) })
                 }
 
@@ -106,6 +106,7 @@ struct GameScreen: View {
             case .roles: RolesSheet(view: view)
             case .settings: SettingsSheet(view: view).environmentObject(client)
             case .info: InfoSheet(view: view, cardFirst: cardFirst)
+            case .known: KnownSheet(view: view)
             }
         }
         .animation(.easeInOut(duration: 0.3), value: open)
@@ -118,7 +119,7 @@ struct GameScreen: View {
                 VStack(spacing: 16) {
                     if cardFirst {
                         // A new round starts with only your card; the night begins once everyone has tapped Continue.
-                        if let role = view.startingRole { RoleCard(role: role) }
+                        if let role = view.startingRole { RoleCard(role: role, large: true) }
                         if view.youAreReady == true {
                             Text("\(view.readyCount ?? 0) / \(view.seatNames.count)")
                                 .foregroundStyle(Color.textDim).frame(maxWidth: .infinity)

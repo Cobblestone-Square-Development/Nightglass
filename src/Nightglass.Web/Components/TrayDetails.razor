@@ -1,5 +1,5 @@
-@* The tray's upper part, shown when it's slid up: your card (slide to peek) and what you know, or the lobby's setup,
-   or the review at the end. The Roles and Settings icons sit under it (RoomPage). *@
+@* The tray's upper part, shown when it's slid up: your card (slide to peek), or the lobby's setup, or the review at the
+   end. The Roles, What you know (?) and Settings icons sit under it (RoomPage). *@
 @switch (View.Phase)
 {
     case RoomPhase.Lobby:
@@ -14,20 +14,8 @@
     default:
         @if (View.StartingRole is { } role)
         {
-            var lines = View.Classic is null
-                ? View.Knowledge.Select(e => Text.Describe(e, View.SeatNames, View.YourSeat)).OfType<string>().ToList()
-                : View.Classic.FellowWolves is { Count: > 0 } pack ? [$"Your pack: {Text.List(pack.Select(s => View.SeatNames[s]))}."] : [];
-            <RoleReveal Role="role" Hint="Slide to see your card">
-                @if (lines.Count > 0)
-                {
-                    <ul class="knowledge">
-                        @foreach (var line in lines)
-                        {
-                            <li class="fresh">@line</li>
-                        }
-                    </ul>
-                }
-            </RoleReveal>
+            @* What you've learned is behind the ? button, under the card. *@
+            <RoleReveal Role="role" Hint="Slide to see your card" />
         }
         break;
 }

@@ -4,7 +4,7 @@
 import SwiftUI
 
 enum TraySheet: String, Identifiable {
-    case roles, settings, info
+    case roles, settings, info, known
     var id: String { rawValue }
 }
 
@@ -22,29 +22,19 @@ struct TrayDetails: View {
             case .results:
                 ResultsView(view: view, details: true)
             default:
-                if let role = view.startingRole {
-                    RoleCard(role: role) {
-                        if !lines.isEmpty {
-                            Panel { ForEach(lines, id: \.self) { Text($0).foregroundStyle(Color.moon) } }
-                        }
-                    }
-                }
+                // What you've learned is behind the ? button, under the card.
+                if let role = view.startingRole { RoleCard(role: role) }
             }
 
             HStack(spacing: 28) {
                 icon("rectangle.on.rectangle.angled", "Roles") { open(.roles) }
+                if view.yourSeat != nil, view.phase != .lobby {
+                    icon("questionmark", "What you know") { open(.known) }
+                }
                 icon("gearshape", "Settings") { open(.settings) }
             }
             .frame(maxWidth: .infinity)
         }
-    }
-
-    private var lines: [String] {
-        if let c = view.classic {
-            guard let pack = c.fellowWolves, !pack.isEmpty else { return [] }
-            return ["Your pack: \(Words.list(pack.map { view.seatNames[safe: $0] ?? "?" }))."]
-        }
-        return view.knowledge.compactMap { Words.describe($0.event, names: view.seatNames, me: view.yourSeat) }
     }
 
     private func icon(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
@@ -244,7 +234,7 @@ struct InfoSheet: View {
             return lines
         case .day:
             return ["Talk it over: claim, bluff, accuse. Cards may have moved in the night, so you might not be what you were dealt.",
-                    "Your team is the card you have now. Slide the tray up to check the card you were dealt and what you saw.",
+                    "Your team is the card you have now. Slide the bar up to check the card you were dealt; tap ? for what you saw.",
                     "The vote starts when the clock runs out, or when the host starts it."]
         case .voting:
             return ["Pick a player, or No one, and lock it. You can't change a locked vote.",
@@ -253,5 +243,32 @@ struct InfoSheet: View {
         default:
             return ["Slide the tray up for everyone's cards.", "The host can deal again or change the roles."]
         }
+    }
+}
+
+/// The ? button: everything you know so far (your card as dealt, what you saw at night, your pack). Mirrors KnownSheet.razor.
+struct KnownSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let view: PlayerView
+
+    var body: some View {
+        let lines = view.knowledge.compactMap { Words.describe($0.event, names: view.seatNames, me: view.yourSeat) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("What you know").font(.serif(28)).foregroundStyle(Color.moon)
+                if lines.isEmpty {
+                    Text("Nothing yet.").foregroundStyle(Color.textDim)
+                }
+                ForEach(lines, id: \.self) { line in
+                    Text(line).font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.moon)
+                        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.village.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                }
+                Button("Done") { dismiss() }.buttonStyle(QuietButton()).padding(.top, 6)
+            }
+            .padding(20)
+        }
+        .background(Color.ink1)
+        .presentationDetents([.medium, .large])
     }
 }

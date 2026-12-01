@@ -1,0 +1,29 @@
+@* The ? button: everything you know so far (your card as dealt, what you saw at night, your pack). Only on your phone. *@
+<div class="sheet-backdrop" @onclick="OnClose"></div>
+<div class="sheet" role="dialog" aria-label="What you know">
+    <div class="grab"></div>
+    <div class="stack" style="gap:14px">
+        <h2>What you know</h2>
+        @if (Lines.Count == 0)
+        {
+            <p class="dim">Nothing yet.</p>
+        }
+        else
+        {
+            <ul class="knowledge">
+                @foreach (var line in Lines)
+                {
+                    <li class="fresh">@line</li>
+                }
+            </ul>
+        }
+        <button class="btn btn-block" @onclick="OnClose">Done</button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private List<string> Lines => View.Knowledge.Select(e => Text.Describe(e, View.SeatNames, View.YourSeat)).OfType<string>().ToList();
+}

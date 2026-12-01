@@ -6,11 +6,14 @@ struct RoleCard<Extra: View>: View {
     let role: RoleId
     let hint: String
     let extra: Extra
+    /// The deal: a big card, the same size face down and face up.
+    var large = false
     @State private var showing = false
 
-    init(role: RoleId, hint: String = "Hold to see your card", @ViewBuilder extra: () -> Extra) {
+    init(role: RoleId, hint: String = "Hold to see your card", large: Bool = false, @ViewBuilder extra: () -> Extra) {
         self.role = role
         self.hint = hint
+        self.large = large
         self.extra = extra()
     }
 
@@ -22,7 +25,7 @@ struct RoleCard<Extra: View>: View {
                     .overlay(RoundedRectangle(cornerRadius: 18).stroke(showing ? Color.team(role.team) : Color.line, lineWidth: showing ? 2 : 1))
                 if showing {
                     VStack(spacing: 4) {
-                        RoleModel(role: role).frame(height: 150)
+                        RoleModel(role: role).frame(height: large ? 230 : 150)
                         Eyebrow(teamName, color: Color.team(role.team))
                         Text(role.name).font(.serif(30)).foregroundStyle(Color.moon)
                         Text(role.summary).font(.system(size: 15)).foregroundStyle(Color.textDim).multilineTextAlignment(.center)
@@ -37,7 +40,7 @@ struct RoleCard<Extra: View>: View {
                     .padding(16)
                 }
             }
-            .frame(height: showing ? 290 : 120)
+            .frame(height: large ? 440 : showing ? 290 : 120)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { _ in if !showing { withAnimation(.easeOut(duration: 0.15)) { showing = true } } }
@@ -60,7 +63,7 @@ struct RoleCard<Extra: View>: View {
 }
 
 extension RoleCard where Extra == EmptyView {
-    init(role: RoleId, hint: String = "Hold to see your card") {
-        self.init(role: role, hint: hint, extra: { EmptyView() })
+    init(role: RoleId, hint: String = "Hold to see your card", large: Bool = false) {
+        self.init(role: role, hint: hint, large: large, extra: { EmptyView() })
     }
 }
