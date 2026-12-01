@@ -66,7 +66,7 @@ function hud(v) {
       break;
     case 'Voting':
       text(el.eyebrow, 'Vote');
-      text(el.sub, `${v.lockedCount} of ${n} locked in`);
+      text(el.sub, 'Waiting for votes');
       break;
     case 'Results':
       text(el.eyebrow, 'Dawn');
@@ -96,7 +96,7 @@ function classicHud(v) {
       break;
     case 'Voting':
       text(el.eyebrow, c.voteRound === 2 ? `Revote: ${c.candidates.map(name).join(' or ')}` : `Vote · day ${c.day}`);
-      text(el.sub, `${v.lockedCount} of ${c.alive.length} locked in`);
+      text(el.sub, 'Waiting for votes');
       break;
     case 'Results':
       text(el.eyebrow, 'The end');

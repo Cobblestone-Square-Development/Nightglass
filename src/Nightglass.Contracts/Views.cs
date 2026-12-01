@@ -39,9 +39,12 @@ public sealed record ResultInfo(
     IReadOnlyList<IReadOnlyList<GameEvent>> KnewBySeat,
     IReadOnlyList<PlayerDied> Deaths,
     IReadOnlyList<PlayerSaved> Saves,
-    /// <summary>What happened in the night, one line per action, in order (one-night games; the same captions as the
-    /// replay). For phones that don't build the replay themselves.</summary>
-    IReadOnlyList<string>? Story = null);
+    /// <summary>What happened, as headed lists of plain lines: the deal, each night turn (with where moved cards went),
+    /// the vote and the end (one-night games). Lines starting with "→" are notes on the line before.</summary>
+    IReadOnlyList<StorySection>? Story = null);
+
+/// <summary>One part of What happened: a heading ("The deal", "Turn 2 · Seer", "The vote") and its lines.</summary>
+public sealed record StorySection(string Heading, IReadOnlyList<string> Lines);
 
 /// <summary>The choosing Werewolf's confirmed victim (only ever sent to Werewolves).</summary>
 public sealed record WolfPick(int Seat, int Target);
@@ -62,7 +65,8 @@ public sealed record ClassicInfo(
     IReadOnlyList<int>? FellowWolves = null,
     IReadOnlyList<WolfPick>? WolfPicks = null,
     string? Question = null,    // your own question tonight (none for a Werewolf)
-    int? WolfChooser = null);   // the Werewolf who chooses tonight's victim (sent to Werewolves only)
+    int? WolfChooser = null,    // the Werewolf who chooses tonight's victim (sent to Werewolves only)
+    ClassicVote? LastVote = null);   // the latest finished vote, for the tally (public)
 
 /// <summary>Everything one phone may know, pushed after every change. Never contains other players' secrets.</summary>
 public sealed record PlayerView(

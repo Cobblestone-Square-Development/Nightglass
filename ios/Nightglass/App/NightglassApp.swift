@@ -55,6 +55,9 @@ struct GameScreen: View {
     @State private var open = false
     @State private var sheet: MenuSheet?
     @State private var story = false
+    /// The build-up after a vote, and which vote it was for (so it plays once).
+    @State private var beats: [RevealBeat]?
+    @State private var revealed: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -110,9 +113,15 @@ struct GameScreen: View {
         // Every phase starts with the tray closed, showing only what to pick.
         .onChange(of: "\(view.round):\(view.phase.rawValue)") { _, _ in
             open = false
-            // The end of a one-night game: the story of the night opens by itself.
-            if view.phase == .results, view.classic == nil, view.result != nil { sheet = nil; story = true }
-            else if sheet == .known { sheet = nil }
+            if sheet == .known { sheet = nil }
+        }
+        // After a vote: the build-up over the whole screen, then back to the table.
+        .onChange(of: revealKey, initial: true) { _, key in startReveal(key) }
+        .overlay {
+            if let beats {
+                RevealView(beats: beats) { withAnimation { self.beats = nil } }
+                    .transition(.opacity)
+            }
         }
         .sheet(item: $sheet) { which in
             switch which {
@@ -229,6 +238,28 @@ struct GameScreen: View {
     /// A dealt game starts with only your card (RoomPhase.Reveal) until everyone has tapped Continue.
     private var cardFirst: Bool {
         view.phase == .reveal && view.yourSeat != nil && view.startingRole != nil
+    }
+
+    /// Once per vote: the end of a game, and in classic each day's vote (or the revote).
+    private var revealKey: String? {
+        if view.phase == .results, view.result != nil { return "end:\(view.round)" }
+        if let c = view.classic, let lv = c.lastVote,
+           (view.phase == .night && lv.day == c.day - 1) || (view.phase == .voting && c.voteRound == 2 && lv.day == c.day) {
+            return "vote:\(view.round):\(lv.day):\(lv.round)"
+        }
+        return nil
+    }
+
+    private func startReveal(_ key: String?) {
+        guard let key, key != revealed else { return }
+        revealed = key
+        sheet = nil
+        story = false
+        if key.hasPrefix("end:"), let r = view.result {
+            beats = Reveal.forResult(r, names: view.seatNames, classic: view.classic)
+        } else if let lv = view.classic?.lastVote {
+            beats = Reveal.forClassicVote(lv, names: view.seatNames)
+        }
     }
 
     /// Something for you to do right now: your night action, your question or kill, or your vote.

@@ -745,7 +745,7 @@ public sealed class Room
 
     /// <summary>The public part of a classic game's state.</summary>
     private static ClassicInfo ClassicNow(ClassicGame game) => new(
-        game.Day, game.VoteRound, game.Living, game.Candidates, game.Deaths, game.Dawns);
+        game.Day, game.VoteRound, game.Living, game.Candidates, game.Deaths, game.Dawns, LastVote: game.VoteLog.LastOrDefault());
 
     private TableView BuildTableView()
     {
@@ -815,9 +815,8 @@ public sealed class Room
             Enumerable.Range(0, _game.PlayerCount).Select(s => Review.WhatTheyKnew(_game, s)).ToList(),
             _game.Events.OfType<PlayerDied>().ToList(),
             _game.Events.OfType<PlayerSaved>().ToList());
-        // The night, one line per action (the replay's captions, without its opening deal and closing dawn).
-        var beats = Nightglass.Web.Services.Replay.Build(result, _game.Setup.Players);
-        return result with { Story = beats.Skip(1).Take(beats.Count - 2).Select(b => b.Line).ToList() };
+        // What happened, in plain lines, for phones that don't build it themselves (the iOS app).
+        return result with { Story = Nightglass.Web.Services.Story.Build(result, _game.Setup.Players) };
     }
 
     // ── Internals ────────────────────────────────────────────────────────

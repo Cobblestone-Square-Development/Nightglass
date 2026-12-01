@@ -481,13 +481,16 @@ struct PartySheet: View {
 
 // MARK: - What happened
 
-/// The end of a one-night game: the whole night, step by step, full screen. Opens by itself; the bar has a button
-/// to bring it back.
+/// What happened: the whole game in plain bullet points, appearing one after another: the deal, each turn of the
+/// night (and where moved cards went), the vote, and the end. Opened from the bar after the results.
 struct StorySheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let view: PlayerView
+    @State private var shown = 0
 
     var body: some View {
+        let items = rows
         VStack(spacing: 0) {
             HStack {
                 SheetTitle("What happened")
@@ -498,43 +501,57 @@ struct StorySheet: View {
                 }
                 .accessibilityLabel("Close")
             }
-            .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 10)
+            .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 6)
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    if let r = view.result {
-                        step(1, "The deal", "Everyone gets a card. Three go to the center.")
-                        ForEach(Array((r.story ?? []).enumerated()), id: \.offset) { i, line in
-                            step(i + 2, nil, line)
+                VStack(alignment: .leading, spacing: 7) {
+                    ForEach(Array(items.enumerated()), id: \.offset) { i, row in
+                        Group {
+                            switch row {
+                            case .heading(let text):
+                                Text(text.uppercased()).font(.system(size: 12, weight: .bold)).tracking(1)
+                                    .foregroundStyle(Color.textFaint).padding(.top, 14)
+                            case .line(let text):
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Text("•").foregroundStyle(Color.textFaint)
+                                    Text(text).foregroundStyle(Color.text).fixedSize(horizontal: false, vertical: true)
+                                }
+                            case .note(let text):
+                                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                    Text("→").foregroundStyle(Color.textFaint)
+                                    Text(text).font(.subheadline).foregroundStyle(Color.moon).fixedSize(horizontal: false, vertical: true)
+                                }
+                                .padding(.leading, 14)
+                            }
                         }
-                        let fates = Words.fates(r, names: view.seatNames)
-                        step((r.story?.count ?? 0) + 2, "Dawn",
-                             (fates.isEmpty ? "Nobody died." : fates.joined(separator: ". ") + ".") + " " + Words.winners(r.outcome))
+                        .opacity(i < shown ? 1 : 0)
+                        .offset(y: i < shown ? 0 : 6)
                     }
                 }
+                .frame(maxWidth: 640, alignment: .leading)
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
             }
         }
         .background(Color.ink0.ignoresSafeArea())
+        .task {
+            // One line after another.
+            if reduceMotion { shown = items.count; return }
+            for i in 1...max(1, items.count) {
+                try? await Task.sleep(for: .milliseconds(220))
+                withAnimation(.easeOut(duration: 0.35)) { shown = i }
+            }
+        }
     }
 
-    private func step(_ n: Int, _ heading: String?, _ line: String) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Text("\(n)").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.textDim)
-                .frame(width: 26, height: 26).background(Color.ink3, in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                if let heading {
-                    Text(heading.uppercased()).font(.system(size: 11, weight: .bold)).tracking(0.6).foregroundStyle(Color.textFaint)
-                }
-                Text(line).foregroundStyle(Color.text).fixedSize(horizontal: false, vertical: true)
+    private enum Row { case heading(String), line(String), note(String) }
+
+    private var rows: [Row] {
+        (view.result?.story ?? []).flatMap { section -> [Row] in
+            [.heading(section.heading)] + section.lines.map { line in
+                line.hasPrefix("→") ? .note(String(line.dropFirst()).trimmingCharacters(in: .whitespaces)) : .line(line)
             }
-            Spacer(minLength: 0)
         }
-        .padding(12)
-        .background(Color.ink1, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.line))
     }
 }

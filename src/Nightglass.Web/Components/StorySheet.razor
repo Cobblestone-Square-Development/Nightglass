@@ -1,14 +1,25 @@
-@* What happened: the whole night, step by step, full screen. The cards slide on the board as they moved, and every
-   step is listed in order underneath (tap one to jump to it). Opens by itself when a one-night game ends. *@
-@if (View.Result is { } result)
+@* What happened: the whole game in plain bullet points, appearing one after another: the deal, each turn of the
+   night (and where moved cards went), the vote, and the end. *@
+@if (View.Result is { Story: { Count: > 0 } sections })
 {
+    var n = 0;
     <div class="story-screen" role="dialog" aria-label="What happened">
         <header class="story-top">
             <h2>What happened</h2>
             <button class="icon-btn story-close" aria-label="Close" @onclick="OnClose">✕</button>
         </header>
         <div class="story-body">
-            <NightReplay Result="result" Names="View.SeatNames" Autoplay List BeatMs="2600" />
+            @foreach (var part in sections)
+            {
+                <h4 class="story-head" style="--delay:@Delay(n++)">@part.Heading</h4>
+                <ul class="story-lines">
+                    @foreach (var line in part.Lines)
+                    {
+                        var note = line.StartsWith('→');
+                        <li class="@(note ? "story-note" : "")" style="--delay:@Delay(n++)">@(note ? line[1..].Trim() : line)</li>
+                    }
+                </ul>
+            }
         </div>
     </div>
 }
@@ -16,4 +27,6 @@
 @code {
     [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
     [Parameter] public EventCallback OnClose { get; set; }
+
+    private static string Delay(int i) => (0.15 + i * 0.22).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "s";
 }

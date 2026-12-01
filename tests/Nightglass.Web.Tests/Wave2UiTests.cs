@@ -154,8 +154,10 @@ public class Wave2UiTests
         using var t = BoundGame(4, 3, 3, 4, 3);
         var cut = t.Render();
         Assert.Equal("P3 is voted out. P2 is bound to P3 and dies with them.", cut.Find(".result-fates").TextContent.Trim());
-        Assert.NotEmpty(cut.FindAll(".story-screen .replay-list li"));    // What happened opens by itself, step by step
-        Assert.Contains("P3 is voted out.", cut.FindAll(".replay-list-line").Last().TextContent);
+        Assert.Equal("The vote is over", cut.Find(".reveal-show h2").TextContent.Trim());   // the build-up plays first
+        var vote = t.View.Result!.Story!.Single(sec => sec.Heading == "The vote").Lines;
+        Assert.Contains("P3 is voted out.", vote);
+        Assert.Contains("P2 is bound to P3 and dies with them.", vote);
 
         using var saved = BoundGame(2, 3, 3, 2, 3);
         var cut2 = saved.Render();
@@ -216,8 +218,8 @@ public class Wave2UiTests
         t.ToDay();
         Assert.Null(t.Room.StartVotingNow(t.Host));
         t.Advance(20);
-        var cut = t.Render();
-        Assert.NotNull(cut.Find(".story-screen"));          // What happened opens by itself at the end
+        // The sliding-card replay (on the TV's table screen).
+        var cut = t.Render<NightReplay>(ps => ps.Add(p => p.Result, t.View.Result!).Add(p => p.Names, t.View.SeatNames));
 
         string Line() => cut.Find(".replay-line").TextContent.Trim();
         for (var i = 0; i < 20 && !Line().Contains("bound"); i++)

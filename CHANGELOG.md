@@ -31,6 +31,14 @@ that section into the next version.
 
 ### Changed
 
+- **The result builds up after the vote** (web and iOS): "The vote is over", then who the players voted to kill
+  with the tally (who voted for whom), then each dead player's card turned over ("Cleo was…" → Werewolf, with what
+  they were dealt if it changed), any Hunter or Matchmaker deaths and Protector saves, then who won. Then back to
+  the table. Tap to move on a beat, or Skip. In classic, each day's vote gets the tally and who's out (cards stay
+  hidden), or the revote; the end of the game turns the last card over.
+- **What happened is plain bullet points**, appearing one by one: the deal, each turn of the night (with where any
+  moved card ended up), the vote, and the end. It opens from the bar after the build-up. The server sends it as
+  `ResultInfo.Story` (headed sections) and classic votes as `ClassicInfo.LastVote`.
 - **☰ menu instead of the i button** (web and iOS): How to play (plain steps for both games, with what to do right
   now), Roles (team, what it does, how it wins), Night order (numbered; the role awake now is marked) and Party
   (players, invite, host controls, leave). Home has the same menu with How to play and All roles.
@@ -40,8 +48,6 @@ that section into the next version.
   Werewolves see who's choosing and who they chose.
 - **"Waiting for other players"** replaces every count like "4 / 5".
 - **Lobby**: only the host sees why the game can't start, behind a red ! next to Deal.
-- **What happened** opens full screen at the end of a one-night game: every step of the night, in order (on the
-  web with the cards sliding on the board). The bar keeps only who died and the host's buttons.
 - **The end of a one-night game says what happened**: the bar lists the night, one numbered line per action
   ("Elif (Seer) looked at Ada's card: Night Watch."), then who died and how ("Cleo is voted out."). The full
   review is still a slide up. The server sends the lines as `ResultInfo.Story`.

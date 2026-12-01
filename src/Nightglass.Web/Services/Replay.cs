@@ -56,10 +56,10 @@ public static class Replay
         return steps;
     }
 
-    private sealed record Beat(string Line, IReadOnlySet<SlotRef> Looked, IReadOnlySet<SlotRef> Moved, int Actor);
+    internal sealed record Beat(string Line, IReadOnlySet<SlotRef> Looked, IReadOnlySet<SlotRef> Moved, int Actor);
 
     /// <summary>Third-person caption text for the review (on-screen text only, no audio) (everything is visible once the game is over).</summary>
-    private static Beat? Caption(GameEvent e, IReadOnlyList<string> names, IReadOnlyList<RoleId> starting, IReadOnlyList<int> pack)
+    internal static Beat? Caption(GameEvent e, IReadOnlyList<string> names, IReadOnlyList<RoleId> starting, IReadOnlyList<int> pack)
     {
         string Who(int seat, RoleId actingAs) =>
             starting[seat] == RoleId.Mimic && actingAs != RoleId.Mimic

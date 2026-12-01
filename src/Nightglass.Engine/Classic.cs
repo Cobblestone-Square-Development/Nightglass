@@ -93,6 +93,12 @@ public static class ClassicQuestions
 /// <summary>A death in a classic game. Roles stay hidden until the game ends.</summary>
 public sealed record ClassicDeath(int Seat, int Day, bool ByVote);
 
+/// <summary>
+/// A finished vote: everyone's vote (by seat; Abstain for the dead), who was voted out, or the tied players who go
+/// to a revote. Public: the phones show the tally once the vote closes.
+/// </summary>
+public sealed record ClassicVote(int Day, int Round, IReadOnlyList<VoteChoice> Votes, int? Out, IReadOnlyList<int> Tied);
+
 /// <summary>Someone answers their night question by naming a player (everyone alive but the Werewolves).</summary>
 public sealed record NameSuspect(int Seat, int Target) : PlayerCommand(Seat);
 
@@ -112,6 +118,7 @@ public sealed class ClassicGame
     private readonly Dictionary<int, int> _suspects = new();
     private readonly List<ClassicDeath> _deaths = [];
     private readonly List<ClassicDawn> _dawns = [];
+    private readonly List<ClassicVote> _voteLog = [];
     private VoteChoice[] _votes;
     private bool[] _locked;
     private readonly VoteChoice[] _lastVote;
@@ -131,6 +138,8 @@ public sealed class ClassicGame
     public IReadOnlyList<GameEvent> Events => _events;
     public IReadOnlyList<ClassicDeath> Deaths => _deaths;
     public IReadOnlyList<ClassicDawn> Dawns => _dawns;
+    /// <summary>Every vote so far, in order (a revote is its own entry).</summary>
+    public IReadOnlyList<ClassicVote> VoteLog => _voteLog;
     public IReadOnlyList<RoleId> NightPlan { get; } = [RoleId.Werewolf];
     public int StepIndex => 0;
     public RoleId? CurrentStepRole => Phase == Phase.Night ? RoleId.Werewolf : null;
@@ -345,12 +354,19 @@ public sealed class ClassicGame
         var top = counts.Count == 0 ? 0 : counts.Max(x => x.N);
         var leaders = counts.Where(x => x.N == top).Select(x => x.Seat).OrderBy(s => s).ToList();
 
-        if (top == 0 || noOne >= top) return NextNight();
+        var votes = _votes.ToArray();
+        if (top == 0 || noOne >= top)
+        {
+            _voteLog.Add(new ClassicVote(Day, VoteRound, votes, null, []));
+            return NextNight();
+        }
         if (leaders.Count == 1)
         {
+            _voteLog.Add(new ClassicVote(Day, VoteRound, votes, leaders[0], []));
             Kill(leaders[0], byVote: true);
             return CheckEnd() ? null : NextNight();
         }
+        _voteLog.Add(new ClassicVote(Day, VoteRound, votes, null, VoteRound == 1 ? leaders : []));
         return VoteRound == 1 ? OpenVote(leaders, 2) : NextNight();
     }
 

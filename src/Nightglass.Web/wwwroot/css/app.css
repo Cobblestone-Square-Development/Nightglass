@@ -800,16 +800,55 @@ body.table-ready .table-loading { opacity: 0; pointer-events: none; }
 .story-top { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px 10px; }
 .story-top h2 { font-size: 1.5rem; }
 .story-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; max-width: 640px; width: 100%; margin: 0 auto; }
-.story-body .replay { gap: 12px; }
-.replay-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
-.replay-list button {
-  display: grid; grid-template-columns: 26px 1fr; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; cursor: pointer;
-  border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--ink-1); color: var(--text); font: inherit;
-}
-.replay-list li.now button { border-color: var(--moon); background: rgba(243, 236, 214, 0.07); }
-.replay-list li.past button { opacity: 0.7; }
-.replay-list-n { width: 26px; height: 26px; border-radius: 50%; background: var(--ink-3); display: grid; place-items: center; font-size: 0.78rem; font-weight: 700; color: var(--text-dim); }
-.replay-list-head { display: block; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); font-weight: 700; }
-.replay-list-line { display: block; line-height: 1.4; margin-top: 2px; }
 .result-bar { gap: 10px; }
 .result-fates { margin: 0; text-align: center; font-weight: 600; color: var(--moon); }
+
+/* The build-up after a vote: one beat at a time over the whole screen. */
+.reveal-show {
+  position: fixed; inset: 0; z-index: 55; display: grid; place-items: center; text-align: center; cursor: pointer;
+  padding: max(env(safe-area-inset-top), 24px) 24px max(env(safe-area-inset-bottom), 24px);
+  background: rgba(5, 6, 12, 0.84); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); animation: fade .4s;
+}
+.reveal-skip {
+  position: absolute; top: max(env(safe-area-inset-top), 14px); right: 16px; background: none; border: 0; cursor: pointer;
+  color: var(--text-faint); font: inherit; font-size: 0.9rem; padding: 8px;
+}
+.reveal-beat { display: grid; justify-items: center; gap: 18px; max-width: 420px; animation: beat-in .5s var(--ease) both; }
+@keyframes beat-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+.reveal-beat h2 { font-size: clamp(1.9rem, 7vw, 2.6rem); line-height: 1.15; }
+.reveal-sub { margin: 0; color: var(--text-dim); font-size: 1rem; line-height: 1.45; animation: beat-in .5s var(--ease) both; }
+.reveal-tally { width: min(300px, 80vw); display: grid; gap: 12px; text-align: left; }
+.tally-row { display: grid; grid-template-columns: 70px 1fr 22px; align-items: center; gap: 4px 10px; opacity: 0; animation: beat-in .4s var(--ease) var(--delay) forwards; }
+.tally-name { font-weight: 600; }
+.tally-bar { height: 12px; border-radius: 6px; background: var(--ink-3); overflow: hidden; }
+.tally-bar i { display: block; height: 100%; width: 0; border-radius: 6px; background: var(--moon); animation: grow .7s var(--ease) var(--delay) forwards; }
+@keyframes grow { to { width: var(--w); } }
+.tally-n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.tally-voters { grid-column: 2 / 4; color: var(--text-faint); font-size: 0.8rem; }
+.tally-row.top .tally-name, .tally-row.top .tally-n { color: var(--wolves); }
+.tally-row.top .tally-bar i { background: var(--wolves); }
+.reveal-card { width: 170px; height: 238px; perspective: 900px; }
+.reveal-card-in { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .9s cubic-bezier(.3, .7, .2, 1); }
+.reveal-card.flipped .reveal-card-in { transform: rotateY(180deg); }
+.reveal-card-back, .reveal-card-face {
+  position: absolute; inset: 0; border-radius: 18px; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  border: 1px solid var(--line-strong); display: grid; place-content: center; justify-items: center; gap: 12px;
+}
+.reveal-card-back { background: repeating-linear-gradient(45deg, var(--ink-3) 0 9px, var(--ink-2) 9px 18px); }
+.reveal-card-face { transform: rotateY(180deg); background: linear-gradient(160deg, var(--team-soft), var(--ink-1)); border-color: var(--team); color: var(--team); }
+.reveal-card-face strong { font-family: var(--serif); font-size: 1.6rem; }
+.reveal-card-face svg { width: 56px; height: 56px; }
+.reveal-win h2 { color: var(--team); font-size: clamp(2.2rem, 9vw, 3rem); }
+@media (prefers-reduced-motion: reduce) { .reveal-card-in { transition: none; } .tally-bar i { animation-duration: .01s; } }
+
+/* What happened: plain bullets, appearing one after another. */
+.story-body { padding-bottom: 24px; }
+.story-head {
+  margin: 18px 0 6px; font-size: 0.72rem; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-faint); font-weight: 700;
+  opacity: 0; animation: beat-in .4s var(--ease) var(--delay) forwards;
+}
+.story-lines { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.story-lines li { line-height: 1.45; opacity: 0; animation: beat-in .4s var(--ease) var(--delay) forwards; }
+.story-lines li.story-note { list-style: none; margin-left: -0.2em; color: var(--moon); font-size: 0.92rem; }
+.story-lines li.story-note::before { content: "→ "; color: var(--text-faint); }
+@media (prefers-reduced-motion: reduce) { .story-head, .story-lines li, .tally-row, .reveal-beat { animation: none; opacity: 1; } }

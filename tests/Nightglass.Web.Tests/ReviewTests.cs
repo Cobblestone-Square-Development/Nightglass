@@ -1,6 +1,7 @@
 using Bunit;
 using Nightglass.Contracts;
 using Nightglass.Engine;
+using Nightglass.Web.Components;
 using Nightglass.Web.Services;
 using static Nightglass.Engine.RoleId;
 
@@ -105,12 +106,29 @@ public class ReviewTests
     }
 
     [Fact]
-    public void What_happened_steps_through_the_night_and_cards_slide()
+    public void What_happened_lists_the_deal_each_turn_where_cards_went_and_the_vote()
     {
         var (t, _) = SeerAndMeddlerGame();
         using var __ = t;
-        var cut = t.Render();
-        Assert.NotNull(cut.Find(".story-screen"));          // What happened opens by itself at the end
+        var story = t.View.Result!.Story!;
+        Assert.Equal("The deal", story[0].Heading);
+        Assert.Equal(t.View.SeatNames.Count + 1, story[0].Lines.Count);      // everyone, then the center
+        Assert.StartsWith("In the center: ", story[0].Lines[^1]);
+        var meddler = story.Single(sec => sec.Heading.EndsWith("· Meddler"));
+        Assert.StartsWith("Turn ", meddler.Heading);
+        Assert.Equal("P2 (Meddler) swapped P1's card and P3's card.", meddler.Lines[0]);
+        Assert.Equal(2, meddler.Lines.Count(l => l.StartsWith("→ ") && l.Contains(" now has the ")));
+        Assert.Equal(["The vote", "The end"], story.TakeLast(2).Select(sec => sec.Heading));
+        Assert.Equal("The village wins.", story[^1].Lines.Single());
+    }
+
+    [Fact]
+    public void Replay_steps_through_the_night_and_cards_slide()
+    {
+        var (t, _) = SeerAndMeddlerGame();
+        using var __ = t;
+        // The sliding-card replay (on the TV's table screen).
+        var cut = t.Render<NightReplay>(ps => ps.Add(p => p.Result, t.View.Result!).Add(p => p.Names, t.View.SeatNames));
 
         Assert.Equal("Everyone gets a card. Three go to the center.", cut.Find(".replay-line").TextContent.Trim());
         string WolfLeft() => cut.FindAll(".replay-card").Single(c => c.TextContent.Contains("Werewolf")).GetAttribute("style")!;

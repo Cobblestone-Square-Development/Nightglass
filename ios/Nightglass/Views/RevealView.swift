@@ -1,0 +1,292 @@
+// The build-up after a vote, over the whole screen: one beat at a time (the vote is over → the tally → each card
+// turned over → who won), then back to the table. Tap to move on a beat; Skip ends it.
+// Mirrors RevealShow.razor and Services/Reveal.cs in the web app.
+
+import SwiftUI
+
+struct TallyRow: Hashable {
+    var label: String
+    var count: Int
+    var voters: String
+    var top: Bool
+}
+
+enum RevealBeat: Hashable {
+    case title(String, sub: String? = nil)
+    case tally(String, rows: [TallyRow])
+    case card(name: String, role: RoleId, sub: String?)
+    case win(String, names: String?, team: Team)
+
+    var seconds: Double {
+        switch self {
+        case .title: return 2.4
+        case .tally: return 3.6
+        case .card: return 3.8
+        case .win: return 3.2
+        }
+    }
+}
+
+enum Reveal {
+    /// The end of a game: the last vote (or the last night's kill), each death with its card, then who won.
+    static func forResult(_ r: ResultInfo, names: [String], classic: ClassicInfo?) -> [RevealBeat] {
+        func n(_ s: Int) -> String { names[safe: s] ?? "Someone" }
+        var beats: [RevealBeat] = []
+        if let c = classic {
+            let last = c.deaths.last
+            if let last, !last.byVote {
+                beats.append(.title("The night is over"))
+                beats.append(.title("The Werewolves killed \(n(last.seat))"))
+                beats.append(card(r, seat: last.seat, names: names, oneNight: false))
+            } else {
+                beats.append(.title("The vote is over"))
+                if let v = c.lastVote { beats.append(tally(v.votes, top: v.out.map { [$0] } ?? [], names: names)) }
+                if let last, last.byVote, c.lastVote?.out == last.seat {
+                    beats.append(card(r, seat: last.seat, names: names, oneNight: false))
+                }
+            }
+        } else {
+            let voted = r.deaths.filter { $0.cause == .vote }.map(\.seat)
+            beats.append(.title("The vote is over"))
+            beats.append(tally(r.table.map(\.vote), top: voted, names: names))
+            // Deaths and saves in the order they happened.
+            enum Fate { case died(PlayerDied), saved(PlayerSaved) }
+            let fates = (r.deaths.map { ($0.sequence, Fate.died($0)) } + (r.saves ?? []).map { ($0.sequence, Fate.saved($0)) })
+                .sorted { $0.0 < $1.0 }.map(\.1)
+            for fate in fates {
+                switch fate {
+                case .died(let d) where d.cause == .vote:
+                    beats.append(card(r, seat: d.seat, names: names, oneNight: true))
+                case .died(let d):
+                    let how: String
+                    switch (d.cause, d.causedBy) {
+                    case (.hunter, let by?): how = "\(n(d.seat)) is taken down by the Hunter, \(n(by))"
+                    case (.bond, let by?): how = "\(n(d.seat)) is bound to \(n(by)) and dies with them"
+                    default: how = "\(n(d.seat)) dies too"
+                    }
+                    beats.append(.title(how))
+                    beats.append(card(r, seat: d.seat, names: names, oneNight: true))
+                case .saved(let s):
+                    beats.append(.title("\(n(s.seat)) would have died", sub: "The Protector, \(n(s.protector)), saved them."))
+                }
+            }
+        }
+        beats.append(win(r.outcome, names: names))
+        return beats
+    }
+
+    /// A classic day's vote, mid-game: the tally, then who's out (their card stays hidden), or the revote.
+    static func forClassicVote(_ v: ClassicVote, names: [String]) -> [RevealBeat] {
+        func n(_ s: Int) -> String { names[safe: s] ?? "Someone" }
+        var beats: [RevealBeat] = [.title("The vote is over"), tally(v.votes, top: v.out.map { [$0] } ?? v.tied, names: names)]
+        if let out = v.out {
+            beats.append(.title("\(n(out)) is out", sub: "Their card stays hidden until the end."))
+        } else if !v.tied.isEmpty {
+            beats.append(.title("It's a tie", sub: "Vote again: \(Words.list(v.tied.map(n)))."))
+        }
+        return beats
+    }
+
+    private static func tally(_ votes: [VoteChoice], top: [Int], names: [String]) -> RevealBeat {
+        func n(_ s: Int) -> String { names[safe: s] ?? "Someone" }
+        var groups: [Int: [Int]] = [:]   // target (-1 = No one) → voters
+        for (seat, v) in votes.enumerated() where v.kind != .abstain {
+            groups[v.kind == .noOne ? -1 : v.seat, default: []].append(seat)
+        }
+        let rows = groups.map { target, voters in
+            TallyRow(label: target < 0 ? "No one" : n(target), count: voters.count,
+                     voters: Words.list(voters.map(n)), top: target >= 0 && top.contains(target))
+        }
+        .sorted { a, b in
+            if a.top != b.top { return a.top }
+            if a.count != b.count { return a.count > b.count }
+            return a.label != "No one" && b.label == "No one"
+        }
+        let title: String
+        if !top.isEmpty { title = "The players voted to kill \(Words.list(top.map(n)))" }
+        else if rows.isEmpty { title = "Nobody voted" }
+        else { title = "Nobody was voted out" }
+        return .tally(title, rows: rows)
+    }
+
+    private static func card(_ r: ResultInfo, seat: Int, names: [String], oneNight: Bool) -> RevealBeat {
+        let name = names[safe: seat] ?? "Someone"
+        guard let row = r.table.first(where: { $0.seat == seat }) else { return .title("\(name) is out") }
+        let sub = oneNight && row.starting != row.final ? "\(name) was dealt \(row.starting.withArticle). Cards moved in the night." : nil
+        return .card(name: name, role: row.final, sub: sub)
+    }
+
+    private static func win(_ o: Outcome, names: [String]) -> RevealBeat {
+        let team: Team = o.winningTeams.contains(.village) ? .village : o.winningTeams.contains(.wolves) ? .wolves : .solo
+        let who = o.winners.isEmpty ? nil : o.winners.compactMap { names[safe: $0] }.joined(separator: " · ")
+        return .win(Words.winners(o), names: who, team: team)
+    }
+}
+
+struct RevealView: View {
+    let beats: [RevealBeat]
+    let done: () -> Void
+    @State private var index = 0
+    @State private var flipped = false
+    @State private var shown = false
+    @State private var timer: Task<Void, Never>?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// A face-down card waits this long before it turns over.
+    private let flipDelay = 1.5
+
+    var body: some View {
+        ZStack {
+            Color.ink0.opacity(0.84).background(.ultraThinMaterial).ignoresSafeArea()
+            if index < beats.count {
+                beat(beats[index])
+                    .id(index)
+                    .transition(.opacity.combined(with: .offset(y: 10)))
+                    .padding(28)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            Button("Skip") { finish() }.font(.subheadline).foregroundStyle(Color.textFaint).padding(20)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { advance() }
+        .onAppear { start() }
+        .onDisappear { timer?.cancel() }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Tap to continue")
+    }
+
+    @ViewBuilder
+    private func beat(_ b: RevealBeat) -> some View {
+        switch b {
+        case let .title(text, sub):
+            VStack(spacing: 14) {
+                Text(text).font(.serif(32)).foregroundStyle(Color.moon).multilineTextAlignment(.center)
+                if let sub { Text(sub).foregroundStyle(Color.textDim).multilineTextAlignment(.center) }
+            }
+        case let .tally(title, rows):
+            VStack(spacing: 22) {
+                Text(title).font(.serif(30)).foregroundStyle(Color.moon).multilineTextAlignment(.center)
+                VStack(spacing: 12) {
+                    let max = Swift.max(1, rows.map(\.count).max() ?? 1)
+                    ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
+                        TallyLine(row: row, fraction: Double(row.count) / Double(max), delay: 0.3 + Double(i) * 0.35)
+                    }
+                }
+                .frame(maxWidth: 300)
+            }
+        case let .card(name, role, sub):
+            VStack(spacing: 18) {
+                Text(flipped ? "\(name) was" : "\(name) was…").font(.serif(32)).foregroundStyle(Color.moon)
+                FlipCard(role: role, flipped: flipped)
+                if flipped, let sub {
+                    Text(sub).foregroundStyle(Color.textDim).multilineTextAlignment(.center).transition(.opacity)
+                }
+            }
+        case let .win(text, names, team):
+            VStack(spacing: 14) {
+                Text(text).font(.serif(40)).foregroundStyle(Color.team(team)).multilineTextAlignment(.center)
+                if let names { Text(names).foregroundStyle(Color.textDim).multilineTextAlignment(.center) }
+            }
+        }
+    }
+
+    private func start() {
+        flipped = false
+        timer?.cancel()
+        guard index < beats.count else { return }
+        let b = beats[index]
+        timer = Task { @MainActor in
+            if case .card = b {
+                try? await Task.sleep(for: .seconds(flipDelay))
+                if Task.isCancelled { return }
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.9)) { flipped = true }
+                try? await Task.sleep(for: .seconds(b.seconds - flipDelay))
+            } else {
+                try? await Task.sleep(for: .seconds(b.seconds))
+            }
+            if !Task.isCancelled { next() }
+        }
+    }
+
+    private func advance() {
+        if index < beats.count, case .card = beats[index], !flipped {
+            timer?.cancel()
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.9)) { flipped = true }
+            let rest = beats[index].seconds - flipDelay
+            timer = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(rest))
+                if !Task.isCancelled { next() }
+            }
+            return
+        }
+        next()
+    }
+
+    private func next() {
+        timer?.cancel()
+        if index + 1 >= beats.count { done(); return }
+        withAnimation(.easeOut(duration: 0.4)) { index += 1 }
+        start()
+    }
+
+    private func finish() {
+        timer?.cancel()
+        done()
+    }
+}
+
+/// One row of the tally: the name, a bar that grows, the count, and who voted for them underneath.
+private struct TallyLine: View {
+    let row: TallyRow
+    let fraction: Double
+    let delay: Double
+    @State private var grown = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 10) {
+                Text(row.label).font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(row.top ? Color.wolves : Color.text).frame(width: 74, alignment: .leading).lineLimit(1)
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.ink3)
+                        Capsule().fill(row.top ? Color.wolves : Color.moon).frame(width: grown ? g.size.width * fraction : 0)
+                    }
+                }
+                .frame(height: 12)
+                Text("\(row.count)").font(.system(size: 16, weight: .bold)).monospacedDigit()
+                    .foregroundStyle(row.top ? Color.wolves : Color.text).frame(width: 22, alignment: .trailing)
+            }
+            Text(row.voters).font(.caption).foregroundStyle(Color.textFaint).padding(.leading, 84)
+        }
+        .opacity(grown ? 1 : 0)
+        .onAppear { withAnimation(.easeOut(duration: 0.7).delay(delay)) { grown = true } }
+    }
+}
+
+/// A card that turns over to show the role.
+private struct FlipCard: View {
+    let role: RoleId
+    let flipped: Bool
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 18)
+                .fill(LinearGradient(colors: [Color.team(role.team).opacity(0.22), Color.ink1], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.team(role.team)))
+                .overlay(Text(role.name).font(.serif(26, .semibold)).foregroundStyle(Color.team(role.team)).multilineTextAlignment(.center).padding(10))
+                .opacity(flipped ? 1 : 0)
+                .rotation3DEffect(.degrees(flipped ? 0 : -180), axis: (x: 0, y: 1, z: 0))
+            RoundedRectangle(cornerRadius: 18)
+                .fill(Color.ink3)
+                .overlay(
+                    Image(systemName: "moon.stars").font(.system(size: 34)).foregroundStyle(Color.textFaint)
+                )
+                .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.line))
+                .opacity(flipped ? 0 : 1)
+                .rotation3DEffect(.degrees(flipped ? 180 : 0), axis: (x: 0, y: 1, z: 0))
+        }
+        .frame(width: 170, height: 238)
+    }
+}

@@ -126,6 +126,15 @@ struct ClassicDeath: Codable, Hashable {
     var byVote: Bool
 }
 
+/// A finished classic vote: everyone's vote by seat, who was voted out, or the tied players who go to a revote.
+struct ClassicVote: Codable, Hashable {
+    var day: Int
+    var round: Int
+    var votes: [VoteChoice]
+    var out: Int?
+    var tied: [Int]
+}
+
 /// A night question and the player named in answer to it (never who answered).
 struct NightAnswer: Codable, Hashable {
     var question: String
@@ -159,6 +168,8 @@ struct ClassicInfo: Codable {
     var question: String?
     /// The Werewolf who chooses tonight's victim (sent to Werewolves only).
     var wolfChooser: Int?
+    /// The latest finished vote, for the tally.
+    var lastVote: ClassicVote?
 }
 
 /// A running timer as an absolute deadline (unix ms), or the time left while paused.
@@ -240,8 +251,14 @@ struct ResultInfo: Codable {
     var table: [ReviewRow]
     var deaths: [PlayerDied]
     var saves: [PlayerSaved]?
-    /// What happened in the night, one line per action (one-night games).
-    var story: [String]?
+    /// What happened, as headed lists of plain lines (one-night games). Lines starting with "→" are notes.
+    var story: [StorySection]?
+}
+
+/// One part of What happened: "The deal", "Turn 2 · Seer", "The vote", "The end".
+struct StorySection: Codable, Hashable {
+    var heading: String
+    var lines: [String]
 }
 
 // MARK: - Events (only the ones a phone describes)

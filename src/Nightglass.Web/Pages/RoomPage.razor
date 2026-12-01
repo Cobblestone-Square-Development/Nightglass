@@ -148,6 +148,11 @@ else
     }
 }
 
+@if (_beats is not null)
+{
+    <RevealShow Beats="_beats" OnDone="() => _beats = null" />
+}
+
 @if (_toast is not null)
 {
     <div class="toast" role="alert">@_toast</div>
@@ -237,12 +242,41 @@ else
     /// <summary>Every phase starts with the tray closed, showing only what to pick (on a computer it's always open, at the side).</summary>
     private void CloseTrayOnNewPhase()
     {
-        if (View is not { } v || _trayFor == (v.Round, v.Phase)) return;
+        if (View is not { } v) return;
+        StartReveal(v);
+        if (_trayFor == (v.Round, v.Phase)) return;
         _trayFor = (v.Round, v.Phase);
         _open = _wide;
-        // The end of a one-night game: the story of the night opens by itself. Any other sheet closes on a new phase.
-        _sheet = v is { Phase: RoomPhase.Results, Classic: null, Result: not null } ? Sheet.Story
-            : _sheet is Sheet.Story or Sheet.Known ? Sheet.None : _sheet;
+        if (_sheet is Sheet.Story or Sheet.Known) _sheet = Sheet.None;
+    }
+
+    /// <summary>The build-up after a vote, over the whole screen; then back to the table.</summary>
+    private IReadOnlyList<RevealBeat>? _beats;
+    private string? _revealed;
+
+    /// <summary>
+    /// Once per vote: at the end of a game (the last vote, each card turned over, who won), and in classic after
+    /// each day's vote (the tally and who's out, or the revote).
+    /// </summary>
+    private void StartReveal(PlayerView v)
+    {
+        string? key = null;
+        IReadOnlyList<RevealBeat>? beats = null;
+        if (v is { Phase: RoomPhase.Results, Result: { } r })
+        {
+            key = $"end:{v.Round}";
+            if (key != _revealed) beats = Reveal.ForResult(r, v.SeatNames, v.Classic);
+        }
+        else if (v.Classic is { LastVote: { } lv } c
+                 && (v.Phase == RoomPhase.Night && lv.Day == c.Day - 1 || v.Phase == RoomPhase.Voting && c.VoteRound == 2 && lv.Day == c.Day))
+        {
+            key = $"vote:{v.Round}:{lv.Day}:{lv.Round}";
+            if (key != _revealed) beats = Reveal.ForClassicVote(lv, v.SeatNames);
+        }
+        if (key is null || key == _revealed) return;
+        _revealed = key;
+        _beats = beats;
+        _sheet = Sheet.None;
     }
 
     /// <summary>A wide screen (a computer): the tray sits at the side of the table, fully open.</summary>

@@ -1,0 +1,127 @@
+@implements IDisposable
+
+@* The build-up after a vote, over the whole screen: one beat at a time (the vote is over → the tally → each card
+   turned over → who won), then back to the table. Tap to move on a beat; Skip ends it. *@
+@if (_index < Beats.Count)
+{
+    var beat = Beats[_index];
+    <div class="reveal-show" role="dialog" aria-live="assertive" @onclick="Advance">
+        <button class="reveal-skip" @onclick="Finish" @onclick:stopPropagation>Skip</button>
+        <div class="reveal-beat @(beat.Kind == BeatKind.Win ? $"reveal-win {beat.Team}" : "")" @key="_index">
+            @switch (beat.Kind)
+            {
+                case BeatKind.Tally:
+                    <h2>@beat.Title</h2>
+                    @if (beat.Tally is { Count: > 0 } rows)
+                    {
+                        var max = Math.Max(1, rows.Max(r => r.Count));
+                        <div class="reveal-tally">
+                            @for (var i = 0; i < rows.Count; i++)
+                            {
+                                var row = rows[i];
+                                <div class="tally-row @(row.Top ? "top" : "")" style="--delay:@(0.3 + i * 0.35)s">
+                                    <span class="tally-name">@row.Label</span>
+                                    <span class="tally-bar"><i style="--w:@(row.Count * 100 / max)%"></i></span>
+                                    <span class="tally-n">@row.Count</span>
+                                    <span class="tally-voters">@row.Voters</span>
+                                </div>
+                            }
+                        </div>
+                    }
+                    break;
+                case BeatKind.Card:
+                    <h2>@beat.Title@(_flipped ? "" : "…")</h2>
+                    <div class="reveal-card @(_flipped ? "flipped" : "")">
+                        <div class="reveal-card-in">
+                            <div class="reveal-card-back"></div>
+                            <div class="reveal-card-face @beat.Team">
+                                @if (beat.Role is { } role)
+                                {
+                                    <RoleIcon Role="role" />
+                                    <strong>@Text.Name(role)</strong>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    @if (_flipped && beat.Sub is { } sub)
+                    {
+                        <p class="reveal-sub">@sub</p>
+                    }
+                    break;
+                default:
+                    <h2>@beat.Title</h2>
+                    @if (beat.Sub is { } line)
+                    {
+                        <p class="reveal-sub">@line</p>
+                    }
+                    break;
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<RevealBeat> Beats { get; set; } = [];
+    [Parameter] public EventCallback OnDone { get; set; }
+
+    private int _index;
+    private bool _flipped;
+    private Timer? _timer;
+    private IReadOnlyList<RevealBeat>? _for;
+
+    /// <summary>A face-down card waits this long before it turns over.</summary>
+    private const int FlipMs = 1500;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_for, Beats)) return;
+        _for = Beats;
+        _index = 0;
+        Start();
+    }
+
+    private void Start()
+    {
+        _flipped = false;
+        _timer?.Dispose();
+        if (_index >= Beats.Count) return;
+        var beat = Beats[_index];
+        if (beat.Kind == BeatKind.Card)
+            _timer = new Timer(_ => InvokeAsync(() => { _flipped = true; StateHasChanged(); Schedule(beat.Ms - FlipMs); }), null, FlipMs, Timeout.Infinite);
+        else
+            Schedule(beat.Ms);
+    }
+
+    private void Schedule(int ms)
+    {
+        _timer?.Dispose();
+        _timer = new Timer(_ => InvokeAsync(async () => { await Next(); StateHasChanged(); }), null, Math.Max(400, ms), Timeout.Infinite);
+    }
+
+    private async Task Advance()
+    {
+        if (_index < Beats.Count && Beats[_index].Kind == BeatKind.Card && !_flipped)
+        {
+            _flipped = true;
+            Schedule(Beats[_index].Ms - FlipMs);
+            return;
+        }
+        await Next();
+    }
+
+    private async Task Next()
+    {
+        _index++;
+        if (_index >= Beats.Count) { _timer?.Dispose(); await OnDone.InvokeAsync(); return; }
+        Start();
+    }
+
+    private async Task Finish()
+    {
+        _timer?.Dispose();
+        _index = Beats.Count;
+        await OnDone.InvokeAsync();
+    }
+
+    public void Dispose() => _timer?.Dispose();
+}
