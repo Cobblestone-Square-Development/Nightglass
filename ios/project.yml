@@ -18,6 +18,12 @@ targets:
     platform: iOS
     sources:
       - path: Nightglass
+      # The web app's static files, shipped in the app: the 3D table and role model pages, the three.js bundles and
+      # every role model. The app's web views load them from here (Views/WebScenes.swift), so nothing is downloaded
+      # but the live game. A folder reference, so new models are picked up at the next build.
+      - path: ../src/Nightglass.Web/wwwroot
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.cobblestonesquare.nightglass

@@ -1,6 +1,7 @@
 // Entry for /scene/table.html: the 3D table for a room. Watches the room as a table screen (public
-// information only) and draws it. Query: ?room=CODE[&you=SEAT][&embed=1] or ?demo=1 for a scripted game.
-import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
+// information only) and draws it. Query: ?room=CODE[&you=SEAT][&embed=1][&server=URL] or ?demo=1 for a scripted game.
+// server=URL: the page was loaded from somewhere else (the iOS app's bundle), so connect to that game server.
+import { HubConnectionBuilder, HttpTransportType, LogLevel } from '@microsoft/signalr';
 import { mountTable } from './table.js';
 import { stepTitle, winners, clock } from './text.js';
 import { demoViews } from './demo.js';
@@ -10,6 +11,7 @@ const room = (q.get('room') || '').trim().toUpperCase();
 const embed = q.get('embed') === '1';
 const demo = q.get('demo') === '1' || !room;
 const youParam = q.get('you');
+const server = (q.get('server') || '').replace(/\/+$/, '');
 document.body.classList.toggle('embed', embed);
 
 const $ = (id) => document.getElementById(id);
@@ -30,7 +32,7 @@ function hud(v) {
   if (!el.join.hidden) {
     el.joinUrl.textContent = `${location.host}/join`;
     el.joinCode.textContent = v.roomCode;
-    el.qr.src = `/qr/${encodeURIComponent(v.roomCode)}.svg`;
+    el.qr.src = `${server}/qr/${encodeURIComponent(v.roomCode)}.svg`;
   }
   const n = v.phase === 'Lobby' ? v.players.length : v.seatNames.length;
   switch (v.phase) {
@@ -61,7 +63,7 @@ function hud(v) {
       break;
     case 'Results':
       text(el.eyebrow, 'Dawn');
-      text(el.title, v.result ? winners(v.result.outcome.winningTeams) : '');
+      text(el.title, v.result ? winners(v.result.outcome) : '');
       text(el.sub, '');
       break;
   }
@@ -93,7 +95,8 @@ if (demo) {
   next();
 } else {
   const hub = new HubConnectionBuilder()
-    .withUrl('/hub')
+    // From another origin, go straight to the WebSocket: no negotiate request, so no CORS needed on the server.
+    .withUrl(server ? `${server}/hub` : '/hub', server ? { skipNegotiation: true, transport: HttpTransportType.WebSockets } : {})
     .withAutomaticReconnect({ nextRetryDelayInMilliseconds: (c) => [0, 1000, 2000, 5000][Math.min(c.previousRetryCount, 3)] })
     .configureLogging(LogLevel.Warning)
     .build();

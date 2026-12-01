@@ -188,6 +188,49 @@ final class GameClient: ObservableObject {
         }
     }
 
+    // MARK: Night results not yet read
+
+    /// What this phone's own night action revealed: knowledge with since < sequence <= until, from the given round
+    /// and step. The server can move on the moment after you act, so the result stays on screen until "Got it"
+    /// (mirrors UiState.UnreadResults in the web app).
+    struct UnreadResults: Equatable {
+        var round: Int
+        var stepIndex: Int
+        var since: Int
+        var until: Int
+
+        func has(_ e: KnownEvent) -> Bool {
+            if case .roleDealt = e.event { return false }
+            return e.sequence > since && e.sequence <= until
+        }
+    }
+
+    @Published private(set) var unread: UnreadResults?
+
+    /// The player sent a real night action; anything they learn from here on in this step is theirs to read.
+    func acted(round: Int, stepIndex: Int, knowledgeSeq: Int) {
+        // A two-part action (the Pickpocket's look, then decide) keeps the start of the first part.
+        if let u = unread, u.round == round, u.stepIndex == stepIndex { return }
+        unread = UnreadResults(round: round, stepIndex: stepIndex, since: knowledgeSeq, until: knowledgeSeq)
+    }
+
+    /// Extend the unread window while the acting step is still on screen.
+    func saw(round: Int, stepIndex: Int, knowledgeSeq: Int) {
+        if var u = unread, u.round == round, u.stepIndex == stepIndex, knowledgeSeq > u.until {
+            u.until = knowledgeSeq
+            unread = u
+        }
+    }
+
+    func readResults() { unread = nil }
+
+    /// Lines of unread results to keep on screen, or none.
+    func heldLines(_ v: PlayerView, onlyAfterStep: Bool) -> [String] {
+        guard let u = unread, u.round == v.round else { return [] }
+        if onlyAfterStep, u.stepIndex == v.step?.index { return [] }
+        return v.knowledge.filter(u.has).compactMap { Words.describe($0.event, names: v.seatNames, me: v.yourSeat) }
+    }
+
     // MARK: Actions
 
     /// Invoke a hub method that answers with an error string (nil = fine). Shows the error and returns false on failure.

@@ -4,6 +4,13 @@ A native SwiftUI app that plays on the same Nightglass server as the web app. Th
 table above them is the shared web scene (`/scene/table.html`, see `scene/README.md`) in a web view, so the
 phone and the TV draw the same table.
 
+The web assets (the scene pages, three.js and every role model) are **bundled in the app**: `project.yml` adds
+`src/Nightglass.Web/wwwroot` as a folder reference, and `Views/WebScenes.swift` serves it to the web views under
+`nightglass-app://bundle/`. Models load instantly and are never downloaded; only the live game comes from the
+server (the table page connects straight to its WebSocket, so the server needs no changes). New character art
+reaches iPhones with the next app build. If the app is built without the folder, it falls back to loading the
+pages from the server.
+
 ## Run it
 
 Needs Xcode 16 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
@@ -25,7 +32,11 @@ Create or join a room, the lobby (host: start, add bots in development, make hos
 see it, with the role's 3D model), every night prompt including decoys for players who aren't awake, the day
 with "your night", the vote, and the results. It reconnects after the phone locks and rejoins your seat.
 
-Still in the web app only: choosing roles and seat order, day length, pairing a TV, pausing, and the night
+Also: the roster presets (Classic, Moonrise, Witching Hour), the wave 2 roles (Spy, Wolf Shaman, Apprentice
+Jester, Matchmaker, Protector), deaths by bond and Protector saves at dawn, and night results that stay on screen
+until you tap Got it.
+
+Still in the web app only: a custom roster and seat order, day length, pairing a TV, pausing, and the night
 replay and "who knew what" tabs on the results.
 
 ## Layout

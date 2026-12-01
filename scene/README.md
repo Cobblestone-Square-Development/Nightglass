@@ -14,6 +14,7 @@ The same page is shown by the web app and, in a web view, by the iOS app (`ios/`
 | `/table/ABCD/3d` | Short link to the above (also: "3D table" on the table screen). |
 | `…&you=2` | Mark seat 2 as you (the iOS app passes your seat). |
 | `…&embed=1` | Scene and name labels only: the iOS app shows the words natively. |
+| `…&server=https://host` | The page was loaded from elsewhere (the iOS app's bundle): connect to this server's hub, straight over its WebSocket. |
 | `/scene/table.html?demo=1` | A scripted game, no server needed. Add `&at=Night` (or `Voting`, `Results`…) to start there and `&hold=1` to stay. |
 | `/scene/role.html?role=Seer` | One role's animated model on a transparent background (the iOS app's card). |
 

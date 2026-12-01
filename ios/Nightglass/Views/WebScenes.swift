@@ -1,10 +1,65 @@
-// The 3D scenes are web pages the server already serves (src/Nightglass.Web/wwwroot/scene), shown in a
-// WKWebView so the web app and the iOS app draw exactly the same table and role models.
-//   /scene/table.html?room=CODE&you=SEAT&embed=1   the shared table (public information only)
-//   /scene/role.html?role=Seer                      one role's animated model, transparent background
+// The 3D scenes are the same web pages the server serves (src/Nightglass.Web/wwwroot/scene), so the web app and
+// the iOS app draw exactly the same table and role models. The app ships that folder in its bundle (see
+// project.yml) and serves it to its web views itself, so models load instantly and are never downloaded; only
+// the live game state comes from the server.
+//   nightglass-app://bundle/scene/table.html?room=CODE&you=SEAT&embed=1&server=URL   the shared table
+//   nightglass-app://bundle/scene/role.html?role=Seer                                 one role's model
 
 import SwiftUI
+import UniformTypeIdentifiers
 import WebKit
+
+/// Serves files from the app bundle's copy of wwwroot to the web views.
+final class BundledWeb: NSObject, WKURLSchemeHandler {
+    static let scheme = "nightglass-app"
+    static let root = Bundle.main.url(forResource: "wwwroot", withExtension: nil)?.standardizedFileURL
+
+    /// A page in the bundle, or nil if the app was built without the web assets.
+    static func url(_ path: String, query: [URLQueryItem]) -> URL? {
+        guard let root, FileManager.default.fileExists(atPath: root.appendingPathComponent(path).path) else { return nil }
+        var c = URLComponents()
+        c.scheme = scheme
+        c.host = "bundle"
+        c.path = "/" + path
+        c.queryItems = query
+        return c.url
+    }
+
+    func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+        guard let url = task.request.url else { return }
+        guard let root = Self.root else { return fail(task, url) }
+        let file = root.appendingPathComponent(url.path.removingPercentEncoding ?? url.path).standardizedFileURL
+        // Only files inside wwwroot.
+        guard file.path.hasPrefix(root.path + "/"), let data = try? Data(contentsOf: file) else { return fail(task, url) }
+        let headers = [
+            "Content-Type": Self.mime(file.pathExtension),
+            "Content-Length": String(data.count),
+            "Access-Control-Allow-Origin": "*",
+        ]
+        task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers)!)
+        task.didReceive(data)
+        task.didFinish()
+    }
+
+    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+
+    private func fail(_ task: WKURLSchemeTask, _ url: URL) {
+        task.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: nil)!)
+        task.didFinish()
+    }
+
+    private static func mime(_ ext: String) -> String {
+        switch ext.lowercased() {
+        case "html": return "text/html; charset=utf-8"
+        case "js", "mjs": return "text/javascript; charset=utf-8"   // ES modules need a JavaScript type
+        case "css": return "text/css; charset=utf-8"
+        case "glb": return "model/gltf-binary"
+        case "json": return "application/json"
+        case "svg": return "image/svg+xml"
+        default: return UTType(filenameExtension: ext)?.preferredMIMEType ?? "application/octet-stream"
+        }
+    }
+}
 
 struct WebPage: UIViewRepresentable {
     let url: URL?
@@ -13,8 +68,7 @@ struct WebPage: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
-        config.allowsInlineMediaPlayback = true
-        config.mediaTypesRequiringUserActionForPlayback = []
+        config.setURLSchemeHandler(BundledWeb(), forURLScheme: BundledWeb.scheme)
         let web = WKWebView(frame: .zero, configuration: config)
         web.isOpaque = !transparent
         web.backgroundColor = transparent ? .clear : UIColor(Color.ink0)
@@ -52,9 +106,14 @@ struct TableScene: View {
 
     private var url: URL? {
         guard let base = client.baseURL else { return nil }
+        var query = [URLQueryItem(name: "room", value: code), URLQueryItem(name: "embed", value: "1")]
+        if let seat { query.append(URLQueryItem(name: "you", value: String(seat))) }
+        // From the bundle, telling the page which server runs the game; else straight from the server.
+        if let bundled = BundledWeb.url("scene/table.html", query: query + [URLQueryItem(name: "server", value: base.absoluteString)]) {
+            return bundled
+        }
         var c = URLComponents(url: base.appendingPathComponent("scene/table.html"), resolvingAgainstBaseURL: false)
-        c?.queryItems = [URLQueryItem(name: "room", value: code), URLQueryItem(name: "embed", value: "1")]
-            + (seat.map { [URLQueryItem(name: "you", value: String($0))] } ?? [])
+        c?.queryItems = query
         return c?.url
     }
 }
@@ -70,9 +129,12 @@ struct RoleModel: View {
     }
 
     private var url: URL? {
-        guard let base = client.baseURL, role != .unknown else { return nil }
+        guard role != .unknown else { return nil }
+        let query = [URLQueryItem(name: "role", value: role.rawValue)]
+        if let bundled = BundledWeb.url("scene/role.html", query: query) { return bundled }
+        guard let base = client.baseURL else { return nil }
         var c = URLComponents(url: base.appendingPathComponent("scene/role.html"), resolvingAgainstBaseURL: false)
-        c?.queryItems = [URLQueryItem(name: "role", value: role.rawValue)]
+        c?.queryItems = query
         return c?.url
     }
 }

@@ -15,6 +15,12 @@ struct DayView: View {
             }
             .frame(maxWidth: .infinity)
 
+            let held = client.heldLines(view, onlyAfterStep: false)
+            if !held.isEmpty {
+                // The last night step can end the moment after you act: keep what you saw up until you've read it.
+                HeldResults(lines: held) { client.readResults() }
+            }
+
             if let role = view.startingRole {
                 RoleCard(role: role, hint: "Hold to see your night") {
                     Panel {
@@ -105,8 +111,10 @@ struct ResultsView: View {
                     Eyebrow("Dawn · round \(view.round)")
                     Text(view.yourSeat == nil ? "Game over" : won ? "You won" : "You lost")
                         .font(.serif(40)).foregroundStyle(won ? Color.village : Color.moon)
-                    Text(Words.winners(result.outcome.winningTeams)).foregroundStyle(Color.textDim)
-                    Text(deaths(result)).foregroundStyle(Color.text)
+                    Text(Words.winners(result.outcome)).foregroundStyle(Color.textDim)
+                    let fates = Words.fates(result, names: view.seatNames)
+                    Text(fates.isEmpty ? "Nobody died." : fates.joined(separator: ". ") + ".")
+                        .multilineTextAlignment(.center).foregroundStyle(Color.text)
                 }
                 .frame(maxWidth: .infinity)
 
@@ -137,11 +145,6 @@ struct ResultsView: View {
             }
             Button("Leave room") { Task { await client.leave() } }.buttonStyle(QuietButton())
         }
-    }
-
-    private func deaths(_ r: ResultInfo) -> String {
-        let dead = r.table.filter(\.died).map(\.name)
-        return dead.isEmpty ? "Nobody died." : "\(Words.list(dead)) died."
     }
 
     private func vote(_ v: VoteChoice) -> String {

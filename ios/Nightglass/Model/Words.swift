@@ -7,6 +7,8 @@ extension RoleId {
     var name: String {
         switch self {
         case .nightWatch: return "Night Watch"
+        case .wolfShaman: return "Wolf Shaman"
+        case .apprenticeJester: return "Apprentice Jester"
         case .unknown: return "Unknown role"
         default: return rawValue
         }
@@ -14,8 +16,8 @@ extension RoleId {
 
     var team: Team {
         switch self {
-        case .werewolf, .henchman: return .wolves
-        case .jester: return .solo
+        case .werewolf, .henchman, .wolfShaman: return .wolves
+        case .jester, .apprenticeJester: return .solo
         default: return .village
         }
     }
@@ -35,6 +37,11 @@ extension RoleId {
         case .hunter: return "If you die, your vote target dies too."
         case .jester: return "You win only if you die."
         case .villager: return "No ability."
+        case .spy: return "Wake with the Werewolves, who think you're one of them."
+        case .wolfShaman: return "See the Werewolves, and which of them is the Spy."
+        case .apprenticeJester: return "See the Jester; win if they do."
+        case .matchmaker: return "Bind two cards: if one's holder dies, so does the other's."
+        case .protector: return "The player you vote for can't die."
         case .unknown: return ""
         }
     }
@@ -69,18 +76,31 @@ enum Words {
     }
 
     /// "The village wins." / "The werewolves and the Jester win." / "Nobody wins this time."
-    static func winners(_ teams: [Team]) -> String {
-        guard !teams.isEmpty else { return "Nobody wins this time." }
-        let parts = teams.map { t -> String in
-            switch t {
-            case .village: return "the village"
-            case .wolves: return "the werewolves"
-            default: return "the Jester"
+    static func winners(_ outcome: Outcome) -> String {
+        var parts: [String] = []
+        if outcome.winningTeams.contains(.village) { parts.append("the village") }
+        if outcome.winningTeams.contains(.wolves) { parts.append("the werewolves") }
+        // Solo roles win one by one, so name them.
+        let solo = Set(outcome.winners.compactMap { outcome.finalPlayerRoles[safe: $0] }.filter { $0.team == .solo })
+        parts += solo.map(\.name).sorted().map { "the \($0)" }
+        guard !parts.isEmpty else { return "Nobody wins this time." }
+        let sentence = list(parts)
+        let plural = parts.count > 1 || parts[0] == "the werewolves"
+        return sentence.prefix(1).uppercased() + sentence.dropFirst() + (plural ? " win." : " wins.")
+    }
+
+    /// Deaths and saves in the order they happened: "Sam is voted out", "Ben is saved by the Protector, Kim".
+    static func fates(_ r: ResultInfo, names: [String]) -> [String] {
+        func n(_ s: Int) -> String { names[safe: s] ?? "Someone" }
+        let died = r.deaths.map { d -> (Int, String) in
+            switch (d.cause, d.causedBy) {
+            case (.hunter, let by?): return (d.sequence, "\(n(d.seat)) is taken down by the Hunter, \(n(by))")
+            case (.bond, let by?): return (d.sequence, "\(n(d.seat)) is bound to \(n(by)) and dies with them")
+            default: return (d.sequence, "\(n(d.seat)) dies")
             }
         }
-        let sentence = list(parts)
-        let plural = teams.count > 1 || teams[0] == .wolves
-        return sentence.prefix(1).uppercased() + sentence.dropFirst() + (plural ? " win." : " wins.")
+        let saved = (r.saves ?? []).map { ($0.sequence, "\(n($0.seat)) is saved by the Protector, \(n($0.protector))") }
+        return (died + saved).sorted { $0.0 < $1.0 }.map { $0.1 }
     }
 
     static func clock(ms: Int64) -> String {
@@ -101,6 +121,10 @@ enum Words {
         case .mimic: return "Choose a player. You'll become their role."
         case .werewolf where p.blind: return "Remember your fellow wolves. Tap any center card to carry on (you won't see it)."
         case .werewolf: return "You're the only Werewolf. You may look at one center card."
+        case .spy: return "Remember the Werewolves: they think you're one of them. Tap any center card to carry on (you won't see it)."
+        case .wolfShaman: return "Remember the Werewolves and the Spy, then tap Got it."
+        case .apprenticeJester: return "Remember the Jester, then tap Got it."
+        case .matchmaker: return "Choose two players whose cards to bind, yourself included if you like. If one card's holder dies, so does the other's."
         case .henchman: return "Remember the Werewolves, then tap Got it."
         case .sibling: return "Remember your Sibling, then tap Got it."
         case .seer: return "Choose a player to look at."
@@ -126,6 +150,18 @@ enum Words {
         case .henchmanSawWolves(let wolves): return "The Werewolves: \(ns(wolves))."
         case .siblingsWoke(let others) where others.isEmpty: return "You woke alone. The other Sibling is in the center."
         case .siblingsWoke(let others): return "Your Sibling: \(ns(others))."
+        case .spyWoke(let wolves) where wolves.isEmpty: return "No Werewolves woke. None are among the players."
+        case .spyWoke(let wolves): return "The Werewolves: \(ns(wolves)). They think you're one of them."
+        case .shamanSaw(let wolves, let spies):
+            return (wolves.isEmpty ? "No players woke as Werewolves." : "The Werewolves: \(ns(wolves)).")
+                + (spies.isEmpty ? " There's no Spy among the players." : " The Spy: \(ns(spies)).")
+        case .apprenticeSawJester(let jesters) where jesters.isEmpty:
+            return "Nobody was dealt the Jester. Unless a player ends up with it, you are the Jester: win by dying."
+        case .apprenticeSawJester(let jesters): return "The Jester: \(ns(jesters))."
+        case .playersBound(let a, let b) where a == me || b == me:
+            return "You bound your card to \(names[safe: a == me ? b : a] ?? "someone")'s. If one card's holder dies, so does the other's."
+        case .playersBound(let a, let b):
+            return "You bound \(names[safe: a] ?? "someone")'s and \(names[safe: b] ?? "someone")'s cards. If one card's holder dies, so does the other's."
         case .cardViewed(let slot, let seen): return "\(Words.slot(slot, names: names, me: me)): \(seen.name)."
         case .cardsSwapped(let a, let b):
             if a.kind == .player, b.kind == .player, a.index == me || b.index == me {

@@ -24,7 +24,10 @@ struct NightView: View {
                 }
             }
 
-            if view.paused || view.prompt == nil {
+            let held = client.heldLines(view, onlyAfterStep: true)
+            if !held.isEmpty {
+                HeldResults(lines: held) { client.readResults() }
+            } else if view.paused || view.prompt == nil {
                 Text("The night holds its breath…").foregroundStyle(Color.textDim).frame(maxWidth: .infinity)
             } else if let prompt = view.prompt {
                 Panel { promptBody(prompt) }
@@ -44,7 +47,10 @@ struct NightView: View {
         }
         .onAppear(perform: track)
         .onChange(of: stateKey) { _, _ in track() }
-        .onChange(of: maxSeq) { _, _ in lastSeq = maxSeq }
+        .onChange(of: maxSeq) { _, _ in
+            lastSeq = maxSeq
+            if let step = view.step { client.saw(round: view.round, stepIndex: step.index, knowledgeSeq: maxSeq) }
+        }
     }
 
     // MARK: Prompt
@@ -143,6 +149,7 @@ struct NightView: View {
             decoyTapped = false
         }
         lastSeq = maxSeq
+        if let step = view.step { client.saw(round: view.round, stepIndex: step.index, knowledgeSeq: maxSeq) }
     }
 
     // MARK: Actions
@@ -170,7 +177,26 @@ struct NightView: View {
     private func act(_ method: String, _ args: AnyEncodable...) async {
         if view.prompt?.isDecoy == true { decoyTapped = true; return }
         busy = true
+        if let step = view.step { client.acted(round: view.round, stepIndex: step.index, knowledgeSeq: lastSeq) }
         await client.sendArgs(method, args)
         busy = false
+    }
+}
+
+/// What your own night action revealed, kept on screen after the night has moved on until you've read it.
+struct HeldResults: View {
+    let lines: [String]
+    let onRead: () -> Void
+
+    var body: some View {
+        Panel {
+            Eyebrow("What you saw")
+            ForEach(lines, id: \.self) { line in
+                Text(line).font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.moon)
+                    .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.village.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+            }
+            Button("Got it", action: onRead).buttonStyle(PrimaryButton())
+        }
     }
 }

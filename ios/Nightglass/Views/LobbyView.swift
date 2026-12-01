@@ -45,7 +45,20 @@ struct LobbyView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Eyebrow(view.rosterIsAuto ? "Roles (chosen for you)" : "Roles", color: .textDim)
+                HStack {
+                    Eyebrow("Roles · \(presetName)", color: .textDim)
+                    Spacer()
+                    if view.youAreHost {
+                        Menu {
+                            ForEach(Self.presets) { p in
+                                Button(p.name) { Task { await client.send("SetPreset", AnyEncodable(p.id)) } }
+                            }
+                        } label: {
+                            Label("Preset", systemImage: "chevron.up.chevron.down").font(.footnote.weight(.semibold))
+                        }
+                        .tint(Color.village)
+                    }
+                }
                 RoleChips(roles: view.roster)
             }
 
@@ -66,6 +79,18 @@ struct LobbyView: View {
             Button("Leave room") { Task { await client.leave() } }
                 .buttonStyle(QuietButton())
         }
+    }
+
+    /// The roster presets (Presets.Families in the engine). A custom roster is set up in the web app.
+    private struct Preset: Identifiable { let id: String; let name: String }
+    private static let presets = [
+        Preset(id: "classic", name: "Classic"), Preset(id: "moonrise", name: "Moonrise"),
+        Preset(id: "witching-hour", name: "Witching Hour"),
+    ]
+
+    private var presetName: String {
+        guard let id = view.presetId else { return "Custom" }
+        return Self.presets.first { $0.id == id }?.name ?? id
     }
 
     private var joinText: String {

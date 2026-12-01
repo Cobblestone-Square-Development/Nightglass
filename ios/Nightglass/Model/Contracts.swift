@@ -10,6 +10,8 @@ enum RoleId: String, Codable, CaseIterable, Hashable {
     case mimic = "Mimic", werewolf = "Werewolf", henchman = "Henchman", sibling = "Sibling", seer = "Seer"
     case gravedigger = "Gravedigger", pickpocket = "Pickpocket", meddler = "Meddler", sleepwalker = "Sleepwalker"
     case nightWatch = "NightWatch", hunter = "Hunter", jester = "Jester", villager = "Villager"
+    case spy = "Spy", wolfShaman = "WolfShaman", apprenticeJester = "ApprenticeJester", matchmaker = "Matchmaker"
+    case protector = "Protector"
     case unknown
 
     init(from decoder: Decoder) throws {
@@ -149,10 +151,33 @@ struct ReviewRow: Codable, Identifiable {
     var id: Int { seat }
 }
 
+enum DeathCause: String, Codable {
+    case vote = "Vote", hunter = "Hunter", bond = "Bond", unknown
+    init(from decoder: Decoder) throws {
+        self = DeathCause(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+    }
+}
+
+struct PlayerDied: Codable {
+    var sequence: Int
+    var seat: Int
+    var cause: DeathCause
+    var causedBy: Int?
+}
+
+/// Someone would have died, but the Protector voted for them.
+struct PlayerSaved: Codable {
+    var sequence: Int
+    var seat: Int
+    var protector: Int
+}
+
 /// The end-of-game review. Frames and "who knew what" are left to the web app for now, so they aren't decoded.
 struct ResultInfo: Codable {
     var outcome: Outcome
     var table: [ReviewRow]
+    var deaths: [PlayerDied]
+    var saves: [PlayerSaved]?
 }
 
 // MARK: - Events (only the ones a phone describes)
@@ -164,6 +189,10 @@ enum GameEvent: Decodable {
     case werewolvesWoke(otherWolves: [Int])
     case henchmanSawWolves(wolves: [Int])
     case siblingsWoke(otherSiblings: [Int])
+    case spyWoke(wolves: [Int])
+    case shamanSaw(wolves: [Int], spies: [Int])
+    case apprenticeSawJester(jesters: [Int])
+    case playersBound(a: Int, b: Int)
     case cardViewed(slot: SlotRef, seen: RoleId)
     case cardsSwapped(a: SlotRef, b: SlotRef)
     case sleepwalked
@@ -173,6 +202,7 @@ enum GameEvent: Decodable {
 
     private enum K: String, CodingKey {
         case type, seat, role, target, copied, otherWolves, wolves, otherSiblings, slot, seen, a, b, forced
+        case spies, jesters
     }
 
     init(from decoder: Decoder) throws {
@@ -184,6 +214,10 @@ enum GameEvent: Decodable {
         case "werewolvesWoke": self = .werewolvesWoke(otherWolves: try c.decode([Int].self, forKey: .otherWolves))
         case "henchmanSawWolves": self = .henchmanSawWolves(wolves: try c.decode([Int].self, forKey: .wolves))
         case "siblingsWoke": self = .siblingsWoke(otherSiblings: try c.decode([Int].self, forKey: .otherSiblings))
+        case "spyWoke": self = .spyWoke(wolves: try c.decode([Int].self, forKey: .wolves))
+        case "shamanSaw": self = .shamanSaw(wolves: try c.decode([Int].self, forKey: .wolves), spies: try c.decode([Int].self, forKey: .spies))
+        case "apprenticeSawJester": self = .apprenticeSawJester(jesters: try c.decode([Int].self, forKey: .jesters))
+        case "playersBound": self = .playersBound(a: try c.decode(Int.self, forKey: .a), b: try c.decode(Int.self, forKey: .b))
         case "cardViewed": self = .cardViewed(slot: try c.decode(SlotRef.self, forKey: .slot), seen: try c.decode(RoleId.self, forKey: .seen))
         case "cardsSwapped": self = .cardsSwapped(a: try c.decode(SlotRef.self, forKey: .a), b: try c.decode(SlotRef.self, forKey: .b))
         case "sleepwalked": self = .sleepwalked
@@ -223,6 +257,8 @@ struct PlayerView: Decodable {
     var players: [PlayerSummary]
     var roster: [RoleId]
     var rosterIsAuto: Bool
+    /// The preset family the roster follows ("classic", "moonrise", "witching-hour"), or nil for a custom roster.
+    var presetId: String?
     var nightOrder: [RoleId]
     var setupIssues: [SetupIssue]
     var settings: RoomSettings
