@@ -666,3 +666,30 @@ body.on-table .topbar, body.on-table .table-hud { will-change: transform; }
 }
 .role-line-summary { font-size: 0.9rem; color: var(--text-dim); }
 @media (min-width: 520px) { .table-tray { margin-inline: 0; border-inline: 1px solid var(--line-strong); } }
+
+/* On a computer the tray is a panel at the side of the table, always open. */
+@media (min-width: 900px) {
+  body.on-table { --side: 400px; }
+  body.on-table .shell { max-width: none; width: calc(100% - var(--side)); margin: 0; padding-inline: 32px; }
+  body.on-table .table-tray {
+    position: fixed; top: 0; right: 0; bottom: 0; width: var(--side); max-height: none; margin: 0;
+    padding: 22px 24px; border-radius: 0; border-top: 0; border-inline: 0; border-left: 1px solid var(--line-strong);
+    box-shadow: -12px 0 40px rgba(0, 0, 0, 0.45); transition: none;
+  }
+  body.on-table .tray-handle { display: none; }
+  body.on-table .tray-more { margin-top: 18px; }
+  body.on-table .hud-title { font-size: 2.4rem; }
+}
+
+/* How to play, on the home screen */
+.how-to-play { display: grid; gap: 8px; margin-top: 18px; }
+.how-to-play h2 { font-size: 1.2rem; margin-bottom: 4px; }
+.how-to-play details { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--ink-2); padding: 12px 14px; }
+.how-to-play summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; }
+.how-to-play summary::-webkit-details-marker { display: none; }
+.how-to-play summary::after { content: "+"; color: var(--text-faint); }
+.how-to-play details[open] summary::after { content: "−"; }
+.how-to-play details[open] summary { margin-bottom: 10px; }
+.how-to-play ol { margin: 0 0 10px; padding-left: 1.2em; display: grid; gap: 6px; color: var(--text-dim); }
+.how-to-play p { color: var(--text-dim); font-size: 0.95rem; }
+.how-to-play strong { color: var(--text); font-weight: 600; }

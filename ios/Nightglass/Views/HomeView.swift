@@ -63,6 +63,8 @@ struct HomeView: View {
                     Text("Server").foregroundStyle(Color.textDim)
                 }
                 .tint(Color.textDim)
+
+                HowToPlay().padding(.top, 8)
             }
             .padding(20)
         }

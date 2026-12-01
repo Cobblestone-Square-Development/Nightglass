@@ -111,16 +111,16 @@ function tick() {
 setInterval(tick, 250);
 
 const scene = mountTable($('stage'), { overlay: $('labels'), hud, you: youParam != null ? Number(youParam) : null,
-  insetTop: Number(q.get('top')) || 0, insetBottom: Number(q.get('bottom')) || 0 });
+  insetTop: Number(q.get('top')) || 0, insetBottom: Number(q.get('bottom')) || 0, insetRight: Number(q.get('right')) || 0 });
 // For the apps around the scene: which seat is "you", and how much of the screen their UI covers (px).
-window.nightglassScene = { setYou: (seat) => scene.setYou(seat), setInsets: (top, bottom) => scene.setInsets(top, bottom),
+window.nightglassScene = { setYou: (seat) => scene.setYou(seat), setInsets: (top, bottom, left, right) => scene.setInsets(top, bottom, left, right),
   setMe: (role, awake) => scene.setMe({ role, awake }) };
 // Preview: ?demo=1&you=2&me=Seer shows seat 2 changing into the Seer during the night.
 if (q.get('me')) scene.setMe({ role: q.get('me'), awake: true });
 // The web app hosts the scene in an iframe and reports its insets as its tray changes size.
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || !e.data) return;
-  if (e.data.type === 'nightglass:insets') scene.setInsets(e.data.top, e.data.bottom);
+  if (e.data.type === 'nightglass:insets') scene.setInsets(e.data.top, e.data.bottom, e.data.left, e.data.right);
   if (e.data.type === 'nightglass:you') scene.setYou(e.data.seat == null ? null : Number(e.data.seat));
   if (e.data.type === 'nightglass:me') scene.setMe(e.data);
 });

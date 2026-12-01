@@ -399,15 +399,17 @@ export function mountTable(canvas, opts = {}) {
   let aspect = 16 / 9;
   // Insets (px) covered by the page's own UI, e.g. instructions on top and the phone's tray at the bottom. The table
   // is framed in the band between them, and the picture still fills the whole canvas behind that UI.
-  const inset = { top: opts.insetTop || 0, bottom: opts.insetBottom || 0 };
+  const inset = { top: opts.insetTop || 0, bottom: opts.insetBottom || 0, left: 0, right: opts.insetRight || 0 };
   const insetNow = { ...inset };
   function frame3(w, h) {
     const band = Math.max(h * 0.3, h - insetNow.top - insetNow.bottom);
-    aspect = w / band;
+    const bandW = Math.max(w * 0.3, w - insetNow.left - insetNow.right);
+    aspect = bandW / band;
     camera.aspect = aspect;
     camera.fov = aspect < 1 ? Math.min(75, (2 * Math.atan(Math.tan(rad(25)) / aspect) * 180) / Math.PI)
       : aspect < 16 / 9 ? (2 * Math.atan((Math.tan(rad(16)) * Math.max(1.55, aspect)) / aspect) * 180) / Math.PI : 32;
-    if (band < h - 0.5) camera.setViewOffset(w, band, 0, -insetNow.top, w, h); else camera.clearViewOffset();
+    if (band < h - 0.5 || bandW < w - 0.5) camera.setViewOffset(bandW, band, -insetNow.left, -insetNow.top, w, h);
+    else camera.clearViewOffset();
     camera.updateProjectionMatrix();
   }
   function resize() {
@@ -584,9 +586,9 @@ export function mountTable(canvas, opts = {}) {
     dustGeo.attributes.position.needsUpdate = true;
 
     // Ease towards new insets (the tray grows and shrinks between phases)
-    if (Math.abs(insetNow.top - inset.top) + Math.abs(insetNow.bottom - inset.bottom) > 0.5) {
+    if (['top', 'bottom', 'left', 'right'].some((s) => Math.abs(insetNow[s] - inset[s]) > 0.5)) {
       const k = firstFrame ? 1 : 1 - Math.exp(-real * 6);
-      insetNow.top += (inset.top - insetNow.top) * k; insetNow.bottom += (inset.bottom - insetNow.bottom) * k;
+      for (const s of ['top', 'bottom', 'left', 'right']) insetNow[s] += (inset[s] - insetNow[s]) * k;
       frame3(Math.max(2, canvas.clientWidth), Math.max(2, canvas.clientHeight));
     }
 
@@ -619,7 +621,10 @@ export function mountTable(canvas, opts = {}) {
     setYou(seat) { you = seat; apply(); },
     /** Your role and whether it's your turn: only from your own phone, never from the server's public view. */
     setMe(m) { me = { role: (m && m.role) || null, awake: !!(m && m.awake) }; apply(); },
-    setInsets(top, bottom) { inset.top = Math.max(0, +top || 0); inset.bottom = Math.max(0, +bottom || 0); },
+    setInsets(top, bottom, left = 0, right = 0) {
+      inset.top = Math.max(0, +top || 0); inset.bottom = Math.max(0, +bottom || 0);
+      inset.left = Math.max(0, +left || 0); inset.right = Math.max(0, +right || 0);
+    },
     dispose() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); renderer.dispose(); labels.remove(); },
   };
 }

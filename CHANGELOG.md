@@ -35,6 +35,8 @@ that section into the next version.
   step, the night question, the clock, who died). The tray at the bottom holds only the choice in front of you;
   slide it up for your card, then **Roles** (every role in the game and what it does) and **Settings** (host
   controls, leaving). The table frames itself in the space between.
+- **On a computer the tray sits at the side** of the table, always open; the table frames itself beside it.
+- **How to play** on the home screen (web and iOS): getting started, one night, classic, and every role.
 - **Figures change into their roles**: on your own phone, your figure becomes your role's model while it's your turn
   at night (nobody else's screen shows it), and at the end everyone's figure becomes the card they finished with.
 

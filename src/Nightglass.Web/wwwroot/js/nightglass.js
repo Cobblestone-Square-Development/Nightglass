@@ -21,14 +21,17 @@ window.nightglass = {
     if (!on) { t.ro?.disconnect(); t.ro = null; t.scene = null; t.last = ""; t.you = undefined; t.me = ""; return; }
     const send = (msg) => { try { scene.contentWindow?.postMessage(msg, location.origin); } catch { /* not loaded */ } };
     const insets = (force) => {
+      const wide = this._wide?.mq.matches;
       // While the tray is slid up over the table, keep framing the table as for the closed tray.
-      if (tray.classList.contains("open") && t.last) return;
+      if (!wide && tray.classList.contains("open") && t.last) return;
       const top = Math.round(hud.getBoundingClientRect().bottom);
-      const bottom = Math.round(window.innerHeight - tray.getBoundingClientRect().top);
-      const key = `${top}:${bottom}`;
+      // On a computer the tray is a panel at the side; on a phone it's at the bottom.
+      const right = wide ? Math.round(window.innerWidth - tray.getBoundingClientRect().left) : 0;
+      const bottom = wide ? 0 : Math.round(window.innerHeight - tray.getBoundingClientRect().top);
+      const key = `${top}:${bottom}:${right}`;
       if (!force && key === t.last) return;
       t.last = key;
-      send({ type: "nightglass:insets", top, bottom });
+      send({ type: "nightglass:insets", top, bottom, left: 0, right });
     };
     if (t.scene !== scene) {
       t.ro?.disconnect();
@@ -46,6 +49,17 @@ window.nightglass = {
     // Your role and whether it's your turn: only ever sent to this phone's own table.
     const meKey = JSON.stringify(me ?? null);
     if (meKey !== t.me) { t.me = meKey; if (me) send({ type: "nightglass:me", ...me }); }
+  },
+
+  // Tell the room page whether this is a wide screen (a computer), where the tray sits at the side. null stops.
+  watchWide(dotnetRef) {
+    const w = (this._wide ??= { mq: window.matchMedia("(min-width: 900px)"), ref: null, on: null });
+    if (w.on) { w.mq.removeEventListener("change", w.on); w.on = null; }
+    w.ref = dotnetRef;
+    if (!dotnetRef) return;
+    w.on = () => dotnetRef.invokeMethodAsync("SetWide", w.mq.matches).catch(() => {});
+    w.mq.addEventListener("change", w.on);
+    w.on();
   },
 
   // Warm the sky at dawn.
