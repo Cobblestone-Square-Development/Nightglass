@@ -99,6 +99,13 @@ button { font: inherit; color: inherit; }
 .topbar .spacer { flex: 1; }
 
 .screen { flex: 1; display: flex; flex-direction: column; gap: 18px; animation: rise .45s var(--ease); }
+.table-embed {
+  display: block; width: 100%; height: 240px; border: 0; border-radius: 18px;
+  background: #07070c; box-shadow: 0 0 0 1px var(--line); transition: height .4s var(--ease);
+}
+.table-embed.night { height: 170px; }
+@media (min-height: 860px) { .table-embed { height: 300px; } .table-embed.night { height: 200px; } }
+
 .screen-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
 
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

@@ -45,6 +45,10 @@ else
         <div class="banner warn center">Paused by the host</div>
     }
 
+    @* The shared 3D table, as on iOS: public information only, so it's safe to show on every phone. *@
+    <iframe class="table-embed @(View.Phase == RoomPhase.Night ? "night" : "")" src="@SceneUrl" title="The table"
+            loading="lazy" aria-hidden="true" tabindex="-1"></iframe>
+
     @switch (View.Phase)
     {
         case RoomPhase.Lobby:
@@ -95,6 +99,9 @@ else
 }
 
 @code {
+    private string SceneUrl => $"/scene/table.html?embed=1&room={Uri.EscapeDataString(View!.RoomCode)}"
+        + (View.YourSeat is { } seat ? $"&you={seat}" : "");
+
     [Parameter] public string Code { get; set; } = "";
 
     private bool _hostSheet;
