@@ -22,6 +22,7 @@ The previews are a strip of four frames across the loop, lit like a night table.
 | `kit.py` | Shared pieces: materials, primitives, the plinth every role stands on, looping animation, export. |
 | `roles/<role>.py` | One file per role: `TEAM` (its colour) and `build()`. |
 | `build.py` | Builds roles, exports `.glb`, renders previews. |
+| `sources/` | Generated or hand-made models a role builds on (the Seer is the witch from the character sheet). |
 
 ## Making or replacing a model by hand
 

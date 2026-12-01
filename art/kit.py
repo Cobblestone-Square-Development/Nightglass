@@ -159,7 +159,8 @@ def wave(t, cycles=1, phase=0.0):
     return math.sin(2 * math.pi * (cycles * t + phase))
 
 
-def export(path):
+def export(path, image_format="AUTO"):
+    """image_format: "AUTO" keeps each texture's own format; "JPEG" suits large painted textures."""
     bpy.ops.object.select_all(action="DESELECT")
     for obj in bpy.context.scene.objects:
         obj.select_set(obj.type in {"MESH", "EMPTY"} and not obj.get("cutter"))
@@ -171,6 +172,7 @@ def export(path):
         export_animation_mode="SCENE",
         export_cameras=False,
         export_lights=False,
+        export_image_format=image_format,
     )
 
 

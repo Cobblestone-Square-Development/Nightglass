@@ -58,7 +58,7 @@ def main():
         kit.reset()
         role.build()
         out = os.path.join(MODELS, f"{name}.glb")
-        kit.export(out)
+        kit.export(out, getattr(role, "IMAGE_FORMAT", "AUTO"))
         print(f"MODEL {out} {os.path.getsize(out) // 1024} KB")
 
         if args.previews:

@@ -17,6 +17,8 @@ that section into the next version.
   it's safe on a TV. `?demo=1` plays a scripted game without a server.
 - **iOS app** (`ios/`, SwiftUI): create or join a room, the lobby, your card, the night's prompts, the day, the
   vote and the results, with the 3D table above. It talks to the same server; no server changes needed.
+- **The Seer is the witch** from the character sheet: a generated model (`art/sources/witch.glb`) fitted onto the
+  plinth by `art/roles/seer.py`, swaying in her 4-second idle. She shows wherever the Seer's model does.
 
 ## [1.2.0] - 2026-12-01
 
