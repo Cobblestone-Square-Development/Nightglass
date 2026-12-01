@@ -22,7 +22,7 @@
     }
     @if (clock)
     {
-        <CountdownTimer Countdown="View.Countdown" Small="View.Phase == RoomPhase.Voting" UrgentMs="@(View.Phase == RoomPhase.Day ? 30_000 : 5_000)" />
+        <CountdownTimer Countdown="View.Countdown" Small="View.Phase == RoomPhase.Voting || title is not null" UrgentMs="@(View.Phase == RoomPhase.Day ? 30_000 : 5_000)" />
     }
     @if (sub is not null)
     {
@@ -49,7 +49,7 @@
             {
                 RoomPhase.Night when c.FellowWolves is not null && outNote is null => ("Who dies tonight?", null),
                 RoomPhase.Night => (c.Question, outNote),
-                RoomPhase.Day => (null, dawn is null ? null : dawn.Killed is { } k ? $"{names[k]} was killed" : "Nobody died"),
+                RoomPhase.Day => ("It's daytime", dawn is null ? null : dawn.Killed is { } k ? $"The Werewolves killed {names[k]}" : "Nobody was killed"),
                 RoomPhase.Voting => (c.VoteRound == 2 ? "Revote" : "Vote", outNote),
                 RoomPhase.Results when View.Result is { } r => (Verdict(r.Outcome), Text.Winners(r.Outcome)),
                 _ => (null, null),
@@ -63,7 +63,7 @@
                 string? line = View.Prompt switch
                 {
                     null => null,
-                    { IsDecoy: true } => acted ? "Done. Tap along." : "Tap along.",
+                    { IsDecoy: true } => acted ? "Done. Keep tapping, so nobody can tell." : "Not your turn. Keep tapping, so nobody can tell who's awake.",
                     { ActingAs: { } acting } p when acting != View.StartingRole => $"You wake as {Text.WithArticle(acting)} (Mimic). {Text.Instruction(p)}",
                     var p => Text.Instruction(p),
                 };

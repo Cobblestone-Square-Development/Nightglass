@@ -50,7 +50,7 @@ public class NightUiTests
         t.Start();
         var cut = t.Render();
 
-        Assert.Contains("Tap along", cut.Eyebrow());
+        Assert.Contains("Not your turn", cut.Eyebrow());
         Assert.Equal(["1", "2", "3"], cut.Choices());
         Assert.Empty(cut.RevealLines());
         cut.Choose("1");
@@ -229,7 +229,7 @@ public class NightUiTests
 
         cut.Press("Got it");
         Assert.Empty(cut.RevealLines());
-        Assert.Contains("Tap along", cut.Eyebrow());
+        Assert.Contains("Not your turn", cut.Eyebrow());
         Assert.Single(t.Client.Calls);
     }
 
@@ -261,7 +261,7 @@ public class NightUiTests
         cut.Choose("1");
         cut.Press("Confirm");
         t.SkipTo(Seer);
-        Assert.Contains("Tap along", cut.Eyebrow());
+        Assert.Contains("Not your turn", cut.Eyebrow());
         Assert.Empty(cut.RevealLines());
     }
 }

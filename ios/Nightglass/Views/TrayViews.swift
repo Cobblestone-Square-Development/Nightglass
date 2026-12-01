@@ -210,10 +210,11 @@ struct InfoSheet: View {
                         "The night ends when the pack agrees and everyone else has answered their question."]
             case .night:
                 return ["Answer your question by tapping a player. Everyone gets a different one.",
-                        "At dawn the village sees every question and its answer, but never who answered.",
+                        "In the day, talk about your question and who you named. Nobody else sees it.",
                         "Meanwhile the Werewolves choose someone to kill."]
             case .day:
-                return ["Who died is written over the table. Last night's questions and answers are in the tray.",
+                return ["Who the Werewolves killed is written over the table.",
+                        "Talk about your questions from the night: who you named, and why.",
                         "Talk it over and find the Werewolves. Roles stay hidden until the end.",
                         "The vote starts when the clock runs out, or when the host starts it."]
             case .voting where c.voteRound == 2:
@@ -237,7 +238,7 @@ struct InfoSheet: View {
             return ["A game is under way. You'll be dealt in next round."]
         case .night:
             var lines = ["Roles wake one at a time, in the order shown by the dots at the top.",
-                         "When it's your turn, the line under the title tells you what to do, and your figure at the table changes into your role (only on your phone).",
+                         "When it's your turn, the line under the title tells you what to do.",
                          "When it isn't, tap along anyway, so nobody can tell from across the table who's awake. Those taps go nowhere."]
             if let p = view.prompt, !p.isDecoy { lines.insert("Your turn: \(Words.instruction(p))", at: 0) }
             return lines

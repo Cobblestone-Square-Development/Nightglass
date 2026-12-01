@@ -83,7 +83,7 @@ function classicHud(v) {
   const c = v.classic;
   const name = (s) => v.seatNames[s];
   const dawn = c.dawns[c.dawns.length - 1];
-  const news = dawn ? (dawn.killed != null ? `${name(dawn.killed)} was killed in the night.` : 'Nobody died in the night.') : '';
+  const news = dawn ? (dawn.killed != null ? `The Werewolves killed ${name(dawn.killed)}` : 'Nobody was killed') : '';
   switch (v.phase) {
     case 'Night':
       text(el.eyebrow, `Night ${c.day}`);

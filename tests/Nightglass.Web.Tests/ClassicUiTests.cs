@@ -5,7 +5,7 @@ using static Nightglass.Engine.RoleId;
 
 namespace Nightglass.Web.Tests;
 
-/// <summary>Classic Werewolf on a phone: the night question over the table, the answers in the tray, the news at dawn.</summary>
+/// <summary>Classic Werewolf on a phone: your own question over the table (or the victim, for a Werewolf), the news by day.</summary>
 public class ClassicUiTests
 {
     // Four players; in the classic game P0 is the Werewolf. (The one-night deal only sets up the lobby.)
@@ -57,7 +57,7 @@ public class ClassicUiTests
     }
 
     [Fact]
-    public void Dawn_shows_who_died_and_every_question_with_its_answer()
+    public void Day_says_who_the_werewolves_killed_and_nothing_else()
     {
         using var t = Classic(1);
         var question = t.View.Classic!.Question!;
@@ -67,9 +67,9 @@ public class ClassicUiTests
         var cut = t.Render();
 
         Assert.Equal(RoomPhase.Day, t.View.Phase);
-        Assert.Equal("P2 was killed", cut.Instruction());
-        Assert.Equal(3, cut.FindAll(".dawn-answers li").Count);
-        Assert.Contains(cut.FindAll(".dawn-answers li"), li => li.TextContent.Contains(question) && li.TextContent.Contains("P3"));
+        Assert.Equal("It's daytime", cut.HudTitle());
+        Assert.Equal("The Werewolves killed P2", cut.Instruction());
+        Assert.DoesNotContain(question, cut.Markup);            // the questions are for talking over, not for the screen
     }
 }
 
@@ -108,5 +108,6 @@ public class CardFirstUiTests
 
         cut.Find("button.info-btn").Click();
         Assert.Contains("tap along anyway", cut.Find(".info-lines").TextContent);
+        Assert.Contains("your taps do nothing", cut.Find(".turn-tag").TextContent);
     }
 }

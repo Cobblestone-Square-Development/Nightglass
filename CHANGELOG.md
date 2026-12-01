@@ -31,8 +31,7 @@ that section into the next version.
 
 ### Changed
 
-- **The tray is a slightly see-through bar** with a caret to slide it up; the table is a little closer on phones and
-  computers (the TV keeps the wide view); How to play folds into one row. No more hologram over the candle, and no
+- **The tray is a slightly see-through bar** with a caret to slide it up; the table is a little closer on phones; How to play folds into one row. No more hologram over the candle, and no
   medallions on the carpet.
 
 - **On phones the whole screen is the 3D table**, web and iOS. Only what you need right now is written over it (the
@@ -44,10 +43,14 @@ that section into the next version.
 - **A round starts with only your card** (a new Reveal phase): slide to look, then Continue. The night begins once
   every player has; bots are ready on their own, and the host can start without anyone who's slow.
 - **Classic: everyone gets their own question** each night, and the Werewolves get none: they only choose who dies.
-  Dawn shows every question with the player named in answer, never who answered.
+  The questions are for talking over in the day: the phones only say who the Werewolves killed.
 - **How to play** on the home screen (web and iOS): getting started, one night, classic, and every role.
-- **Figures change into their roles**: on your own phone, your figure becomes your role's model while it's your turn
-  at night (nobody else's screen shows it), and at the end everyone's figure becomes the card they finished with.
+- **Figures can change into their roles** (switched off until every role has its full character model; everyone is
+  a generic villager for now): on your own phone your figure would become your role's model while it's your turn at
+  night, and at the end everyone's the card they finished with. `ROLE_FIGURES` in `scene/src/table.js`.
+- **Clearer turns in one night**: when another role is awake your phone says it's not your turn (and that your taps
+  do nothing, but keep tapping); on your turn it says so.
+- **Look all the way round the table**: drag to turn the view a full 360°. The table is closer on phones only.
 
 ### Fixed
 

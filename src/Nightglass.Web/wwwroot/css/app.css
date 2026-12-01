@@ -660,10 +660,6 @@ body.on-table .topbar, body.on-table .table-hud { will-change: transform; }
 .tray-icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .lobby-actions { display: flex; gap: 10px; }
 .lobby-actions .btn { flex: 1; }
-.dawn-answers { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.dawn-answers li { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; }
-.dawn-answers .q { color: var(--text-dim); font-size: 0.95rem; }
-.dawn-answers .a { font-weight: 600; color: var(--moon); white-space: nowrap; }
 .info-btn {
   margin-left: auto; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
   background: rgba(11, 13, 23, 0.55); border: 1px solid var(--line-strong); color: var(--text-dim);
@@ -713,3 +709,7 @@ body.on-table .topbar, body.on-table .table-hud { will-change: transform; }
 .how-to-play ol { margin: 0 0 10px; padding-left: 1.2em; display: grid; gap: 6px; color: var(--text-dim); }
 .how-to-play p { color: var(--text-dim); font-size: 0.95rem; }
 .how-to-play strong { color: var(--text); font-weight: 600; }
+
+/* Whose turn it is, above the night's choices */
+.turn-tag { color: var(--village); }
+.turn-tag.decoy { color: var(--text-faint); }

@@ -22,7 +22,10 @@
     else
     {
         <div class="panel stack">
-            @* What to do is written over the table; the tray holds the choices. *@
+            @* What to do is written over the table; the tray holds the choices, labelled so it's clear whose turn it is. *@
+            <div class="eyebrow turn-tag @(prompt.IsDecoy ? "decoy" : "")">
+                @(prompt.IsDecoy ? "Not your turn · your taps do nothing" : "Your turn")
+            </div>
 
             @foreach (var line in fresh)
             {

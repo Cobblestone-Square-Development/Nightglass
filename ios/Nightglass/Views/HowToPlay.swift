@@ -33,7 +33,7 @@ struct HowToPlay: View {
             section("Classic", steps: [
                 "Werewolves and Villagers only. The Werewolves know each other.",
                 "Night: the Werewolves agree on someone to kill. Meanwhile everyone answers a question about the players, in secret.",
-                "Dawn: who died, and how many named each player.",
+                "Day: you find out who the Werewolves killed. Talk about your questions and who you named.",
                 "Day: talk, then vote someone out, or No one. A tie gets one revote; a second tie spares everyone.",
                 "The dead stay quiet. Roles are shown only at the end.",
             ], winning: "The village wins when every Werewolf is out. The Werewolves win when they're as many as everyone else.")

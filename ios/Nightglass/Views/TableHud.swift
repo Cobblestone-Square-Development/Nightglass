@@ -23,7 +23,7 @@ struct TableHud: View {
                 StepDots(index: step.index, count: step.count)
             }
             if view.phase == .day || view.phase == .voting, !view.paused {
-                CountdownText(countdown: view.countdown, size: view.phase == .day ? 48 : 30,
+                CountdownText(countdown: view.countdown, size: view.phase == .day && title == nil ? 48 : 30,
                               urgentMs: view.phase == .day ? 30_000 : 5_000)
             }
             if let sub {
@@ -52,8 +52,8 @@ struct TableHud: View {
             case .night:
                 return (c.question, out)
             case .day:
-                let news = c.dawns.last.map { d in d.killed.map { "\(name($0)) was killed" } ?? "Nobody died" }
-                return (nil, news)
+                let news = c.dawns.last.map { d in d.killed.map { "The Werewolves killed \(name($0))" } ?? "Nobody was killed" }
+                return ("It's daytime", news)
             case .voting:
                 return (c.voteRound == 2 ? "Revote" : "Vote", out)
             case .results:
@@ -71,7 +71,7 @@ struct TableHud: View {
             if let p = view.prompt {
                 if p.isDecoy {
                     let acted = client.unread.map { $0.round == view.round && $0.stepIndex == step.index } ?? false
-                    line = acted ? "Done. Tap along." : "Tap along."
+                    line = acted ? "Done. Keep tapping, so nobody can tell." : "Not your turn. Keep tapping, so nobody can tell who's awake."
                 } else if let acting = p.actingAs, acting != view.startingRole {
                     line = "You wake as \(acting.withArticle) (Mimic). \(Words.instruction(p))"
                 } else {

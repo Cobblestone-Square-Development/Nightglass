@@ -39,7 +39,9 @@ struct NightView: View {
 
     @ViewBuilder
     private func promptBody(_ p: Prompt) -> some View {
-        // What to do is written over the table (TableHud); the tray holds the choices.
+        // What to do is written over the table (TableHud); the tray holds the choices, labelled so it's clear whose turn it is.
+        Eyebrow(p.isDecoy ? "Not your turn · your taps do nothing" : "Your turn",
+                color: p.isDecoy ? .textFaint : .village)
 
         ForEach(fresh, id: \.self) { line in
             Text(line).font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.moon)

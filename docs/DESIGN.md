@@ -97,8 +97,8 @@ eliminated as it goes.
   The wolves get no question. The night
   ends once the wolves agree and everyone has answered (or the host ends it; then the wolves' most-picked victim
   dies, and a tie between picks means nobody does).
-- **Dawn:** who was killed (or nobody), and every question asked with the player named in answer, in a shuffled
-  order: something for the village to talk about. Nobody sees who answered.
+- **Day:** the phones say who the Werewolves killed (or nobody). The questions aren't shown: players talk about
+  their own question and who they named, out loud.
 - **Day and vote:** the living talk, then vote someone out or **No one**. If No one ties or beats the leader,
   nobody goes. A tie between players → **one revote between the tied**; a second tie → nobody, and night falls.
 - **Death:** roles stay hidden until the end. The dead watch quietly; they get no prompts and can't vote.

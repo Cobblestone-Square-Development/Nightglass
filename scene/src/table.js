@@ -341,7 +341,10 @@ export function mountTable(canvas, opts = {}) {
     if (!holo.cache.has(url)) holo.cache.set(url, loader.loadAsync(url));
     return holo.cache.get(url);
   };
+  // Off until every role has its full character model: until then everyone stays a generic villager.
+  const ROLE_FIGURES = false;
   function roleTarget(i) {
+    if (!ROLE_FIGURES) return null;
     const out = view.result && view.result.outcome;
     if (view.phase === 'Results' && out) return out.finalPlayerRoles[i] || null;
     if (view.phase === 'Night' && !view.paused && me.awake && me.role && you === i) return me.role;
@@ -429,7 +432,8 @@ export function mountTable(canvas, opts = {}) {
   // Drag to look around
   let yaw = 0, pitch = 0, dragging = false, lx = 0, ly = 0;
   const pd = (e) => { dragging = true; lx = e.clientX; ly = e.clientY; try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ } };
-  const pm = (e) => { if (!dragging) return; yaw = Math.max(-0.9, Math.min(0.9, yaw - (e.clientX - lx) * 0.005)); pitch = Math.max(-0.2, Math.min(0.3, pitch + (e.clientY - ly) * 0.003)); lx = e.clientX; ly = e.clientY; };
+  // All the way round the table: yaw is free; only the height is limited.
+  const pm = (e) => { if (!dragging) return; yaw = yaw - (e.clientX - lx) * 0.005; pitch = Math.max(-0.2, Math.min(0.3, pitch + (e.clientY - ly) * 0.003)); lx = e.clientX; ly = e.clientY; };
   const pu = () => { dragging = false; };
   canvas.addEventListener('pointerdown', pd); canvas.addEventListener('pointermove', pm);
   canvas.addEventListener('pointerup', pu); canvas.addEventListener('pointercancel', pu);
@@ -599,12 +603,15 @@ export function mountTable(canvas, opts = {}) {
     const wide = Math.max(0, n - 5);
     const tall = aspect < 1;
     const yy = yaw + (dragging ? 0 : 0.05 * Math.sin(clock * 0.17));
-    const dist = ((tall ? 6.2 : 5.7) + wide * (tall ? 0.5 : 0.4)) * zoom;
+    // Closer on a phone; a computer's wide screen keeps the full view.
+    const dist = ((tall ? 6.2 : 5.7) + wide * (tall ? 0.5 : 0.4)) * (canvas.clientWidth < 900 ? zoom : 1);
     const hgt = (tall ? 3.6 : 2.7) + wide * 0.22 + pitch * 5;
     camPos.set(Math.sin(yy) * dist, hgt, Math.cos(yy) * dist);
     const ck = firstFrame ? 1 : 1 - Math.exp(-real * 2.5);
     camera.position.lerp(camPos, ck);
-    camLook.set(0, tall ? 1.1 : 1.38, tall ? -0.7 : -1.2 + wide * 0.08);
+    // Look past the candle to the far side of the table, whichever way round the camera has gone.
+    const lookZ = tall ? -0.7 : -1.2 + wide * 0.08;
+    camLook.set(Math.sin(yy) * lookZ, tall ? 1.1 : 1.38, Math.cos(yy) * lookZ);
     lookCur.lerp(camLook, ck);
     firstFrame = false;
     camera.lookAt(lookCur);

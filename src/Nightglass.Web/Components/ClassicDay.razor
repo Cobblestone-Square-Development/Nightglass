@@ -1,14 +1,12 @@
 @inject GameClient Client
 
-@* Day in a classic game: the night question's tally to talk over (the news is written over the table). *@
-<div class="screen">
-    <DawnNews Dawn="View.Classic!.Dawns.LastOrDefault()" Names="View.SeatNames" />
-
-    @if (View.YouAreHost)
-    {
+@* Day in a classic game: the news is written over the table; the night's questions are for talking over, out loud. *@
+@if (View.YouAreHost)
+{
+    <div class="screen">
         <button class="btn btn-block" @onclick="() => Client.Do(HubMethods.StartVotingNow)">Vote now</button>
-    }
-</div>
+    </div>
+}
 
 @code {
     [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;

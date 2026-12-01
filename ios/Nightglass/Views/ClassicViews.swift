@@ -54,33 +54,13 @@ struct ClassicNightView: View {
     }
 }
 
-/// Last night's questions, each with the player named in answer. Never who answered.
-struct DawnNews: View {
-    let dawn: ClassicDawn
-    let names: [String]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(dawn.answers, id: \.self) { a in
-                HStack(alignment: .firstTextBaseline, spacing: 14) {
-                    Text(a.question).font(.subheadline).foregroundStyle(Color.textDim)
-                    Spacer(minLength: 0)
-                    Text(names[safe: a.seat] ?? "?").font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.moon)
-                }
-            }
-        }
-    }
-}
-
 struct ClassicDayView: View {
     @EnvironmentObject private var client: GameClient
     let view: PlayerView
 
     var body: some View {
+        // The news is written over the table; the night's questions are for talking over, out loud.
         VStack(alignment: .leading, spacing: 14) {
-            if let dawn = view.classic?.dawns.last, !dawn.answers.isEmpty {
-                DawnNews(dawn: dawn, names: view.seatNames)
-            }
             if view.youAreHost {
                 Button("Vote now") { Task { await client.send("StartVotingNow") } }.buttonStyle(QuietButton())
             }

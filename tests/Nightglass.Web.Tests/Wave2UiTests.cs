@@ -96,7 +96,7 @@ public class Wave2UiTests
         t.Start();
         t.SkipTo(Matchmaker);
         var cut = t.Render();
-        Assert.Contains("Tap along", cut.Eyebrow());
+        Assert.Contains("Not your turn", cut.Eyebrow());
         Assert.Equal(["P0", "P1", "You"], cut.Choices());
     }
 
