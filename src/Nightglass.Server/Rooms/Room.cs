@@ -807,13 +807,16 @@ public sealed class Room
                 c.Outcome!, c.ReviewTable(), [], Enumerable.Range(0, c.PlayerCount).Select(_ => (IReadOnlyList<GameEvent>)[]).ToList(),
                 c.Events.OfType<PlayerDied>().ToList(), []);
         if (_game is not { Phase: Phase.Ended, Outcome: { } outcome }) return null;
-        return new ResultInfo(
+        var result = new ResultInfo(
             outcome,
             Review.Table(_game),
             Review.NightFrames(_game),
             Enumerable.Range(0, _game.PlayerCount).Select(s => Review.WhatTheyKnew(_game, s)).ToList(),
             _game.Events.OfType<PlayerDied>().ToList(),
             _game.Events.OfType<PlayerSaved>().ToList());
+        // The night, one line per action (the replay's captions, without its opening deal and closing dawn).
+        var beats = Nightglass.Web.Services.Replay.Build(result, _game.Setup.Players);
+        return result with { Story = beats.Skip(1).Take(beats.Count - 2).Select(b => b.Line).ToList() };
     }
 
     // ── Internals ────────────────────────────────────────────────────────

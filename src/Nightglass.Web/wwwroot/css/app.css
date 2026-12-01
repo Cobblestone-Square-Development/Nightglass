@@ -715,3 +715,18 @@ body.on-table .topbar, body.on-table .table-hud { will-change: transform; }
 .how-to-play ol { margin: 0 0 10px; padding-left: 1.2em; display: grid; gap: 6px; color: var(--text-dim); }
 .how-to-play p { color: var(--text-dim); font-size: 0.95rem; }
 .how-to-play strong { color: var(--text); font-weight: 600; }
+
+/* The moon over a dark room while the 3D table loads */
+.table-loading { display: none; }
+body.on-table .table-loading {
+  display: grid; place-content: center; justify-items: center; gap: 18px; position: fixed; inset: 0; z-index: 0;
+  background: var(--ink-0); color: var(--text-dim); transition: opacity .6s var(--ease);
+}
+body.on-table .table-loading .moon { animation: pulse 2.4s ease-in-out infinite; }
+body.table-ready .table-loading { opacity: 0; pointer-events: none; }
+
+/* What happened in the night, at the end of a one-night game */
+.story { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; color: var(--text); }
+.story li::marker { color: var(--text-faint); }
+.story-end { display: grid; gap: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.story-end p { margin: 0; font-weight: 600; color: var(--moon); }

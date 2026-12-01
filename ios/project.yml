@@ -12,6 +12,9 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""          # set your team to run on a device
+    # The game server the app plays on. For now, your Mac on your Wi-Fi (find its address with
+    # `ipconfig getifaddr en0`); later, the hosted server, e.g. https://play.example.com. Run xcodegen after changing it.
+    NIGHTGLASS_SERVER: "http://192.168.1.101:5099"
 targets:
   Nightglass:
     type: application
@@ -39,6 +42,7 @@ targets:
     info:
       path: Nightglass/Resources/Info.plist
       properties:
+        NightglassServer: $(NIGHTGLASS_SERVER)
         # Plain http is allowed only for local-network servers (a laptop running Nightglass on your Wi-Fi).
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

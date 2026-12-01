@@ -27,6 +27,8 @@ else if (View is null)
 else
 {
     <iframe class="table-scene" src="@SceneUrl" title="The table" aria-hidden="true" tabindex="-1" @ref="_scene"></iframe>
+    @* Until the table is drawn (three.js and the figures take a moment), a moon instead of a blank screen. *@
+    <div class="table-loading" aria-hidden="true"><div class="moon"></div><p>Setting the table…</p></div>
 
     <header class="topbar">
         @if (Client.State != LinkState.Online)

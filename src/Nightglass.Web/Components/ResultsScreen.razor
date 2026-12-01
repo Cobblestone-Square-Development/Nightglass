@@ -7,40 +7,41 @@
     var outcome = result.Outcome;
     var names = View.SeatNames;
     var me = View.YourSeat;
-    var won = me is { } m && outcome.Winners.Contains(m);
     var deaths = result.Table.Where(r => r.Died).ToList();
 
     @if (!Details)
     {
-        @* Closed tray: the host deals again. The review is in the tray's upper part. *@
-        @if (View.YouAreHost)
-        {
-            <div class="screen">
+        @* The bar: what happened in the night, one line per action, then who died. The full review is slid up. *@
+        <div class="screen">
+            @if (result.Story is { Count: > 0 } story)
+            {
+                <ol class="story">
+                    @foreach (var line in story)
+                    {
+                        <li>@line</li>
+                    }
+                </ol>
+            }
+            <div class="story-end">
+                @if (deaths.Count == 0)
+                {
+                    <p>Nobody died.</p>
+                }
+                @foreach (var fate in Text.Fates(result.Deaths, result.Saves))
+                {
+                    <p>@(fate is PlayerDied { Cause: DeathCause.Vote } d ? $"{names[d.Seat]} is voted out" : Text.Fate(fate, names)).</p>
+                }
+            </div>
+            @if (View.YouAreHost)
+            {
                 <button class="btn btn-primary btn-block" @onclick="() => Client.Do(HubMethods.StartGame)">Deal again</button>
                 <button class="btn btn-block" @onclick="() => Client.Do(HubMethods.ReturnToLobby)">Change roles or players</button>
-            </div>
-        }
+            }
+        </div>
     }
     else
     {
     <div class="screen">
-        <div class="verdict @(won ? "win" : "lose")">
-            <p>
-                @if (deaths.Count == 0)
-                {
-                    <span>Nobody died.</span>
-                }
-                else
-                {
-                    <span>@Text.List(deaths.Select(d => d.Name)) died.</span>
-                }
-            </p>
-            @foreach (var fate in Text.Fates(result.Deaths, result.Saves).Where(f => f is not PlayerDied { Cause: DeathCause.Vote }))
-            {
-                <p class="small dim fate">@Text.Fate(fate, names).</p>
-            }
-        </div>
-
         <div class="tabs" role="tablist">
             <button role="tab" class="@(_tab == Tab.Summary ? "active" : "")" @onclick="() => _tab = Tab.Summary">Summary</button>
             <button role="tab" class="@(_tab == Tab.Replay ? "active" : "")" @onclick="() => _tab = Tab.Replay">Replay</button>

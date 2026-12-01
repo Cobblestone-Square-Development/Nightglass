@@ -18,7 +18,12 @@ window.nightglass = {
     const t = (this._table ??= { scene: null, ro: null, you: undefined, me: "", last: "" });
     const on = !!(scene && hud && tray);
     document.body.classList.toggle("on-table", on);
-    if (!on) { t.ro?.disconnect(); t.ro = null; t.scene = null; t.last = ""; t.you = undefined; t.me = ""; return; }
+    if (!on) { t.ro?.disconnect(); t.ro = null; t.scene = null; t.last = ""; t.you = undefined; t.me = ""; document.body.classList.remove("table-ready"); return; }
+    // The scene says when its first frame is drawn: drop the loading screen.
+    if (!t.onReady) {
+      t.onReady = (e) => { if (e.data?.type === "nightglass:ready" && e.source === t.scene?.contentWindow) document.body.classList.add("table-ready"); };
+      window.addEventListener("message", t.onReady);
+    }
     const send = (msg) => { try { scene.contentWindow?.postMessage(msg, location.origin); } catch { /* not loaded */ } };
     const insets = (force) => {
       const wide = this._wide?.mq.matches;

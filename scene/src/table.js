@@ -475,7 +475,7 @@ export function mountTable(canvas, opts = {}) {
   // ---------- Frame ----------
   let alive = true, raf = 0, prev = performance.now(), fpsN = 0, fpsT = -1;
   const camPos = V(), camLook = V(), lookCur = V(0, 1.4, -1.2), headP = V(), proj = V();
-  let nightW = 0, firstFrame = true;
+  let nightW = 0, firstFrame = true, readySent = false;
   const spinQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), tmpV = new THREE.Vector3();
   function frame(now) {
     if (!alive) return;
@@ -606,18 +606,22 @@ export function mountTable(canvas, opts = {}) {
     const yy = yaw + (dragging ? 0 : 0.05 * Math.sin(clock * 0.17));
     // Closer on a phone; a computer's wide screen keeps the full view.
     const dist = ((tall ? 6.2 : 5.7) + wide * (tall ? 0.5 : 0.4)) * (canvas.clientWidth < 900 ? zoom : 1);
-    const hgt = (tall ? 3.6 : 2.7) + wide * 0.22 + pitch * 5;
+    // On a phone, look down more steeply: the round table then fills more of a narrow screen without losing seats.
+    const phone = canvas.clientWidth < 900;
+    const hgt = (tall ? 3.6 : phone ? 3.9 : 2.7) + wide * 0.22 + pitch * 5;
     camPos.set(Math.sin(yy) * dist, hgt, Math.cos(yy) * dist);
     const ck = firstFrame ? 1 : 1 - Math.exp(-real * 2.5);
     camera.position.lerp(camPos, ck);
     // Look past the candle to the far side of the table, whichever way round the camera has gone.
     const lookZ = tall ? -0.7 : -1.2 + wide * 0.08;
-    camLook.set(Math.sin(yy) * lookZ, tall ? 1.1 : 1.38, Math.cos(yy) * lookZ);
+    camLook.set(Math.sin(yy) * lookZ, tall ? 1.1 : phone ? 0.95 : 1.38, Math.cos(yy) * lookZ);
     lookCur.lerp(camLook, ck);
     firstFrame = false;
     camera.lookAt(lookCur);
 
     composer.render(dt);
+    // The first frame with the table and its people in it: the page around us can drop its loading screen.
+    if (!readySent && standin && view) { readySent = true; try { opts.onReady?.(); } catch (_) { /* ignore */ } }
     fpsN++; fpsT += dt;
     if (fpsT > 2) {
       const fps = fpsN / fpsT; fpsN = 0; fpsT = 0;

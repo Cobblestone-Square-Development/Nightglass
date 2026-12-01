@@ -63,17 +63,27 @@ struct ResultsView: View {
 
     var body: some View {
         if !details {
-            if view.youAreHost {
-                VStack(spacing: 10) {
+            // The bar: what happened in the night, one line per action, then who died.
+            VStack(alignment: .leading, spacing: 12) {
+                if let result = view.result {
+                    ForEach(Array((result.story ?? []).enumerated()), id: \.offset) { i, line in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("\(i + 1).").foregroundStyle(Color.textFaint).monospacedDigit()
+                            Text(line).foregroundStyle(Color.text)
+                        }
+                    }
+                    Divider().overlay(Color.line)
+                    let fates = Words.fates(result, names: view.seatNames)
+                    Text(fates.isEmpty ? "Nobody died." : fates.joined(separator: ". ") + ".")
+                        .font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.moon)
+                }
+                if view.youAreHost {
                     Button("Deal again") { Task { await client.send("StartGame") } }.buttonStyle(PrimaryButton())
                     Button("Change roles or players") { Task { await client.send("ReturnToLobby") } }.buttonStyle(QuietButton())
                 }
             }
         } else if let result = view.result {
             VStack(alignment: .leading, spacing: 14) {
-                let fates = Words.fates(result, names: view.seatNames)
-                Text(fates.isEmpty ? "Nobody died." : fates.joined(separator: ". ") + ".")
-                    .foregroundStyle(Color.text)
                 Panel {
                     ForEach(result.table) { row in
                         HStack(spacing: 10) {

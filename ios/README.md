@@ -23,9 +23,10 @@ xcodegen                 # writes Nightglass.xcodeproj from project.yml
 open Nightglass.xcodeproj
 ```
 
-Set your team under Signing to run on a device. Start a server (see the main README), then in the app open
-**Server** on the home screen and enter its address: `http://<your computer's IP>:5099` on your Wi-Fi, or your
-public `https://` address once deployed. Plain `http` is only allowed for local-network addresses.
+Set your team under Signing to run on a device. Start a server (see the main README) and set its address in
+`project.yml` as `NIGHTGLASS_SERVER` before running `xcodegen`: `http://<your computer's IP>:5099` on your Wi-Fi
+(`ipconfig getifaddr en0`), or your public `https://` address once deployed. There's no setting for it in the
+app. Plain `http` is only allowed for local-network addresses.
 
 ## What it covers
 

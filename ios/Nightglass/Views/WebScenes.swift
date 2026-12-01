@@ -67,6 +67,8 @@ struct WebPage: UIViewRepresentable {
     var interactive = true
     /// JavaScript run once the page has loaded, and again whenever it changes.
     var script: String? = nil
+    /// Messages the page posts to `window.webkit.messageHandlers.nightglass`.
+    var onMessage: ((String) -> Void)? = nil
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
@@ -81,6 +83,8 @@ struct WebPage: UIViewRepresentable {
         web.isUserInteractionEnabled = interactive
         web.navigationDelegate = context.coordinator
         context.coordinator.script = script
+        context.coordinator.onMessage = onMessage
+        if onMessage != nil { web.configuration.userContentController.add(context.coordinator, name: "nightglass") }
         if let url { web.load(URLRequest(url: url)) }
         context.coordinator.loaded = url
         return web
@@ -88,6 +92,7 @@ struct WebPage: UIViewRepresentable {
 
     func updateUIView(_ web: WKWebView, context: Context) {
         let c = context.coordinator
+        c.onMessage = onMessage
         if url != c.loaded {
             c.loaded = url
             c.script = script
@@ -102,9 +107,15 @@ struct WebPage: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var loaded: URL?
         var script: String?
+        var onMessage: ((String) -> Void)?
+
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            if let text = message.body as? String { onMessage?(text) }
+        }
+
         func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
             if let script { web.evaluateJavaScript(script) }
         }
@@ -125,10 +136,30 @@ struct TableScene: View {
     var myRole: RoleId? = nil
     var myTurn = false
 
+    /// Until the scene has drawn its first frame (three.js and the figures take a moment), a moon instead of a blank screen.
+    @State private var ready = false
+
     var body: some View {
-        WebPage(url: url, script: script)
-            .background(Color.ink0)
-            .accessibilityLabel("The table, with every player")
+        WebPage(url: url, script: script, onMessage: { message in
+            if message == "ready" { withAnimation(.easeOut(duration: 0.6)) { ready = true } }
+        })
+        .background(Color.ink0)
+        .overlay {
+            if !ready {
+                ZStack {
+                    Color.ink0
+                    VStack(spacing: 18) {
+                        Circle()
+                            .fill(RadialGradient(colors: [Color(hex: 0xfbf6e6), Color(hex: 0xd9cfae)], center: .topLeading, startRadius: 4, endRadius: 70))
+                            .frame(width: 84, height: 84)
+                            .shadow(color: Color.moon.opacity(0.45), radius: 30)
+                        Text("Setting the table…").foregroundStyle(Color.textDim)
+                    }
+                }
+                .transition(.opacity)
+            }
+        }
+        .accessibilityLabel("The table, with every player")
     }
 
     private var script: String {

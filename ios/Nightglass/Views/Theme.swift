@@ -10,6 +10,7 @@ extension Color {
     static let ink1 = Color(hex: 0x0b0d17)
     static let ink2 = Color(hex: 0x141827)
     static let ink3 = Color(hex: 0x1d2236)
+    static let ink4 = Color(hex: 0x2a304a)
     static let line = Color(red: 220 / 255, green: 226 / 255, blue: 1).opacity(0.12)
     static let text = Color(hex: 0xe8e6df)
     static let textDim = Color(hex: 0xa19fae)

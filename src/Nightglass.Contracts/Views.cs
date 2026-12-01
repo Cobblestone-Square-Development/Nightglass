@@ -38,7 +38,10 @@ public sealed record ResultInfo(
     IReadOnlyList<ReviewFrame> Frames,
     IReadOnlyList<IReadOnlyList<GameEvent>> KnewBySeat,
     IReadOnlyList<PlayerDied> Deaths,
-    IReadOnlyList<PlayerSaved> Saves);
+    IReadOnlyList<PlayerSaved> Saves,
+    /// <summary>What happened in the night, one line per action, in order (one-night games; the same captions as the
+    /// replay). For phones that don't build the replay themselves.</summary>
+    IReadOnlyList<string>? Story = null);
 
 /// <summary>A Werewolf's current choice of victim (only ever sent to Werewolves).</summary>
 public sealed record WolfPick(int Seat, int Target);

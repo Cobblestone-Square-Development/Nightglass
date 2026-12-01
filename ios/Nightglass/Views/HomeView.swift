@@ -1,82 +1,104 @@
-// Start a room or join one with its code.
+// Join a room or host one: the same screen as the web app's home page (Home.razor). The server is set at build time
+// (NIGHTGLASS_SERVER in ios/project.yml).
 
 import SwiftUI
 
 struct HomeView: View {
     @EnvironmentObject private var client: GameClient
+    @State private var joining = true
     @State private var name = ""
     @State private var code = ""
     @State private var busy = false
-    @State private var showServer = false
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Eyebrow("One night. One vote.")
-                    Text("Nightglass").font(.serif(46)).foregroundStyle(Color.moon)
-                    Text("Someone is lying.").foregroundStyle(Color.textDim)
+            VStack(spacing: 18) {
+                // The moon and the name, centred, as on the web.
+                VStack(spacing: 14) {
+                    Circle()
+                        .fill(RadialGradient(colors: [Color(hex: 0xfbf6e6), Color(hex: 0xd9cfae)], center: .topLeading,
+                                             startRadius: 4, endRadius: 70))
+                        .frame(width: 84, height: 84)
+                        .shadow(color: Color.moon.opacity(0.45), radius: 30)
+                    Text("Nightglass").font(.serif(44)).foregroundStyle(Color.moon)
                 }
-                .padding(.top, 40)
+                .padding(.top, 56)
+                .padding(.bottom, 18)
 
-                Panel {
-                    Eyebrow("Your name", color: .textDim)
-                    TextField("", text: $name, prompt: Text("Name").foregroundStyle(Color.textFaint))
-                        .textInputAutocapitalization(.words)
-                        .autocorrectionDisabled()
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(Color.text)
-                        .submitLabel(.done)
+                // Join a room | Host a game
+                HStack(spacing: 0) {
+                    tab("Join a room", selected: joining) { joining = true }
+                    tab("Host a game", selected: !joining) { joining = false }
                 }
+                .padding(4)
+                .background(Color.ink2, in: Capsule())
+                .overlay(Capsule().stroke(Color.line))
 
-                Button("Start a room") { Task { await go { await client.create(name: trimmedName) } } }
-                    .buttonStyle(PrimaryButton())
-                    .disabled(trimmedName.isEmpty || busy)
-
-                Panel {
-                    Eyebrow("Join with a code", color: .textDim)
-                    HStack(spacing: 12) {
-                        TextField("", text: $code, prompt: Text("ABCD").foregroundStyle(Color.textFaint))
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                            .font(.system(size: 26, weight: .bold).monospaced())
-                            .tracking(4)
-                            .foregroundStyle(Color.text)
-                            .onChange(of: code) { _, v in code = String(v.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(6)) }
-                        Button("Join") { Task { await go { await client.join(code: code, name: trimmedName) } } }
-                            .buttonStyle(QuietButton())
-                            .frame(width: 100)
-                            .disabled(trimmedName.isEmpty || code.count < 4 || busy)
+                VStack(alignment: .leading, spacing: 14) {
+                    if joining {
+                        field("Room code") {
+                            TextField("", text: $code)
+                                .textInputAutocapitalization(.characters)
+                                .autocorrectionDisabled()
+                                .font(.system(size: 24, weight: .bold).monospaced())
+                                .tracking(6)
+                                .onChange(of: code) { _, v in code = String(v.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(4)) }
+                        }
                     }
+                    field("Your name") {
+                        TextField("", text: $name)
+                            .textInputAutocapitalization(.words)
+                            .autocorrectionDisabled()
+                            .submitLabel(.go)
+                            .onSubmit { Task { await submit() } }
+                    }
+                    Button(busy ? "One moment…" : joining ? "Join" : "Create room") { Task { await submit() } }
+                        .buttonStyle(PrimaryButton())
+                        .disabled(!canSubmit)
                 }
 
-                DisclosureGroup(isExpanded: $showServer) {
-                    TextField("", text: $client.serverURL, prompt: Text("https://nightglass.example.com"))
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .foregroundStyle(Color.text)
-                        .padding(.top, 8)
-                    Text("The Nightglass server everyone plays on. On your Wi-Fi it's http://<computer's IP>:5099.")
-                        .font(.footnote).foregroundStyle(Color.textFaint)
-                } label: {
-                    Text("Server").foregroundStyle(Color.textDim)
-                }
-                .tint(Color.textDim)
-
-                HowToPlay().padding(.top, 8)
+                HowToPlay().padding(.top, 10)
             }
-            .padding(20)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 30)
+            .frame(maxWidth: 480)
+            .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
         .onAppear { if name.isEmpty { name = client.savedName } }
     }
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var canSubmit: Bool { !busy && !trimmedName.isEmpty && (!joining || code.count == 4) }
 
-    private func go(_ action: () async -> Bool) async {
+    private func submit() async {
+        guard canSubmit else { return }
         busy = true
-        _ = await action()
+        _ = joining ? await client.join(code: code, name: trimmedName) : await client.create(name: trimmedName)
         busy = false
+    }
+
+    private func tab(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 15, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: 42)
+                .foregroundStyle(selected ? Color.text : Color.textDim)
+                .background(selected ? Color.ink4 : Color.clear, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func field<Content: View>(_ label: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.footnote).foregroundStyle(Color.textDim)
+            content()
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(Color.text)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 52)
+                .background(Color.ink2, in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.line))
+        }
     }
 }

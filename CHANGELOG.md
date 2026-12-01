@@ -31,6 +31,15 @@ that section into the next version.
 
 ### Changed
 
+- **The end of a one-night game says what happened**: the bar lists the night, one numbered line per action
+  ("Elif (Seer) looked at Ada's card: Night Watch."), then who died and how ("Cleo is voted out."). The full
+  review is still a slide up. The server sends the lines as `ResultInfo.Story`.
+- **A loading screen while the table loads** (web and iOS) instead of a blank screen.
+- **iOS home screen matches the web**: the moon, the two tabs, the room code and name fields, How to play.
+- **iOS: the server address is set when the app is built** (`NIGHTGLASS_SERVER` in `ios/project.yml`); the Server
+  row on the home screen is gone.
+- **The table is closer on phones**, iOS included.
+- **Less text**: no tagline on the home screen; no "keep tapping your phone" or "The Werewolves hunt" on the table.
 - **The tray is a slightly see-through bar** with a caret to slide it up; the table is a little closer on phones; How to play folds into one row. No more hologram over the candle, and no
   medallions on the carpet.
 
@@ -60,6 +69,8 @@ that section into the next version.
 
 ### Fixed
 
+- iOS: after the phone sleeps or the app is in the background, a connection that silently died is noticed and
+  rejoined, so the app no longer stays on the previous round after the host ends the game.
 - iOS: the SignalR client compiles (a type nested in a generic function).
 
 ## [1.2.0] - 2026-12-01

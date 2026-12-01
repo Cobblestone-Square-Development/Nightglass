@@ -50,6 +50,9 @@ final class HubConnection: NSObject {
     private var handshake: CheckedContinuation<Void, Error>?
     private var nextId = 0
     private var pingTask: Task<Void, Never>?
+    /// When we last heard anything from the server. It pings every 15 seconds, so 30 seconds of silence means the
+    /// socket is dead even if iOS hasn't said so (typical after the phone was locked or the app was in the background).
+    private var lastHeard = Date()
     private var generation = 0
 
     private(set) var isConnected = false
@@ -103,6 +106,7 @@ final class HubConnection: NSObject {
             send(#"{"protocol":"json","version":1}"#)
         }
         isConnected = true
+        lastHeard = Date()
         startPings(gen)
     }
 
@@ -162,6 +166,7 @@ final class HubConnection: NSObject {
     }
 
     private func handle(_ text: String) {
+        lastHeard = Date()
         for frame in text.split(separator: Self.separator, omittingEmptySubsequences: true) {
             guard let data = frame.data(using: .utf8),
                   let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
@@ -199,12 +204,25 @@ final class HubConnection: NSObject {
 
     private func startPings(_ gen: Int) {
         pingTask = Task { [weak self] in
+            var tick = 0
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(15))
+                try? await Task.sleep(for: .seconds(5))
                 guard let self, gen == self.generation else { return }
-                self.send(#"{"type":6}"#)
+                tick += 1
+                if tick % 3 == 0 { self.send(#"{"type":6}"#) }
+                if self.checkAlive(within: 30) == false { return }
             }
         }
+    }
+
+    /// Drop the connection (so the client reconnects and rejoins) if the server has been silent for too long.
+    /// Returns whether the connection is still considered alive.
+    @discardableResult
+    func checkAlive(within seconds: TimeInterval = 20) -> Bool {
+        guard isConnected else { return false }
+        guard Date().timeIntervalSince(lastHeard) > seconds else { return true }
+        dropped(HubError.server("The connection went quiet."))
+        return false
     }
 
     private func dropped(_ error: Error) {

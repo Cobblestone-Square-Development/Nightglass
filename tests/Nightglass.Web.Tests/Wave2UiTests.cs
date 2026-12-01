@@ -153,11 +153,12 @@ public class Wave2UiTests
     {
         using var t = BoundGame(4, 3, 3, 4, 3);
         var cut = t.Render();
-        Assert.Equal(["P2 is bound to P3 and dies with them."], cut.FindAll(".fate").Select(f => f.TextContent.Trim()));
+        Assert.Equal(["P3 is voted out.", "P2 is bound to P3 and dies with them."], cut.FindAll(".story-end p").Select(f => f.TextContent.Trim()));
+        Assert.NotEmpty(cut.FindAll(".story li"));                       // what happened in the night, line by line
 
         using var saved = BoundGame(2, 3, 3, 2, 3);
         var cut2 = saved.Render();
-        Assert.Equal(["P2 is saved by the Protector, P0."], cut2.FindAll(".fate").Select(f => f.TextContent.Trim()));
+        Assert.Equal(["P3 is voted out.", "P2 is saved by the Protector, P0."], cut2.FindAll(".story-end p").Select(f => f.TextContent.Trim()));
     }
 
     [Fact]
@@ -176,7 +177,7 @@ public class Wave2UiTests
         }
         var cut = t.Render();
         Assert.Equal("You won", cut.HudTitle());
-        Assert.Equal("The werewolves, the Jester and the Apprentice Jester win.", cut.FindAll(".verdict p")[0].TextContent.Trim());
+        Assert.Equal("The werewolves, the Jester and the Apprentice Jester win.", cut.Instruction());
     }
 
     [Fact]

@@ -19,9 +19,10 @@ final class GameClient: ObservableObject {
     @Published private(set) var link: LinkState = .offline
     @Published var notice: String?               // a one-line message: errors, kicked, room closed
     @Published private(set) var session: Session?
-    @Published var serverURL: String {
-        didSet { UserDefaults.standard.set(serverURL, forKey: Keys.server) }
-    }
+    /// The game server, fixed when the app is built: NIGHTGLASS_SERVER in ios/project.yml (Info.plist NightglassServer).
+    /// There's no setting for it in the app.
+    let serverURL: String = (Bundle.main.object(forInfoDictionaryKey: "NightglassServer") as? String)
+        .flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 } ?? "http://localhost:5099"
 
     /// Server clock minus local clock, so countdowns agree with the other phones.
     private(set) var clockOffsetMs: Int64 = 0
@@ -31,7 +32,6 @@ final class GameClient: ObservableObject {
     private var reconnecting: Task<Void, Never>?
 
     private enum Keys {
-        static let server = "nightglass.server"
         static let session = "nightglass.session"
         static let name = "nightglass.name"
     }
@@ -42,7 +42,7 @@ final class GameClient: ObservableObject {
     }
 
     init() {
-        serverURL = UserDefaults.standard.string(forKey: Keys.server) ?? "http://localhost:5099"
+        UserDefaults.standard.removeObject(forKey: "nightglass.server")   // an address typed into an older build
         if let data = UserDefaults.standard.data(forKey: Keys.session) {
             session = try? JSONDecoder().decode(Session.self, from: data)
         }
@@ -122,6 +122,9 @@ final class GameClient: ObservableObject {
     /// Call when the app comes back to the foreground (the socket usually died while the phone was locked).
     func resume() {
         guard session != nil else { return }
+        // Back from the background: a socket that went quiet while the phone was locked is dropped here, which
+        // reconnects and rejoins, so the screen catches up with the room instead of staying on an old round.
+        hub?.checkAlive(within: 20)
         if hub?.isConnected != true { lost() }
     }
 

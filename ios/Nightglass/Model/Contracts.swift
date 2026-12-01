@@ -238,6 +238,8 @@ struct ResultInfo: Codable {
     var table: [ReviewRow]
     var deaths: [PlayerDied]
     var saves: [PlayerSaved]?
+    /// What happened in the night, one line per action (one-night games).
+    var story: [String]?
 }
 
 // MARK: - Events (only the ones a phone describes)

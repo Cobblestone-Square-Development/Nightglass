@@ -52,7 +52,7 @@ function hud(v) {
       if (v.step) {
         text(el.eyebrow, `Night · ${v.step.index + 1} of ${v.step.count}`);
         text(el.title, stepTitle(v.step.role));
-        text(el.sub, v.step.overdue ? 'Waiting on someone…' : 'Everyone: keep tapping your phone.');
+        text(el.sub, v.step.overdue ? 'Waiting on someone…' : '');
         for (let i = 0; i < v.step.count; i++) {
           const dot = document.createElement('span');
           dot.className = i < v.step.index ? 'done' : i === v.step.index ? 'now' : '';
@@ -86,9 +86,9 @@ function classicHud(v) {
   const news = dawn ? (dawn.killed != null ? `The Werewolves killed ${name(dawn.killed)}` : 'Nobody was killed') : '';
   switch (v.phase) {
     case 'Night':
-      text(el.eyebrow, `Night ${c.day}`);
-      text(el.title, 'The Werewolves hunt');
-      text(el.sub, v.step?.overdue ? 'Waiting on someone…' : 'Everyone else: answer your question.');
+      text(el.eyebrow, '');
+      text(el.title, `Night ${c.day}`);
+      text(el.sub, v.step?.overdue ? 'Waiting on someone…' : '');
       break;
     case 'Day':
       text(el.eyebrow, `Day ${c.day} · talk it out`);
@@ -116,8 +116,14 @@ function tick() {
 }
 setInterval(tick, 250);
 
-const scene = mountTable($('stage'), { overlay: $('labels'), hud, you: youParam != null ? Number(youParam) : null,
-  zoom: embed ? 0.8 : 1,
+// Tell whoever hosts this page (the web app's room page, or the iOS app) that the table is drawn, so they can drop
+// their loading screen.
+const ready = () => {
+  try { if (window.parent !== window) window.parent.postMessage({ type: 'nightglass:ready' }, '*'); } catch (_) { /* ignore */ }
+  try { window.webkit?.messageHandlers?.nightglass?.postMessage('ready'); } catch (_) { /* ignore */ }
+};
+const scene = mountTable($('stage'), { overlay: $('labels'), hud, onReady: ready, you: youParam != null ? Number(youParam) : null,
+  zoom: embed ? 0.75 : 1,
   insetTop: Number(q.get('top')) || 0, insetBottom: Number(q.get('bottom')) || 0, insetRight: Number(q.get('right')) || 0 });
 // For the apps around the scene: which seat is "you", and how much of the screen their UI covers (px).
 window.nightglassScene = { setYou: (seat) => scene.setYou(seat), setInsets: (top, bottom, left, right) => scene.setInsets(top, bottom, left, right),
