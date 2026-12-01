@@ -692,6 +692,9 @@ body.on-table .topbar, body.on-table .table-hud { will-change: transform; }
   body.on-table .tray-handle { display: none; }
   body.on-table .tray-more { margin-top: 18px; }
   body.on-table .hud-title { font-size: 2.4rem; }
+  /* The card and its slider fill the side panel's width. */
+  body.on-table .table-tray .role-card { width: min(300px, 100%); }
+  body.on-table .table-tray .slider { width: min(320px, 100%); }
 }
 
 /* How to play, on the home screen */
