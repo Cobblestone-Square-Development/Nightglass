@@ -1,8 +1,8 @@
 """Seer: the witch from the character sheet, standing on the plinth, swaying gently as she looks into the night.
 
 Her figure is a generated model (art/sources/witch.glb, see art/sources/README.md). This script fits it to the
-role model rules (art/README.md): scaled into the 0.65 x 1.4 cylinder, standing on the plinth, cut to the size
-budget, with a 4-second idle loop.
+role model rules (art/README.md): scaled into the 0.65 x 1.4 cylinder and standing on the plinth, keeping
+the source's full detail, with a 4-second idle loop.
 """
 
 import math
@@ -16,9 +16,8 @@ TEAM = kit.VILLAGE
 
 SOURCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sources", "witch.glb")
 HEIGHT = 1.38         # standing height above the plinth top
-TRIANGLES = 4000      # the source has 12,000; the role model budget is ~300 KB
-TEXTURE = 512         # art/README.md: no textures larger than 512 px
-IMAGE_FORMAT = "JPEG"  # build.py exports this role's texture as JPEG
+TRIANGLES = None      # keep all 12,000 of the source's triangles (a number cuts it down)
+TEXTURE = None        # keep the source's 2048 px colour, bump and shine pictures (a number shrinks them)
 
 
 def _import_figure():
@@ -58,7 +57,7 @@ def _fit(figure):
 
 def _reduce(figure):
     tris = sum(len(p.vertices) - 2 for p in figure.data.polygons)
-    if tris > TRIANGLES:
+    if TRIANGLES and tris > TRIANGLES:
         m = figure.modifiers.new("Reduce", "DECIMATE")
         m.ratio = TRIANGLES / tris
         bpy.context.view_layer.objects.active = figure
@@ -77,14 +76,14 @@ def _textures(figure):
         for node in m.node_tree.nodes:
             if node.type == "TEX_IMAGE" and node.image:
                 img = node.image
-                if max(img.size) > TEXTURE:
+                if TEXTURE and max(img.size) > TEXTURE:
                     img.scale(TEXTURE, TEXTURE)
         bsdf = m.node_tree.nodes.get("Principled BSDF")
         if bsdf:
-            bsdf.inputs["Roughness"].default_value = 0.8
             # Her palette is deep purple; a little of her own colour as glow keeps her readable at night.
-            tex = next((n for n in m.node_tree.nodes if n.type == "TEX_IMAGE"), None)
-            if tex:
+            base = bsdf.inputs["Base Color"]
+            tex = base.links[0].from_node if base.is_linked else None
+            if tex is not None and tex.type == "TEX_IMAGE":
                 m.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
                 bsdf.inputs["Emission Strength"].default_value = 0.35
 

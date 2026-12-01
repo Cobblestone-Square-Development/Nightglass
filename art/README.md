@@ -33,7 +33,8 @@ A `.glb` made in Blender by hand works as long as it follows the same rules:
 - **Animation:** every animation loops in exactly 4 seconds (96 frames at 24 fps, frames 0–96, with the last
   frame matching the first). The game plays every clip in the file together, on repeat.
 - **Team colour:** the material named `Team` may be re-tinted by the game, so use it for team-coloured trim.
-- **Budget:** low poly, under ~300 KB per file, no textures larger than 512 px.
+- **Budget:** players load models over Wi-Fi, so detail wins over size: up to ~6 MB per file and 2048 px textures
+  (colour, bump and shine). Simple procedural roles stay small on their own.
 - Transform animation (move, rotate, scale) only. Animated lights and material values aren't exported.
 
 Every role has a model. A new role needs `art/roles/<role>.py` and an entry in

@@ -18,7 +18,8 @@ that section into the next version.
 - **iOS app** (`ios/`, SwiftUI): create or join a room, the lobby, your card, the night's prompts, the day, the
   vote and the results, with the 3D table above. It talks to the same server; no server changes needed.
 - **The Seer is the witch** from the character sheet: a generated model (`art/sources/witch.glb`) fitted onto the
-  plinth by `art/roles/seer.py`, swaying in her 4-second idle. She shows wherever the Seer's model does.
+  plinth by `art/roles/seer.py`, swaying in her 4-second idle, at full detail (12,000 triangles, 2048 px
+  textures). She shows wherever the Seer's model does. Role models may now be up to ~6 MB.
 
 ## [1.2.0] - 2026-12-01
 
