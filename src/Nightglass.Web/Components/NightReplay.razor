@@ -14,7 +14,7 @@
         @for (var seat = 0; seat < Names.Count; seat++)
         {
             var (x, y) = SeatPosition(seat);
-            <div class="replay-seat @(Current.Actor == seat ? "actor" : "")" style="left:@Pct(x);top:@Pct(y + LabelOffset)">@Names[seat]</div>
+            <div class="replay-seat @(Current.Actor == seat ? "actor" : "")" style="left:@Css.Pct(x);top:@Css.Pct(y + LabelOffset)">@Names[seat]</div>
         }
 
         @if (Current.Bonds is { Count: > 0 } bonds)
@@ -27,7 +27,7 @@
                     var (bx, by) = Position(b);
                     @* A thread whose card just slid reappears once the slide has finished. *@
                     var late = Current.Moved.Contains(a) || Current.Moved.Contains(b);
-                    <line @key="(bond, late ? _index : -1)" class="replay-thread @(late ? "late" : "")" x1="@Num(ax)" y1="@Num(ay)" x2="@Num(bx)" y2="@Num(by)" />
+                    <line @key="(bond, late ? _index : -1)" class="replay-thread @(late ? "late" : "")" x1="@Css.Num(ax)" y1="@Css.Num(ay)" x2="@Css.Num(bx)" y2="@Css.Num(by)" />
                 }
             </svg>
         }
@@ -38,7 +38,7 @@
             var role = card.Effective;
             <div @key="card.Id"
                  class="replay-card @Text.TeamClass(role) @(Current.Looked.Contains(slot) ? "looked" : "") @(Current.Moved.Contains(slot) ? "moved" : "") @(IsBound(card) ? "bound" : "")"
-                 style="left:@Pct(x);top:@Pct(y)">
+                 style="left:@Css.Pct(x);top:@Css.Pct(y)">
                 <RoleIcon Role="role" />
                 <span class="name">@Text.Name(role)</span>
                 @if (card.Mimicked is not null && !Compact)
@@ -69,13 +69,18 @@
 @code {
     [Parameter, EditorRequired] public ResultInfo Result { get; set; } = default!;
     [Parameter, EditorRequired] public IReadOnlyList<string> Names { get; set; } = [];
+    /// <summary>The replay is rebuilt (and restarted) only for a new round, not on every push of the same result.</summary>
+    [Parameter, EditorRequired] public int Round { get; set; }
     [Parameter] public bool Autoplay { get; set; }
     /// <summary>TV-sized layout.</summary>
     [Parameter] public bool Large { get; set; }
     [Parameter] public int BeatMs { get; set; } = 2200;
 
     private IReadOnlyList<ReplayStep> Steps = [];
-    private ResultInfo? _builtFor;
+    private int? _builtFor;
+    private int _placedFor = -1;
+    private List<(Card Card, SlotRef Slot)> _placed = [];
+    private Dictionary<int, SlotRef> _slotOf = [];
     private int _index;
     private bool _playing;
     private Timer? _timer;
@@ -90,39 +95,53 @@
     /// <summary>Card width as % of the board: smaller cards as the table grows, so seats never overlap.</summary>
     private double CardWidth => Names.Count switch { <= 6 => 13, <= 8 => 11.5, _ => 10.5 };
     private string CardText => Names.Count switch { <= 6 => "0.62rem", <= 8 => "0.56rem", _ => "0.5rem" };
-    private string CardSize => $"--card-w:{Pct(CardWidth)};--card-text:{CardText}";
+    private string CardSize => $"--card-w:{Css.Pct(CardWidth)};--card-text:{CardText}";
 
-    private IEnumerable<(Card Card, SlotRef Slot)> Placed =>
-        Current.Players.Select((c, i) => (c, SlotRef.Player(i)))
+    /// <summary>Every card and where it is this step, in a stable DOM order so moves animate rather than re-create.</summary>
+    private List<(Card Card, SlotRef Slot)> Placed
+    {
+        get
+        {
+            Place();
+            return _placed;
+        }
+    }
+
+    private SlotRef SlotOf(int cardId)
+    {
+        Place();
+        return _slotOf[cardId];
+    }
+
+    /// <summary>Work out card positions once per step, not once per card and thread.</summary>
+    private void Place()
+    {
+        if (_placedFor == _index) return;
+        _placedFor = _index;
+        _placed = Current.Players.Select((c, i) => (c, SlotRef.Player(i)))
             .Concat(Current.Center.Select((c, i) => (c, SlotRef.Center(i))))
-            .OrderBy(p => p.Item1.Id); // stable DOM order, so moves animate rather than re-create
-
-    private SlotRef SlotOf(int cardId) => Placed.First(p => p.Card.Id == cardId).Slot;
+            .OrderBy(p => p.Item1.Id)
+            .ToList();
+        _slotOf = _placed.ToDictionary(p => p.Card.Id, p => p.Slot);
+    }
 
     private bool IsBound(Card card) => Current.Bonds?.Any(b => b.Has(card.Id)) ?? false;
 
-    private static string Num(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-
     protected override void OnParametersSet()
     {
-        if (ReferenceEquals(_builtFor, Result)) return;
-        _builtFor = Result;
+        if (_builtFor == Round) return;
+        _builtFor = Round;
         Steps = Replay.Build(Result, Names);
         _index = 0;
+        _placedFor = -1;
         if (Autoplay) Play();
     }
 
-    private (double X, double Y) SeatPosition(int seat)
-    {
-        var angle = -Math.PI / 2 + 2 * Math.PI * seat / Names.Count;
-        return (50 + 40 * Math.Cos(angle), 46 + 36 * Math.Sin(angle));
-    }
+    private (double X, double Y) SeatPosition(int seat) => Css.Ellipse(seat, Names.Count, 50, 46, 40, 36);
 
     private (double X, double Y) Position(SlotRef slot) => slot.Kind == SlotKind.Player
         ? SeatPosition(slot.Index)
         : (50 + (slot.Index - 1) * 16, 46);
-
-    private static string Pct(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
 
     private void Next()
     {

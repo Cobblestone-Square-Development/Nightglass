@@ -22,8 +22,8 @@ def figure(name, x, cloak, skin, scarf, height, side):
     return p
 
 
-def build():
-    team = kit.plinth(TEAM)
+def build(team):
+    """Build the model on the plinth; `team` is the team-colour material."""
     skin = kit.mat("Skin", "#e8c9a0", rough=0.6)
     left = figure("Elder", -0.17, kit.mat("CloakRust", "#9c5b3c", rough=0.85), skin, team, 1.0, 1)
     right = figure("Younger", 0.17, kit.mat("CloakBlue", "#566a9c", rough=0.85), skin, team, 0.84, -1)
@@ -34,4 +34,3 @@ def build():
             obj.rotation_euler.y += math.radians(7) * side * (0.5 + 0.5 * kit.wave(t, 1, phase / 2))
 
         kit.animate(fig, lean)
-    return team

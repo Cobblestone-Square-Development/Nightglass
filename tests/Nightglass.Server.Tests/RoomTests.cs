@@ -49,6 +49,16 @@ public class RoomTests
         }));
     }
 
+    private void PlayToDay(string host, params string[] humans)
+    {
+        for (var i = 0; i < 500 && _room.ViewFor(host).Phase == RoomPhase.Night; i++)
+        {
+            foreach (var h in humans.Prepend(host)) ActIfPrompted(h);
+            Advance(0.5);
+        }
+        Assert.Equal(RoomPhase.Day, _room.ViewFor(host).Phase);
+    }
+
     private void PlayToResults(string host, params string[] humans)
     {
         for (var i = 0; i < 2000 && _room.ViewFor(host).Phase != RoomPhase.Results; i++)
@@ -333,6 +343,48 @@ public class RoomTests
         Ok(_room.Resume(host));
         var deadline = _room.ViewFor(host).Countdown!.DeadlineMs!.Value;
         Assert.Equal(_time.GetUtcNow().ToUnixTimeMilliseconds() + remaining, deadline);
+    }
+
+    [Fact]
+    public void Calling_the_vote_while_paused_gives_the_full_vote_time_once_resumed()
+    {
+        var host = Join("Ana");
+        Ok(_room.AddBots(host, 2));
+        Ok(_room.StartGame(host));
+        for (var i = 0; i < 500 && _room.ViewFor(host).Phase == RoomPhase.Night; i++)
+        {
+            ActIfPrompted(host);
+            Advance(0.5);
+        }
+        Advance(100);
+        Ok(_room.Pause(host));
+        Advance(30);
+        Ok(_room.StartVotingNow(host));
+
+        var paused = _room.ViewFor(host);
+        Assert.Equal(RoomPhase.Voting, paused.Phase);
+        Assert.Equal(_options.VoteSeconds * 1000L, paused.Countdown!.PausedRemainingMs);
+
+        Advance(60);
+        Ok(_room.Resume(host));
+        var deadline = _room.ViewFor(host).Countdown!.DeadlineMs!.Value;
+        Assert.Equal(_time.GetUtcNow().ToUnixTimeMilliseconds() + _options.VoteSeconds * 1000L, deadline);
+    }
+
+    [Fact]
+    public void Choosing_a_vote_only_updates_the_voters_own_view()
+    {
+        var (host, b, c) = ThreeHumans();
+        Ok(_room.StartGame(host));
+        PlayToDay(host, b, c);
+        Ok(_room.StartVotingNow(host));
+
+        Ok(_room.Act(b, seat => new SelectVote(seat, VoteChoice.NoOne)));
+        var snapshot = _room.SnapshotFor(b);
+        var (connections, view) = Assert.Single(snapshot.Players);
+        Assert.Equal(["conn-Ben"], connections);
+        Assert.Equal(VoteChoice.NoOne, view.YourVote);
+        Assert.Null(snapshot.Table);
     }
 
     [Fact]

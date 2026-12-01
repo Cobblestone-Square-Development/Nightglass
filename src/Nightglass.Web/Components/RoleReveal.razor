@@ -47,7 +47,7 @@
 
     private bool Shown => _dragging && _offset >= _max * 0.7;
 
-    private static string Px(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    private static string Px(double v) => Css.Num(v, "0.#");
 
     private async Task Down(PointerEventArgs e)
     {

@@ -120,4 +120,11 @@ public class SetupTests
             Assert.False(string.IsNullOrWhiteSpace(r.WinCondition));
         });
     }
+
+    [Fact]
+    public void Every_role_with_a_night_step_has_a_prompt_shape()
+    {
+        foreach (var role in Roles.All)
+            Assert.True((role.WakeOrder is not null) == (role.Night is not null), $"{role.Name}: night step and prompt disagree");
+    }
 }

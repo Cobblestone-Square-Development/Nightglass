@@ -13,9 +13,9 @@
 #                                          # Pass the version you're about to release if it isn't the suggested one.
 # Then cut the release from master: scripts/release.sh <version>
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 usage() { echo "usage: $0 [--update | --merge [version]]" >&2; exit 2; }
-die() { echo "error: $*" >&2; exit 1; }
 
 mode=preview; version=""
 case "${1:-}" in
@@ -24,7 +24,7 @@ case "${1:-}" in
   --merge) mode=merge; version="${2:-}"; [[ $# -le 2 ]] || usage ;;
   *) usage ;;
 esac
-[[ -z "$version" || "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || die "'$version' isn't a version like 1.2.3"
+[[ -z "$version" || "$version" =~ $VERSION_RE ]] || die "'$version' isn't a version like 1.2.3"
 
 cd "$(git rev-parse --show-toplevel)"
 git fetch -q origin master develop --tags
@@ -35,7 +35,7 @@ if git diff --quiet origin/master origin/develop; then
 fi
 
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
-previous="$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -v -- - | head -1 || true)"
+previous="$(latest_release_tag)"
 
 # Pull requests merged into develop since master: merge commits ("Merge pull request #12 from …") and squash
 # merges ("Title (#12)") on develop's first-parent line.
@@ -52,7 +52,7 @@ TITLE_MAX = 72
 
 # ---- Unreleased section of the changelog, by heading ----
 text = open(f"{work}/CHANGELOG.md").read()
-m = re.search(r"^## \[Unreleased\]\n(.*?)(?=^## \[|^\[[^\]]+\]: |\Z)", text, re.S | re.M)
+m = re.search(os.environ["UNRELEASED_RE"], text, re.S | re.M)
 unreleased = m.group(1).strip() if m else ""
 sections, current = {}, None
 for line in unreleased.splitlines():

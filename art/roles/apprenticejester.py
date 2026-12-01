@@ -7,8 +7,8 @@ import kit
 TEAM = kit.SOLO
 
 
-def build():
-    team = kit.plinth(TEAM)
+def build(team):
+    """Build the model on the plinth; `team` is the team-colour material."""
     skin = kit.mat("Face", "#f1e6d8", rough=0.5)
     gold = kit.mat("Gold", "#e0b25a", rough=0.3, metal=0.8)
     violet = kit.mat("Violet", "#7a4fc0", rough=0.7)
@@ -57,4 +57,3 @@ def build():
             obj.rotation_euler.x += math.radians(12) * kit.wave(t, 2, i * 0.5)
 
         kit.animate(p, wobble)
-    return team

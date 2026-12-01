@@ -12,8 +12,8 @@ def smooth(x):
     return x * x * (3 - 2 * x)
 
 
-def build():
-    team = kit.plinth(TEAM)
+def build(team):
+    """Build the model on the plinth; `team` is the team-colour material."""
     backs = (kit.mat("CardBackBlue", "#2b3a6e", rough=0.6), kit.mat("CardBackPlum", "#5a2b4e", rough=0.6))
     wood = kit.mat("Stand", "#5a3e2b", rough=0.85)
     edge = kit.mat("CardEdge", "#efe6d2", rough=0.6)
@@ -43,4 +43,3 @@ def build():
         obj.location.z += 0.08 * math.sin(math.pi * e) if t < 1 else 0
 
     kit.animate(swap, turn, step=1)
-    return team

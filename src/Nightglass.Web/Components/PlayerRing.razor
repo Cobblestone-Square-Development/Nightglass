@@ -7,10 +7,8 @@
     @for (var i = 0; i < Names.Count; i++)
     {
         var seat = i;
-        var angle = -Math.PI / 2 + 2 * Math.PI * seat / Names.Count;
-        var x = 50 + 44 * Math.Cos(angle);
-        var y = 50 + 40 * Math.Sin(angle);
-        <div class="seat @(SeatClass?.Invoke(seat))" style="left:@Pct(x);top:@Pct(y)">
+        var (x, y) = Css.Ellipse(seat, Names.Count, 50, 50, 44, 40);
+        <div class="seat @(SeatClass?.Invoke(seat))" style="left:@Css.Pct(x);top:@Css.Pct(y)">
             <div class="seat-name">@Names[seat]</div>
             @if (Badge?.Invoke(seat) is { } badge)
             {
@@ -26,6 +24,4 @@
     [Parameter] public Func<int, string?>? SeatClass { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public string? Class { get; set; }
-
-    private static string Pct(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
 }

@@ -8,7 +8,6 @@
     var names = View.SeatNames;
     var me = View.YourSeat;
     var won = me is { } m && outcome.Winners.Contains(m);
-    var deaths = result.Table.Where(r => r.Died).ToList();
 
     <div class="screen">
         <div class="verdict @(won ? "win" : "lose")">
@@ -17,16 +16,7 @@
             <p class="dim">
                 @Text.Winners(outcome)
             </p>
-            <p>
-                @if (deaths.Count == 0)
-                {
-                    <span>Nobody died.</span>
-                }
-                else
-                {
-                    <span>@Text.List(deaths.Select(d => d.Name)) died.</span>
-                }
-            </p>
+            <p><span>@Text.Deaths(result, names)</span></p>
             @foreach (var fate in Text.Fates(result.Deaths, result.Saves).Where(f => f is not PlayerDied { Cause: DeathCause.Vote }))
             {
                 <p class="small dim fate">@Text.Fate(fate, names).</p>
@@ -41,7 +31,7 @@
 
         @if (_tab == Tab.Replay)
         {
-            <NightReplay Result="result" Names="names" />
+            <NightReplay Result="result" Names="names" Round="View.Round" />
         }
         else if (_tab == Tab.Knew)
         {

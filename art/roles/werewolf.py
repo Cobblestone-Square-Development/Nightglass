@@ -7,8 +7,8 @@ import kit
 TEAM = kit.WOLVES
 
 
-def build():
-    team = kit.plinth(TEAM)
+def build(team):
+    """Build the model on the plinth; `team` is the team-colour material."""
     fur = kit.mat("Fur", "#4b4757", rough=0.9)
     fur_light = kit.mat("FurLight", "#8f8a9c", rough=0.9)
     dark = kit.mat("Nose", "#141218", rough=0.4)
@@ -17,9 +17,7 @@ def build():
 
     # Crescent moon behind the head.
     sky = kit.pivot("MoonPivot", (-0.22, 0.5, 1.12))
-    disc = kit.cyl("Moon", 0.3, 0.05, (0, 0, 0), moon, verts=32, rot=(math.radians(90), 0, 0), parent=sky)
-    bite = kit.cyl("MoonBite", 0.26, 0.2, (0.13, 0, 0.07), None, verts=32, rot=(math.radians(90), 0, 0), parent=sky)
-    kit.cut(disc, bite)
+    kit.crescent("Moon", 0.3, 0.05, (0, 0, 0), moon, bite=0.26, offset=(0.13, 0.07), parent=sky)
 
     # Shoulders, with tufts of fur round the neck.
     kit.cone("Shoulders", 0.36, 0.17, 0.3, (0, 0, 0.15), fur, verts=9)
@@ -63,4 +61,3 @@ def build():
         obj.location.z += 0.03 * kit.wave(t, 1, 0.1)
 
     kit.animate(sky, drift)
-    return team

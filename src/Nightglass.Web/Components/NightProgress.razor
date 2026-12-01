@@ -1,0 +1,22 @@
+@* "Night · 3 of 7", who wakes now, and a dot per step. *@
+<div class="eyebrow">Night · @(Step.Index + 1) of @Step.Count</div>
+@if (Large)
+{
+    <h1>@Text.StepTitle(Step.Role)</h1>
+}
+else
+{
+    <h2>@Text.StepTitle(Step.Role)</h2>
+}
+<div class="steps @(Large ? "big" : "")" aria-hidden="true">
+    @for (var i = 0; i < Step.Count; i++)
+    {
+        <span class="@(i < Step.Index ? "done" : i == Step.Index ? "now" : "")"></span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public StepInfo Step { get; set; } = default!;
+    /// <summary>TV-sized.</summary>
+    [Parameter] public bool Large { get; set; }
+}

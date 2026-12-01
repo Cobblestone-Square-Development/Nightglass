@@ -7,8 +7,8 @@ import kit
 TEAM = kit.VILLAGE
 
 
-def build():
-    team = kit.plinth(TEAM)
+def build(team):
+    """Build the model on the plinth; `team` is the team-colour material."""
     gold = kit.mat("Gold", "#e0b25a", rough=0.25, metal=0.9)
     cushion = kit.mat("Cushion", "#5a2a4a", rough=0.8)
     thread = kit.mat("Thread", "#d9475a", rough=0.6, emit="#d9475a", strength=0.6)
@@ -33,8 +33,7 @@ def build():
         kit.ico(f"Thread{i}", 0.014, (0.03 * math.sin(i * 1.4), 0.03 * math.cos(i * 1.4), z), thread, subdiv=1)
 
     def turn(obj, t):
-        obj.rotation_euler.z += 2 * math.pi * t
+        obj.rotation_euler.z += kit.turn(t)
         obj.location.z += 0.04 * kit.wave(t, 2)
 
     kit.animate(rings, turn, step=1)
-    return team

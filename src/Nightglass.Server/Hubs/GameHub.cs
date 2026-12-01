@@ -142,7 +142,14 @@ public sealed class GameHub(RoomManager rooms, RoomNotifier notifier, ScreenRegi
 
     // ── Vote ─────────────────────────────────────────────────────────────
 
-    public Task<string?> SelectVote(VoteChoice choice) => Act(seat => new SelectVote(seat, choice));
+    public async Task<string?> SelectVote(VoteChoice choice)
+    {
+        // Your pick is secret until the reveal and changes nothing anyone else sees, so only your phones get a new view.
+        if (!TryGetPlayer(out var room, out var me)) return "Join a room first.";
+        var error = room.Act(me, seat => new SelectVote(seat, choice));
+        if (error is null) await notifier.PushToAsync(room, me);
+        return error;
+    }
     public Task<string?> LockVote() => Act(seat => new LockVote(seat));
 
     // ── Host ─────────────────────────────────────────────────────────────

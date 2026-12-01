@@ -7,8 +7,8 @@ import kit
 TEAM = kit.VILLAGE
 
 
-def build():
-    team = kit.plinth(TEAM)
+def build(team):
+    """Build the model on the plinth; `team` is the team-colour material."""
     wood = kit.mat("Post", "#5a3e2b", rough=0.85)
     iron = kit.mat("Iron", "#3d3a45", rough=0.45, metal=0.8)
     glass = kit.mat("LanternGlass", "#ffe2b0", rough=0.1, emit=TEAM, strength=0.6, alpha=0.3)
@@ -45,4 +45,3 @@ def build():
         obj.scale = (1 - 0.1 * k, 1 - 0.1 * k, 1.7 + 0.35 * k)
 
     kit.animate(fire, flicker, step=1)
-    return team

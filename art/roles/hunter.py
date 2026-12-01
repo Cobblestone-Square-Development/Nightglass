@@ -7,8 +7,8 @@ import kit
 TEAM = kit.VILLAGE
 
 
-def build():
-    team = kit.plinth(TEAM)
+def build(team):
+    """Build the model on the plinth; `team` is the team-colour material."""
     wood = kit.mat("Stand", "#5a3e2b", rough=0.85)
     straw = kit.mat("Straw", "#c9a86a", rough=1.0)
     cream = kit.mat("TargetCream", "#efe6d2", rough=0.85)
@@ -48,4 +48,3 @@ def build():
         obj.rotation_euler.x += math.radians(1.5) * math.sin(2 * math.pi * 4 * t) * math.exp(-7 * t)
 
     kit.animate(target, settle, step=1)
-    return team

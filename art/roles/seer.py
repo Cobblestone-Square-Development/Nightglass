@@ -7,8 +7,8 @@ import kit
 TEAM = kit.VILLAGE
 
 
-def build():
-    team = kit.plinth(TEAM)
+def build(team):
+    """Build the model on the plinth; `team` is the team-colour material."""
     brass = kit.mat("Brass", "#b8914f", rough=0.35, metal=0.85)
     glass = kit.mat("Crystal", "#b9c6ff", rough=0.05, emit="#7f90ff", strength=0.25, alpha=0.2)
     iris = kit.mat("Iris", "#ffb347", rough=0.3, emit="#ff9a1f", strength=2.0)
@@ -56,7 +56,6 @@ def build():
         direction = 1 if i == 0 else -1
 
         def spin(obj, t, direction=direction):
-            obj.rotation_euler.z += direction * 2 * math.pi * t
+            obj.rotation_euler.z += kit.turn(t, direction)
 
         kit.animate(ring, spin, step=1)
-    return team

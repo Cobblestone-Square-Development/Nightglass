@@ -37,6 +37,7 @@ public sealed class Game
     private readonly int? _mimicSeat;
     private RoleId? _mimicCopy;
     private readonly List<CardBond> _bonds = [];
+    private List<ReviewFrame>? _nightFrames; // starts at the first night step
     private Step? _step;
     private VoteChoice[] _votes = [];
     private bool[] _locked = [];
@@ -138,46 +139,30 @@ public sealed class Game
         if (!step.Actors.Contains(seat) || !CanAct(seat)) return Decoy(step.Role);
 
         var role = step.Role;
+        var action = ActionOf(role);
         return role switch
         {
-            RoleId.Mimic => new Prompt(PromptKind.ChoosePlayers, false, role, role, Count: 1),
+            // A lone wolf may look at a center card or skip; paired wolves get the same screen, but blind.
             RoleId.Werewolf when IsLoneWolf(step, seat) =>
-                new Prompt(PromptKind.ChooseCenter, false, role, role, Count: 1, CanPass: true),
-            RoleId.Werewolf => new Prompt(PromptKind.ChooseCenter, false, role, NightRole(seat), Count: 1, Blind: true),
-            _ when OnlyAcknowledges(role) => new Prompt(PromptKind.Acknowledge, false, role, role),
-            RoleId.Matchmaker =>
-                new Prompt(PromptKind.ChoosePlayers, false, role, role, Count: 2, AllowSelf: true, CanPass: true),
-            RoleId.Seer => new Prompt(PromptKind.ChoosePlayers, false, role, role, Count: 1, CanPass: true),
-            RoleId.Gravedigger => new Prompt(PromptKind.ChooseCenter, false, role, role, Count: 2, CanPass: true),
+                new Prompt(action.Kind, false, role, role, action.Count, CanPass: true),
+            RoleId.Werewolf => new Prompt(action.Kind, false, role, NightRole(seat), action.Count, Blind: true),
             RoleId.Pickpocket when step.Status[seat] == ActorStatus.AwaitingDecision =>
                 new Prompt(PromptKind.PickpocketDecide, false, role, role, CanPass: true,
                     PickpocketTarget: step.PickpocketTargets[seat],
                     PickpocketSeen: CardAt(SlotRef.Player(step.PickpocketTargets[seat])).Effective),
-            RoleId.Pickpocket => new Prompt(PromptKind.ChoosePlayers, false, role, role, Count: 1, CanPass: true),
-            RoleId.Meddler => new Prompt(PromptKind.ChoosePlayers, false, role, role, Count: 2, CanPass: true),
-            RoleId.NightWatch =>
-                new Prompt(PromptKind.ChoosePlayers, false, role, role, Count: 1, AllowSelf: true, CanPass: true),
-            _ => throw new InvalidOperationException($"{role} has no night step."),
+            _ => new Prompt(action.Kind, false, role, role, action.Count, action.AllowSelf, action.CanPass),
         };
     }
 
-    private static Prompt Decoy(RoleId stepRole) => stepRole switch
+    /// <summary>Same shape as the real prompt, so a phone never shows who is awake.</summary>
+    private static Prompt Decoy(RoleId stepRole)
     {
-        RoleId.Werewolf => new Prompt(PromptKind.ChooseCenter, true, stepRole, Count: 1),
-        RoleId.Gravedigger => new Prompt(PromptKind.ChooseCenter, true, stepRole, Count: 2),
-        RoleId.Meddler => new Prompt(PromptKind.ChoosePlayers, true, stepRole, Count: 2),
-        RoleId.NightWatch => new Prompt(PromptKind.ChoosePlayers, true, stepRole, Count: 1, AllowSelf: true),
-        RoleId.Matchmaker => new Prompt(PromptKind.ChoosePlayers, true, stepRole, Count: 2, AllowSelf: true),
-        _ when OnlyAcknowledges(stepRole) => new Prompt(PromptKind.Acknowledge, true, stepRole),
-        _ => new Prompt(PromptKind.ChoosePlayers, true, stepRole, Count: 1),
-    };
+        var action = ActionOf(stepRole);
+        return new Prompt(action.Kind, true, stepRole, Count: action.Count, AllowSelf: action.AllowSelf);
+    }
 
-    /// <summary>
-    /// Roles whose night step is just "Got it": they learn something (or, for the Sleepwalker, move) and can't pass.
-    /// Real and decoy prompts both come from this, so they can't drift apart and give away who is awake.
-    /// </summary>
-    private static bool OnlyAcknowledges(RoleId role) =>
-        role is RoleId.Henchman or RoleId.Sibling or RoleId.Sleepwalker or RoleId.WolfShaman or RoleId.ApprenticeJester;
+    private static NightAction ActionOf(RoleId stepRole) =>
+        Roles.Get(stepRole).Night ?? throw new InvalidOperationException($"{stepRole} has no night step.");
 
     private bool CanAct(int seat)
     {
@@ -232,7 +217,7 @@ public sealed class Game
 
         if (cmd is Pass)
         {
-            if (role == RoleId.Mimic || OnlyAcknowledges(role) || (role == RoleId.Werewolf && !IsLoneWolf(step, seat)))
+            if (!ActionOf(role).CanPass && !IsLoneWolf(step, seat))
                 return "This action can't be skipped.";
             if (status == ActorStatus.AwaitingDecision) return Decide(step, seat, swap: false);
             Emit(new ActionSkipped(seat, NightRole(seat), Forced: false) { Visibility = Visibility.To(seat) });
@@ -519,5 +504,19 @@ public sealed class Game
     private ref int SlotCell(SlotRef slot) =>
         ref slot.Kind == SlotKind.Player ? ref _playerCards[slot.Index] : ref _centerCards[slot.Index];
 
-    private void Emit(GameEvent e) => _events.Add(e with { Sequence = _events.Count });
+    private void Emit(GameEvent e)
+    {
+        e = e with { Sequence = _events.Count };
+        _events.Add(e);
+        // Every night event is emitted after the cards have moved, so the replay frame is just the table as it is now.
+        if (e is NightStepStarted) _nightFrames ??= [];
+        if (_nightFrames is not null && Phase == Phase.Night)
+            _nightFrames.Add(new ReviewFrame(e,
+                _playerCards.Select(id => _cards[id]).ToArray(),
+                _centerCards.Select(id => _cards[id]).ToArray(),
+                _bonds.ToArray()));
+    }
+
+    /// <summary>The table after each night event, for the replay (<see cref="Review.NightFrames"/>).</summary>
+    internal IReadOnlyList<ReviewFrame> NightFrames => _nightFrames ?? [];
 }

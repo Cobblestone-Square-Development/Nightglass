@@ -7,8 +7,8 @@ import kit
 TEAM = kit.VILLAGE
 
 
-def build():
-    team = kit.plinth(TEAM)
+def build(team):
+    """Build the model on the plinth; `team` is the team-colour material."""
     earth = kit.mat("Earth", "#4a3628", rough=1.0)
     stone = kit.mat("Gravestone", "#8d8a99", rough=0.9)
     ink = kit.mat("Engraving", "#3a3846", rough=0.9)
@@ -42,7 +42,7 @@ def build():
         direction = 1 if i == 0 else -1
 
         def circle(obj, t, direction=direction, i=i):
-            obj.rotation_euler.z += direction * 2 * math.pi * t + i * math.pi
+            obj.rotation_euler.z += kit.turn(t, direction) + i * math.pi
 
         kit.animate(orbit, circle, step=1)
 
@@ -50,4 +50,3 @@ def build():
             obj.location.z += 0.06 * kit.wave(t, 3, i * 0.4)
 
         kit.animate(fly, hover)
-    return team

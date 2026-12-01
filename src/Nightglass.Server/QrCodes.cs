@@ -25,6 +25,8 @@ public static partial class QrCodes
         using var generator = new QRCodeGenerator();
         using var data = generator.CreateQrCode(url, QRCodeGenerator.ECCLevel.M);
         var svg = new SvgQRCode(data).GetGraphic(10, "#0b0d17", "#f3ecd6", drawQuietZones: true);
+        // A code's image never changes, so a reloading TV needn't regenerate it.
+        request.HttpContext.Response.Headers.CacheControl = "public, max-age=3600";
         return Results.Text(svg, "image/svg+xml");
     }
 }

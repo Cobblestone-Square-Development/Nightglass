@@ -9,43 +9,11 @@ public sealed record ReviewRow(
 /// <summary>Post-game views. All of these read the full event log, so they only work once the game has ended.</summary>
 public static class Review
 {
+    /// <summary>The cards on the table after each night event (recorded by the game as it happened).</summary>
     public static IReadOnlyList<ReviewFrame> NightFrames(Game game)
     {
         EnsureEnded(game);
-        var players = game.Events.OfType<RoleDealt>().OrderBy(e => e.Seat).Select(e => e.Role).ToList();
-        var centerRoles = game.Events.OfType<CenterDealt>().Single().Center;
-        var cards = players.Concat(centerRoles).Select((r, id) => new Card(id, r)).ToArray();
-        var playerSlots = cards.Take(players.Count).ToArray();
-        var centerSlots = cards.Skip(players.Count).ToArray();
-
-        ref Card Cell(SlotRef s) => ref s.Kind == SlotKind.Player ? ref playerSlots[s.Index] : ref centerSlots[s.Index];
-
-        var frames = new List<ReviewFrame>();
-        var bonds = new List<CardBond>();
-        var inNight = false;
-        foreach (var e in game.Events)
-        {
-            if (e is NightStepStarted) inNight = true;
-            if (e is DayStarted) break;
-            if (!inNight) continue;
-
-            switch (e)
-            {
-                case MimicCopied m:
-                    playerSlots[m.Seat] = playerSlots[m.Seat] with { Mimicked = m.Copied };
-                    break;
-                case PlayersBound p:
-                    bonds.Add(new CardBond(playerSlots[p.A].Id, playerSlots[p.B].Id));
-                    break;
-                case CardsSwapped s:
-                    ref var a = ref Cell(s.A);
-                    ref var b = ref Cell(s.B);
-                    (a, b) = (b, a);
-                    break;
-            }
-            frames.Add(new ReviewFrame(e, playerSlots.ToArray(), centerSlots.ToArray(), bonds.ToArray()));
-        }
-        return frames;
+        return game.NightFrames;
     }
 
     /// <summary>Exactly what this player's phone told them during the night.</summary>

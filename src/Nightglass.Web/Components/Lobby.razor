@@ -183,7 +183,7 @@
     private string _tvCode = "";
     private string? _tvStatus;
 
-    private string Host => new Uri(Nav.BaseUri).Authority;
+    private string Host => Nav.Authority();
 
     private async Task Pair()
     {

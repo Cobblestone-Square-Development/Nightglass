@@ -14,14 +14,7 @@
     <div class="night-head">
         @if (step is not null)
         {
-            <div class="eyebrow">Night · @(step.Index + 1) of @step.Count</div>
-            <h2>@Text.StepTitle(step.Role)</h2>
-            <div class="steps" aria-hidden="true">
-                @for (var i = 0; i < step.Count; i++)
-                {
-                    <span class="@(i < step.Index ? "done" : i == step.Index ? "now" : "")"></span>
-                }
-            </div>
+            <NightProgress Step="step" />
         }
     </div>
 
@@ -108,7 +101,7 @@
             else if (prompt.Kind == PromptKind.Acknowledge)
             {
                 <button class="btn btn-primary btn-block" disabled="@_busy" @onclick="() => Confirm(prompt)">
-                    @(_decoyTapped ? "✓" : prompt.ActingAs == RoleId.Sleepwalker ? "Sleepwalk" : "Got it")
+                    @(_decoyTapped ? "✓" : Text.Acknowledge(prompt))
                 </button>
             }
         </div>

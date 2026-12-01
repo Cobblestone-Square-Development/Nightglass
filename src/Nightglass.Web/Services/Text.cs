@@ -8,21 +8,12 @@ public static class Text
 {
     public static string Name(RoleId role) => Roles.Get(role).Name;
 
-    public static string WithArticle(RoleId role) => role switch
-    {
-        RoleId.Sibling => "a Sibling",
-        RoleId.Werewolf => "a Werewolf",
-        RoleId.Villager => "a Villager",
-        _ => $"the {Name(role)}",
-    };
+    /// <summary>"a Werewolf" (there can be several), "the Seer" (there's only one).</summary>
+    public static string WithArticle(RoleId role) =>
+        Roles.Get(role).Plural is null ? $"the {Name(role)}" : $"a {Name(role)}";
 
     /// <summary>"the Werewolves", "the Seer": everyone who wakes in a role's step.</summary>
-    public static string Group(RoleId role) => role switch
-    {
-        RoleId.Werewolf => "the Werewolves",
-        RoleId.Sibling => "the Siblings",
-        _ => $"the {Name(role)}",
-    };
+    public static string Group(RoleId role) => $"the {Roles.Get(role).Plural ?? Name(role)}";
 
         public static string TeamName(Team team) => team switch
     {
@@ -105,12 +96,11 @@ public static class Text
         : $"{names[slot.Index]}'s card";
 
     /// <summary>"The Werewolves wake", "The Seer wakes".</summary>
-    public static string StepTitle(RoleId role)
-    {
-        var group = Group(role);
-        var plural = group != $"the {Name(role)}";
-        return char.ToUpper(group[0]) + group[1..] + (plural ? " wake" : " wakes");
-    }
+    public static string StepTitle(RoleId role) =>
+        Roles.Get(role).Plural is { } plural ? $"The {plural} wake" : $"The {Name(role)} wakes";
+
+    /// <summary>The button on an acknowledge-only prompt.</summary>
+    public static string Acknowledge(Prompt prompt) => prompt.ActingAs == RoleId.Sleepwalker ? "Sleepwalk" : "Got it";
 
     /// <summary>What the phone tells the acting player to do.</summary>
     public static string Instruction(Prompt prompt) => prompt.Kind switch

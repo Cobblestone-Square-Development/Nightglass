@@ -9,9 +9,9 @@
 #   scripts/release.sh 1.2.0 --yes      # no prompt
 #   scripts/release.sh 1.2.0 --dry-run  # show the new changelog section, change nothing
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 usage() { echo "usage: $0 <version> [--yes] [--dry-run] [--skip-tests]" >&2; exit 2; }
-die() { echo "error: $*" >&2; exit 1; }
 
 version="${1:-}"; [[ -n "$version" ]] || usage; shift
 yes=false; dry=false; tests=true
@@ -24,7 +24,7 @@ for arg in "$@"; do
   esac
 done
 
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || die "'$version' isn't a version like 1.2.3"
+[[ "$version" =~ $VERSION_RE ]] || die "'$version' isn't a version like 1.2.3"
 tag="v$version"
 cd "$(git rev-parse --show-toplevel)"
 
@@ -34,7 +34,7 @@ git fetch -q origin master --tags
 [[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/master)" ]] || die "master must match origin/master (pull or push first)"
 git rev-parse -q --verify "refs/tags/$tag" >/dev/null && die "$tag already exists"
 
-previous="$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -v -- - | head -1 || true)"
+previous="$(latest_release_tag)"
 today="$(date +%Y-%m-%d)"
 repo_url="https://github.com/Cobblestone-Square-Development/Nightglass"
 
@@ -43,7 +43,7 @@ import os, re, sys
 version, today, previous, repo = (os.environ[k] for k in ("VERSION", "TODAY", "PREVIOUS", "REPO"))
 text = open("CHANGELOG.md").read()
 
-m = re.search(r"^## \[Unreleased\]\n(.*?)(?=^## \[|^\[[^\]]+\]: |\Z)", text, re.S | re.M)
+m = re.search(os.environ["UNRELEASED_RE"], text, re.S | re.M)
 if not m:
     sys.exit("CHANGELOG.md has no '## [Unreleased]' section")
 body = m.group(1).strip()
