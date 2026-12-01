@@ -1,0 +1,122 @@
+@* The i button's sheet: what to do right now, and why. All the explaining lives here, not on the table. *@
+<div class="sheet-backdrop" @onclick="OnClose"></div>
+<div class="sheet" role="dialog" aria-label="What to do now">
+    <div class="grab"></div>
+    <div class="stack" style="gap:14px">
+        <h2>@Title</h2>
+        <ul class="info-lines">
+            @foreach (var line in Lines)
+            {
+                <li>@line</li>
+            }
+        </ul>
+        <button class="btn btn-block" @onclick="OnClose">Got it</button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+    /// <summary>The round has just started and this phone is showing only the card.</summary>
+    [Parameter] public bool CardFirst { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private string Title => CardFirst ? "Your card" : View.Phase switch
+    {
+        RoomPhase.Lobby => "Getting ready",
+        RoomPhase.Night => "Night",
+        RoomPhase.Day => "Day",
+        RoomPhase.Voting => View.Classic is { VoteRound: 2 } ? "Revote" : "Vote",
+        _ => "The end",
+    };
+
+    private IReadOnlyList<string> Lines => CardFirst ? CardLines() : View.Classic is { } c ? ClassicLines(c) : OneNightLines();
+
+    private IReadOnlyList<string> CardLines() =>
+    [
+        "This is the card you were dealt. Slide the moon to look; let go and it hides again.",
+        "Keep it to yourself. Tap Continue when you've seen it.",
+        "You can look again any time: slide the tray up.",
+    ];
+
+    private IReadOnlyList<string> OneNightLines()
+    {
+        var me = View.YourSeat;
+        switch (View.Phase)
+        {
+            case RoomPhase.Lobby:
+                return View.YouAreHost
+                    ? ["Invite everyone with the room code or the Invite button.", "Slide the tray up to choose one night or classic, and the roles.", "Tap Deal when everyone's in."]
+                    : ["Wait for the host to deal.", "Slide the tray up to see who's here and which roles are in the game."];
+            case RoomPhase.Night when me is null:
+            case RoomPhase.Day when me is null:
+            case RoomPhase.Voting when me is null:
+                return ["A game is under way. You'll be dealt in next round."];
+            case RoomPhase.Night:
+                var lines = new List<string>
+                {
+                    "Roles wake one at a time, in the order shown by the dots at the top.",
+                    "When it's your turn, the line under the title tells you what to do, and your figure at the table changes into your role (only on your phone).",
+                    "When it isn't, tap along anyway, so nobody can tell from across the table who's awake. Those taps go nowhere.",
+                };
+                if (View.Prompt is { IsDecoy: false } p) lines.Insert(0, $"Your turn: {Text.Instruction(p)}");
+                return lines;
+            case RoomPhase.Day:
+                return ["Talk it over: claim, bluff, accuse. Cards may have moved in the night, so you might not be what you were dealt.",
+                        "Your team is the card you have now. Slide the tray up to check the card you were dealt and what you saw.",
+                        "The vote starts when the clock runs out, or when the host starts it."];
+            case RoomPhase.Voting:
+                return ["Pick a player, or No one, and lock it. You can't change a locked vote.",
+                        "When time runs out, your current choice locks.",
+                        "Whoever gets the most votes dies. On a tie, everyone tied dies. If No one gets the most, nobody dies."];
+            default:
+                return ["Slide the tray up for everyone's cards, a replay of the night, and what each phone saw.",
+                        "The host can deal again or change the roles."];
+        }
+    }
+
+    private IReadOnlyList<string> ClassicLines(ClassicInfo c)
+    {
+        var me = View.YourSeat;
+        var alive = me is { } m && c.Alive.Contains(m);
+        if (View.Phase is RoomPhase.Night or RoomPhase.Day or RoomPhase.Voting && !alive)
+            return me is null ? ["A game is under way. You'll be dealt in next round."]
+                : ["You're out. Watch quietly: no hints, no faces.", "Your card is shown to everyone at the end."];
+        return View.Phase switch
+        {
+            RoomPhase.Night when c.FellowWolves is not null =>
+            [
+                "You're a Werewolf. Choose who dies tonight.",
+                "The pack must agree: tap the same player as the other wolves. Their picks show on the names.",
+                "The night ends when the pack agrees and everyone else has answered their question.",
+            ],
+            RoomPhase.Night =>
+            [
+                "Answer your question by tapping a player. Everyone gets a different one.",
+                "At dawn the village sees every question and its answer, but never who answered.",
+                "Meanwhile the Werewolves choose someone to kill.",
+            ],
+            RoomPhase.Day =>
+            [
+                "Who died is written over the table. Last night's questions and answers are in the tray.",
+                "Talk it over and find the Werewolves. Roles stay hidden until the end.",
+                "The vote starts when the clock runs out, or when the host starts it.",
+            ],
+            RoomPhase.Voting when c.VoteRound == 2 =>
+            [
+                "The vote tied. Choose between the tied players, or No one.",
+                "If it ties again, nobody is voted out today.",
+            ],
+            RoomPhase.Voting =>
+            [
+                "Vote someone out, or No one, and lock it.",
+                "The most votes is out. A tie goes to one revote between the tied players.",
+                "If No one gets as many votes as the leader, nobody is out today.",
+            ],
+            _ =>
+            [
+                "The village wins when every Werewolf is out; the Werewolves win when they're as many as everyone else.",
+                "Slide the tray up to see everyone's card. The host can deal again.",
+            ],
+        };
+    }
+}

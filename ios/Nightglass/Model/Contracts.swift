@@ -126,18 +126,17 @@ struct ClassicDeath: Codable, Hashable {
     var byVote: Bool
 }
 
-struct SuspicionCount: Codable, Hashable {
+/// A night question and the player named in answer to it (never who answered).
+struct NightAnswer: Codable, Hashable {
+    var question: String
     var seat: Int
-    var count: Int
 }
 
-/// The news at dawn: who the wolves killed (nil: nobody) and the anonymous tally of "Who do you suspect?".
+/// The news at dawn: who the wolves killed (nil: nobody), and every question asked with its answer.
 struct ClassicDawn: Codable {
     var day: Int
     var killed: Int?
-    var suspicion: [SuspicionCount]
-    /// The night's question that the suspicion counts answer.
-    var question: String?
+    var answers: [NightAnswer]
 }
 
 struct WolfPick: Codable, Hashable {
@@ -156,7 +155,7 @@ struct ClassicInfo: Codable {
     var yourSuspect: Int?
     var fellowWolves: [Int]?
     var wolfPicks: [WolfPick]?
-    /// Tonight's question, asked of everyone alive (only during the night).
+    /// Your own question tonight (none for a Werewolf).
     var question: String?
 }
 

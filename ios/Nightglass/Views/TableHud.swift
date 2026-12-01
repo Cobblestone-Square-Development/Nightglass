@@ -45,6 +45,8 @@ struct TableHud: View {
         if let c = view.classic {
             let out: String? = me.map { c.alive.contains($0) } == true ? nil : "You're out"
             switch view.phase {
+            case .night where c.fellowWolves != nil && out == nil:
+                return ("Who dies tonight?", nil)
             case .night:
                 return (c.question, out)
             case .day:

@@ -28,16 +28,17 @@ public static class ClassicRules
             : [];
 }
 
-/// <summary>One classic night's public news at dawn: who the wolves killed (or nobody), and the anonymous answers
-/// to that night's question.</summary>
-public sealed record ClassicDawn(int Day, int? Killed, IReadOnlyList<SuspicionCount> Suspicion, string Question = "");
+/// <summary>One classic night's public news at dawn: who the wolves killed (or nobody), and every question asked
+/// that night with the player named in answer, in a shuffled order and never saying who answered.</summary>
+public sealed record ClassicDawn(int Day, int? Killed, IReadOnlyList<NightAnswer> Answers);
 
-/// <summary>How many players named this seat in answer to the night's question (anonymous).</summary>
-public sealed record SuspicionCount(int Seat, int Count);
+/// <summary>A night question and the player named in answer to it (anonymous).</summary>
+public sealed record NightAnswer(string Question, int Seat);
 
 /// <summary>
-/// The night question. While the Werewolves hunt, everyone alive (wolves too) names a player in answer to a question
-/// about the people at the table. At dawn the village sees the tally, never who said what, and talks it over.
+/// The night questions. While the Werewolves hunt, every other living player gets their own question about the
+/// people at the table and names a player in answer. At dawn the village sees each question and its answer, never
+/// who answered, and talks it over.
 /// </summary>
 public static class ClassicQuestions
 {
@@ -67,21 +68,32 @@ public static class ClassicQuestions
         "Who would you want on your side when the votes are counted?",
         "Who changed their story today?",
         "Who would leave the tavern last?",
+        "Who would make the best spy?",
+        "Who would crack first under questioning?",
+        "Who would keep a secret forever?",
+        "Who would blame the cat?",
+        "Who has the best poker face?",
+        "Who would be the first to flee the village?",
+        "Who would bake a pie for a werewolf?",
+        "Who would you never play cards against?",
     ];
 
-    /// <summary>The question for a night: every night a different one (in a seeded order), until they run out.</summary>
-    public static string For(ulong seed, int day)
+    /// <summary>
+    /// A player's question on a night. Everyone gets a different one each night (the bank is bigger than the largest
+    /// table), and a player's question changes from night to night, in a seeded order.
+    /// </summary>
+    public static string For(ulong seed, int day, int seat, int players)
     {
         var order = Enumerable.Range(0, All.Count).ToList();
         new Rng(seed ^ 0x5155455354494F4EUL).Shuffle(order);
-        return All[order[(Math.Max(1, day) - 1) % order.Count]];
+        return All[order[((Math.Max(1, day) - 1) * players + seat) % order.Count]];
     }
 }
 
 /// <summary>A death in a classic game. Roles stay hidden until the game ends.</summary>
 public sealed record ClassicDeath(int Seat, int Day, bool ByVote);
 
-/// <summary>Someone answers the night question by naming a player (everyone alive, wolves included).</summary>
+/// <summary>Someone answers their night question by naming a player (everyone alive but the Werewolves).</summary>
 public sealed record NameSuspect(int Seat, int Target) : PlayerCommand(Seat);
 
 /// <summary>
@@ -165,14 +177,16 @@ public sealed class ClassicGame
     /// <summary>The living Werewolves' current choices of victim. Only ever sent to Werewolves.</summary>
     public IReadOnlyDictionary<int, int> WolfPicks => _wolfPicks;
 
-    /// <summary>The seat's own answer to tonight's "Who do you suspect?", if any.</summary>
-    /// <summary>Tonight's question (see <see cref="ClassicQuestions"/>).</summary>
-    public string Question => ClassicQuestions.For(Seed, Day);
+    /// <summary>The seat's own question tonight: none for a Werewolf (they choose the victim) or the dead.</summary>
+    public string? QuestionFor(int seat) =>
+        Phase == Phase.Night && _alive[seat] && !IsWolf(seat) ? ClassicQuestions.For(Seed, Day, seat, PlayerCount) : null;
 
+    /// <summary>The seat's own answer to tonight's question, if any.</summary>
     public int? SuspectOf(int seat) => _suspects.TryGetValue(seat, out var t) ? t : null;
 
-    /// <summary>The wolves agree on a living victim, and everyone alive has answered the night question.</summary>
-    public bool IsStepComplete => Phase == Phase.Night && AgreedVictim() is not null && Living.All(_suspects.ContainsKey);
+    /// <summary>The wolves agree on a living victim, and everyone else alive has answered their question.</summary>
+    public bool IsStepComplete =>
+        Phase == Phase.Night && AgreedVictim() is not null && Living.Where(s => !IsWolf(s)).All(_suspects.ContainsKey);
 
     private int? AgreedVictim()
     {
@@ -235,6 +249,7 @@ public sealed class ClassicGame
     {
         if (Phase != Phase.Night) return "It is not night.";
         if (!_alive[c.Seat]) return "You're out of the game.";
+        if (IsWolf(c.Seat)) return "Werewolves choose the victim instead.";
         if (c.Target == c.Seat || c.Target < 0 || c.Target >= PlayerCount || !_alive[c.Target]) return "Choose another living player.";
         _suspects[c.Seat] = c.Target;
         return null;
@@ -251,9 +266,11 @@ public sealed class ClassicGame
             var leaders = counts.Where(x => x.N == top).ToList();
             victim = leaders.Count == 1 ? leaders[0].Seat : null;
         }
-        var suspicion = _suspects.Values.GroupBy(t => t).Select(g => new SuspicionCount(g.Key, g.Count()))
-            .OrderByDescending(s => s.Count).ThenBy(s => s.Seat).ToList();
-        _dawns.Add(new ClassicDawn(Day, victim, suspicion, Question));
+        // Every question with its answer, shuffled so the order never gives away who answered.
+        var answers = _suspects.OrderBy(a => a.Key)
+            .Select(a => new NightAnswer(ClassicQuestions.For(Seed, Day, a.Key, PlayerCount), a.Value)).ToList();
+        new Rng(Seed ^ (ulong)Day * 0x9E3779B97F4A7C15UL).Shuffle(answers);
+        _dawns.Add(new ClassicDawn(Day, victim, answers));
         _wolfPicks.Clear();
         _suspects.Clear();
         if (victim is { } v) Kill(v, byVote: false);
@@ -378,11 +395,12 @@ public sealed class ClassicGame
 /// <summary>Random legal play for classic games: dev-mode bots and simulation tests.</summary>
 public static class ClassicBot
 {
-    /// <summary>A bot's night: the question, and for a Werewolf the victim (siding with a fellow wolf's pick if there is one).</summary>
+    /// <summary>A bot's night: a Werewolf picks the victim (siding with a fellow wolf's pick if there is one); anyone
+    /// else answers their question.</summary>
     public static IEnumerable<Command> Night(ClassicGame game, int seat, Rng rng)
     {
         if (game.Phase != Phase.Night || !game.IsAlive(seat)) yield break;
-        if (game.SuspectOf(seat) is null)
+        if (!game.IsWolf(seat) && game.SuspectOf(seat) is null)
         {
             var others = game.Living.Where(s => s != seat).ToList();
             if (others.Count > 0) yield return new NameSuspect(seat, others[rng.Next(others.Count)]);

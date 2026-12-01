@@ -659,7 +659,18 @@ body.on-table .topbar, body.on-table .table-hud { will-change: transform; }
 .tray-icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .lobby-actions { display: flex; gap: 10px; }
 .lobby-actions .btn { flex: 1; }
-.dawn-news .serif { font-size: 1rem; color: var(--text-dim); }
+.dawn-answers { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.dawn-answers li { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; }
+.dawn-answers .q { color: var(--text-dim); font-size: 0.95rem; }
+.dawn-answers .a { font-weight: 600; color: var(--moon); white-space: nowrap; }
+.info-btn {
+  margin-left: auto; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  background: rgba(11, 13, 23, 0.55); border: 1px solid var(--line-strong); color: var(--text-dim);
+  font-family: var(--serif); font-style: italic; font-weight: 700; font-size: 1rem; line-height: 1;
+}
+.info-btn:hover, .info-btn:focus-visible { color: var(--moon); border-color: var(--moon); }
+.info-lines { display: grid; gap: 10px; margin: 0; padding-left: 1.1em; color: var(--text-dim); }
+.deal-card { display: grid; gap: 14px; }
 .role-line {
   display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 10px; width: 100%; text-align: left;
   padding: 10px 12px; border-radius: var(--radius-sm); background: var(--ink-3); border: 1px solid var(--line); cursor: pointer;

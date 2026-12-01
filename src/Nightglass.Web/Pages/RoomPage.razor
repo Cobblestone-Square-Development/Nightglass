@@ -34,9 +34,15 @@ else
             <span class="dot @DotClass" title="@Client.State"></span>
             <span class="faint">reconnecting…</span>
         }
+        <button class="info-btn" aria-label="What to do now" title="What to do now" @onclick="() => _sheet = Sheet.Info">i</button>
     </header>
 
-    <div class="table-hud" @ref="_hud"><TableHud View="View" /></div>
+    <div class="table-hud" @ref="_hud">
+        @if (!CardFirst)
+        {
+            <TableHud View="View" />
+        }
+    </div>
 
     @* The tray: closed, only the choice in front of you; slide it up for your card, the roles and settings. *@
     <div class="table-tray @(_open ? "open" : "")" @ref="_tray">
@@ -44,6 +50,16 @@ else
                 @onclick="ToggleTray" @onpointerdown="HandleDown" @onpointerup="HandleUp"><span></span></button>
 
         <div class="tray-actions">
+            @if (CardFirst)
+            {
+                @* A new round starts with only your card, and a button to carry on. *@
+                <div class="screen deal-card">
+                    <RoleReveal Role="View.StartingRole!.Value" Hint="Slide to see your card" />
+                    <button class="btn btn-primary btn-block deal-continue" @onclick="() => _cardSeenRound = View.Round">Continue</button>
+                </div>
+            }
+            else
+            {
             @switch (View.Phase)
             {
                 case RoomPhase.Lobby:
@@ -76,9 +92,10 @@ else
                     <ResultsScreen View="View" />
                     break;
             }
+            }
         </div>
 
-        @if (_open)
+        @if (_open && !CardFirst)
         {
             <div class="tray-more">
                 <TrayDetails View="View" />
@@ -101,6 +118,9 @@ else
             break;
         case Sheet.Settings:
             <SettingsSheet View="View" OnClose="() => _sheet = Sheet.None" />
+            break;
+        case Sheet.Info:
+            <InfoSheet View="View" CardFirst="CardFirst" OnClose="() => _sheet = Sheet.None" />
             break;
     }
 }
@@ -129,7 +149,14 @@ else
 
     [Parameter] public string Code { get; set; } = "";
 
-    private enum Sheet { None, Roles, Settings }
+    private enum Sheet { None, Roles, Settings, Info }
+
+    /// <summary>The round this phone last carried on from the card screen.</summary>
+    private int _cardSeenRound = -1;
+
+    /// <summary>A new round shows only your card (and Continue) until you've seen it.</summary>
+    private bool CardFirst => View is { YourSeat: not null, StartingRole: not null } v
+        && v.Phase is RoomPhase.Night or RoomPhase.Day or RoomPhase.Voting && _cardSeenRound != v.Round;
     private Sheet _sheet;
     private bool _open;
     private (int Round, RoomPhase Phase)? _trayFor;

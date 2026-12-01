@@ -622,6 +622,7 @@ public sealed class Room
         var classic = ClassicNow(game) with
         {
             YourSuspect = seat is { } a ? game.SuspectOf(a) : null,
+            Question = seat is { } q ? game.QuestionFor(q) : null,
             FellowWolves = wolf && game.Phase != Phase.Ended
                 ? Enumerable.Range(0, game.PlayerCount).Where(o => o != seat && game.IsWolf(o)).ToList()
                 : null,
@@ -663,8 +664,7 @@ public sealed class Room
 
     /// <summary>The public part of a classic game's state.</summary>
     private static ClassicInfo ClassicNow(ClassicGame game) => new(
-        game.Day, game.VoteRound, game.Living, game.Candidates, game.Deaths, game.Dawns,
-        Question: game.Phase == Phase.Night ? game.Question : null);
+        game.Day, game.VoteRound, game.Living, game.Candidates, game.Deaths, game.Dawns);
 
     private TableView BuildTableView()
     {

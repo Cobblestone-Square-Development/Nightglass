@@ -14,10 +14,11 @@ public class ClassicTests
     private static void Ok(ClassicGame g, Command c) =>
         Assert.True(g.Execute(c).IsAccepted, $"{c} was rejected: {(g.Execute(c) as CommandResult.Rejected)?.Reason}");
 
-    /// <summary>Everyone alive names a suspect (the next living seat), and the wolves agree on <paramref name="victim"/>.</summary>
+    /// <summary>Everyone alive but the wolves answers their question (the next living seat), and the wolves agree on
+    /// <paramref name="victim"/>.</summary>
     private static void Night(ClassicGame g, int? victim)
     {
-        foreach (var s in g.Living)
+        foreach (var s in g.Living.Where(s => !g.IsWolf(s)))
         {
             var next = g.Living.First(o => o != s);
             Ok(g, new NameSuspect(s, next));
@@ -85,47 +86,63 @@ public class ClassicTests
     }
 
     [Fact]
-    public void The_night_waits_for_the_wolves_to_agree_and_for_everyone_to_answer()
+    public void The_night_waits_for_the_wolves_to_agree_and_for_everyone_else_to_answer()
     {
         var g = SixPlayers();
         Ok(g, new ChoosePlayers(0, [2]));
         Ok(g, new ChoosePlayers(1, [3]));
         Assert.False(g.IsStepComplete);
         Ok(g, new ChoosePlayers(1, [2]));
-        Assert.False(g.IsStepComplete);              // the night question isn't answered yet
-        foreach (var s in g.Living) Ok(g, new NameSuspect(s, s == 4 ? 5 : 4));
-        Assert.True(g.IsStepComplete);
+        Assert.False(g.IsStepComplete);              // the questions aren't answered yet
+        foreach (var s in new[] { 2, 3, 4, 5 }) Ok(g, new NameSuspect(s, s == 4 ? 5 : 4));
+        Assert.True(g.IsStepComplete);               // the wolves don't answer
         Ok(g, new AdvanceNight());
         Assert.Equal(Phase.Day, g.Phase);
         Assert.False(g.IsAlive(2));
         var dawn = g.Dawns.Single();
         Assert.Equal(2, dawn.Killed);
-        Assert.Equal(new SuspicionCount(4, 5), dawn.Suspicion[0]);
-        Assert.Equal(new SuspicionCount(5, 1), dawn.Suspicion[1]);
+        Assert.Equal(4, dawn.Answers.Count);
+        Assert.Equal([4, 4, 4, 5], dawn.Answers.Select(a => a.Seat).Order().ToList());
+        Assert.Equal(4, dawn.Answers.Select(a => a.Question).Distinct().Count());
     }
 
     [Fact]
-    public void Each_night_asks_a_new_question_and_dawn_keeps_it()
+    public void Werewolves_get_no_question_and_cant_answer()
     {
         var g = SixPlayers();
-        var first = g.Question;
-        Assert.Contains(first, ClassicQuestions.All);
+        Assert.Null(g.QuestionFor(0));
+        Assert.Null(g.QuestionFor(1));
+        Assert.False(g.Execute(new NameSuspect(0, 2)).IsAccepted);
+    }
+
+    [Fact]
+    public void Everyone_gets_a_different_question_each_night()
+    {
+        var g = SixPlayers();
+        var first = new[] { 2, 3, 4, 5 }.Select(s => g.QuestionFor(s)!).ToList();
+        Assert.All(first, q => Assert.Contains(q, ClassicQuestions.All));
+        Assert.Equal(4, first.Distinct().Count());
         Night(g, victim: 2);
-        Assert.Equal(first, g.Dawns[0].Question);
+        Assert.Equal(first.Skip(1).Order().ToList(), g.Dawns[0].Answers.Select(a => a.Question).Where(q => q != first[0]).Order().ToList());
         Ok(g, new StartVoting());
         Vote(g, _ => VoteChoice.NoOne);              // nobody voted out: night 2
         Assert.Equal(Phase.Night, g.Phase);
-        Assert.NotEqual(first, g.Question);
-        Assert.Equal(g.Question, ClassicQuestions.For(g.Seed, 2));
+        Assert.NotEqual(first[1], g.QuestionFor(3));
+        Assert.Null(g.QuestionFor(2));               // killed in the night
     }
 
     [Fact]
-    public void The_questions_come_in_a_seeded_order_without_repeats()
+    public void Questions_never_repeat_at_one_table_in_a_night()
     {
-        var nights = Enumerable.Range(1, ClassicQuestions.All.Count).Select(d => ClassicQuestions.For(42, d)).ToList();
-        Assert.Equal(ClassicQuestions.All.Count, nights.Distinct().Count());
-        Assert.Equal(ClassicQuestions.For(42, 1), ClassicQuestions.For(42, 1 + ClassicQuestions.All.Count));
-        Assert.NotEqual(nights, Enumerable.Range(1, ClassicQuestions.All.Count).Select(d => ClassicQuestions.For(43, d)).ToList());
+        for (var players = ClassicRules.MinPlayers; players <= ClassicRules.MaxPlayers; players++)
+            for (var day = 1; day <= 6; day++)
+            {
+                var n = players;
+                var d = day;
+                var qs = Enumerable.Range(0, n).Select(s => ClassicQuestions.For(42, d, s, n)).ToList();
+                Assert.Equal(n, qs.Distinct().Count());
+            }
+        Assert.NotEqual(ClassicQuestions.For(42, 1, 0, 6), ClassicQuestions.For(42, 2, 0, 6));
     }
 
     [Fact]

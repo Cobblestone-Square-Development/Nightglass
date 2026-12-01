@@ -1,7 +1,6 @@
 @inject GameClient Client
 
-@* A classic night. The question is written over the table and everyone alive answers it here. The Werewolves also
-   agree on a victim, below the answer; their fellow wolves' picks show on the names. *@
+@* A classic night: the Werewolves agree on a victim; everyone else answers their own question about the players. *@
 @{
     var c = View.Classic!;
     var me = View.YourSeat;
@@ -13,8 +12,25 @@
 }
 
 <div class="screen">
-    @if (alive && !View.Paused)
+    @if (alive && !View.Paused && wolf)
     {
+        @* A Werewolf only chooses the victim; fellow wolves' picks show on the names. *@
+        <div class="panel stack">
+            <div class="choices">
+                @foreach (var seat in c.Alive.Where(s => s != me && !c.FellowWolves!.Contains(s)))
+                {
+                    var s = seat;
+                    var backers = picks.Where(p => p.Target == s && p.Seat != me).Select(p => names[p.Seat]).ToList();
+                    <button class="choice @(myPick == s ? "selected" : "")" @onclick="() => Client.Do(HubMethods.ChoosePlayers, new[] { s })">
+                        @names[s]@(backers.Count > 0 ? $" · {Text.List(backers)}" : "")
+                    </button>
+                }
+            </div>
+        </div>
+    }
+    else if (alive && !View.Paused)
+    {
+        @* Everyone else answers their own question, written over the table. *@
         <div class="panel stack">
             <div class="choices">
                 @foreach (var seat in c.Alive.Where(s => s != me))
@@ -24,23 +40,6 @@
                 }
             </div>
         </div>
-
-        @if (wolf)
-        {
-            <div class="panel stack">
-                <div class="eyebrow">Victim</div>
-                <div class="choices">
-                    @foreach (var seat in c.Alive.Where(s => s != me && !c.FellowWolves.Contains(s)))
-                    {
-                        var s = seat;
-                        var backers = picks.Where(p => p.Target == s && p.Seat != me).Select(p => names[p.Seat]).ToList();
-                        <button class="choice @(myPick == s ? "selected" : "")" @onclick="() => Client.Do(HubMethods.ChoosePlayers, new[] { s })">
-                            @names[s]@(backers.Count > 0 ? $" · {Text.List(backers)}" : "")
-                        </button>
-                    }
-                </div>
-            </div>
-        }
     }
 
     @if (View.YouAreHost && View.Step is { Overdue: true })

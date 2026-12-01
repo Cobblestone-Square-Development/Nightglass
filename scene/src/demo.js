@@ -32,7 +32,7 @@ function classicViews(base, at) {
   const push = (ms, make) => v.push({ ms, get view() { return make(); } });
   push(5000, () => at({ phase: 'Night', nightOrder: ['Werewolf'], step: { index: 0, count: 1, role: 'Werewolf', overdue: false }, classic: c({}) }));
   push(6000, () => at({ phase: 'Day', countdown: { deadlineMs: Date.now() + 6000, pausedRemainingMs: null },
-    classic: c({ alive: [0, 2, 3, 4], deaths: [{ seat: 1, day: 1, byVote: false }], dawns: [{ day: 1, killed: 1, suspicion: [{ seat: 3, count: 3 }, { seat: 0, count: 1 }] }] }) }));
+    classic: c({ alive: [0, 2, 3, 4], deaths: [{ seat: 1, day: 1, byVote: false }], dawns: [{ day: 1, killed: 1, answers: [{ question: 'Who is the hardest to read?', seat: 3 }] }] }) }));
   push(5000, () => at({ phase: 'Voting', countdown: { deadlineMs: Date.now() + 5000, pausedRemainingMs: null }, lockedCount: 2, lockedSeats: [0, 4],
     classic: c({ voteRound: 2, alive: [0, 2, 3, 4], candidates: [2, 3], deaths: [{ seat: 1, day: 1, byVote: false }] }) }));
   push(9000, () => at({ phase: 'Results',

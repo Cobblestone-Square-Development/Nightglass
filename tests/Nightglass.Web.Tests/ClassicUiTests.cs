@@ -34,28 +34,73 @@ public class ClassicUiTests
     }
 
     [Fact]
-    public void The_werewolf_answers_too_and_picks_a_victim_below()
+    public void The_werewolf_only_picks_who_dies()
     {
         using var t = Classic(0);
         var cut = t.Render();
 
-        Assert.Contains(cut.HudTitle(), ClassicQuestions.All);
-        Assert.Equal(["P1", "P2", "P3", "P1", "P2", "P3"], cut.Choices());   // the answer, then the victim
-        Assert.Contains("Victim", cut.Eyebrow());
+        Assert.Equal("Who dies tonight?", cut.HudTitle());
+        Assert.Equal(["P1", "P2", "P3"], cut.Choices());
+        cut.Choose("P2");
+        Assert.Equal(["ChoosePlayers"], t.Client.Calls);
     }
 
     [Fact]
-    public void Dawn_shows_who_died_and_the_count_for_the_question()
+    public void Villagers_each_get_their_own_question()
+    {
+        using var t = Classic(1);
+        var mine = t.Render().HudTitle();
+        var theirs = t.Room.ViewFor(t.Ids[2]).Classic!.Question;
+        Assert.Contains(mine, ClassicQuestions.All);
+        Assert.NotEqual(mine, theirs);
+        Assert.Null(t.Room.ViewFor(t.Ids[0]).Classic!.Question);   // the Werewolf has none
+    }
+
+    [Fact]
+    public void Dawn_shows_who_died_and_every_question_with_its_answer()
     {
         using var t = Classic(1);
         var question = t.View.Classic!.Question!;
-        foreach (var id in t.Ids) Assert.Null(t.Room.Act(id, s => new NameSuspect(s, s == 3 ? 2 : 3)));
+        foreach (var id in t.Ids.Skip(1)) Assert.Null(t.Room.Act(id, s => new NameSuspect(s, s == 3 ? 2 : 3)));
         Assert.Null(t.Room.Act(t.Ids[0], s => new ChoosePlayers(s, [2])));
         t.Advance(12);
         var cut = t.Render();
 
         Assert.Equal(RoomPhase.Day, t.View.Phase);
         Assert.Equal("P2 was killed", cut.Instruction());
-        Assert.Contains(question, cut.Find(".table-tray").TextContent);
+        Assert.Equal(3, cut.FindAll(".dawn-answers li").Count);
+        Assert.Contains(cut.FindAll(".dawn-answers li"), li => li.TextContent.Contains(question) && li.TextContent.Contains("P3"));
+    }
+}
+
+/// <summary>A new round shows only your card, a slider to see it and Continue; the i button explains the moment.</summary>
+public class CardFirstUiTests
+{
+    [Fact]
+    public void A_round_starts_with_only_the_card_and_continue()
+    {
+        using var t = new Table(0, Werewolf, Villager, Werewolf, Seer, Villager, Villager);
+        t.Start();
+        t.Client.Sync();
+        var cut = t.Render<Pages.RoomPage>(p => p.Add(x => x.Code, "TEST"));
+
+        Assert.NotEmpty(cut.FindAll(".slider"));
+        Assert.Empty(cut.FindAll(".choice"));
+        Assert.Empty(cut.FindAll(".hud-title"));
+
+        cut.Find("button.deal-continue").Click();
+        Assert.NotEmpty(cut.FindAll(".choice"));
+        Assert.Equal("The Werewolves wake", cut.HudTitle());
+    }
+
+    [Fact]
+    public void The_i_button_explains_what_to_do_now()
+    {
+        using var t = new Table(1, Werewolf, Villager, Werewolf, Seer, Villager, Villager);
+        t.Start();
+        var cut = t.Render();
+
+        cut.Find("button.info-btn").Click();
+        Assert.Contains("tap along anyway", cut.Find(".info-lines").TextContent);
     }
 }

@@ -82,7 +82,7 @@ function classicHud(v) {
     case 'Night':
       text(el.eyebrow, `Night ${c.day}`);
       text(el.title, 'The Werewolves hunt');
-      text(el.sub, v.step?.overdue ? 'Waiting on someone…' : 'Everyone: answer the night question.');
+      text(el.sub, v.step?.overdue ? 'Waiting on someone…' : 'Everyone else: answer your question.');
       break;
     case 'Day':
       text(el.eyebrow, `Day ${c.day} · talk it out`);

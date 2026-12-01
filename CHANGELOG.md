@@ -36,6 +36,10 @@ that section into the next version.
   slide it up for your card, then **Roles** (every role in the game and what it does) and **Settings** (host
   controls, leaving). The table frames itself in the space between.
 - **On a computer the tray sits at the side** of the table, always open; the table frames itself beside it.
+- **The i button** (top right) explains what to do right now, and why: the screens themselves stay bare.
+- **A round starts with only your card**: slide to look, then Continue.
+- **Classic: everyone gets their own question** each night, and the Werewolves get none: they only choose who dies.
+  Dawn shows every question with the player named in answer, never who answered.
 - **How to play** on the home screen (web and iOS): getting started, one night, classic, and every role.
 - **Figures change into their roles**: on your own phone, your figure becomes your role's model while it's your turn
   at night (nobody else's screen shows it), and at the end everyone's figure becomes the card they finished with.

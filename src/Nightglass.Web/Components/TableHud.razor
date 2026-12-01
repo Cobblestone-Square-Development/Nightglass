@@ -47,6 +47,7 @@
             var dawn = c.Dawns.LastOrDefault();
             return View.Phase switch
             {
+                RoomPhase.Night when c.FellowWolves is not null && outNote is null => ("Who dies tonight?", null),
                 RoomPhase.Night => (c.Question, outNote),
                 RoomPhase.Day => (null, dawn is null ? null : dawn.Killed is { } k ? $"{names[k]} was killed" : "Nobody died"),
                 RoomPhase.Voting => (c.VoteRound == 2 ? "Revote" : "Vote", outNote),

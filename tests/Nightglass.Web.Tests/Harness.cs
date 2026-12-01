@@ -143,7 +143,10 @@ public sealed class Table : BunitContext
     public IRenderedComponent<RoomPage> Render()
     {
         Client.Sync();
-        return Render<RoomPage>(p => p.Add(x => x.Code, "TEST"));
+        var cut = Render<RoomPage>(p => p.Add(x => x.Code, "TEST"));
+        // A round starts with only the card: carry on past it (CardFirstUiTests covers that screen).
+        if (cut.FindAll("button.deal-continue").Count > 0) cut.Find("button.deal-continue").Click();
+        return cut;
     }
 
     public IRenderedComponent<TablePage> RenderTable()

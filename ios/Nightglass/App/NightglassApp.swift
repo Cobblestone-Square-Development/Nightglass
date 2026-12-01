@@ -54,6 +54,8 @@ struct GameScreen: View {
     @State private var contentHeight: CGFloat = 200
     @State private var open = false
     @State private var sheet: TraySheet?
+    /// The round this phone last carried on from the card screen.
+    @State private var cardSeenRound = -1
 
     var body: some View {
         GeometryReader { root in
@@ -65,8 +67,8 @@ struct GameScreen: View {
 
                 VStack(spacing: 0) {
                     VStack(spacing: 8) {
-                        LinkBadge(state: client.link).frame(maxWidth: .infinity, alignment: .leading)
-                        TableHud(view: view)
+                        LinkBadge(state: client.link).frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: 30)
+                        if !cardFirst { TableHud(view: view) }
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 4)
@@ -80,6 +82,20 @@ struct GameScreen: View {
                     tray(maxHeight: root.size.height * (open ? 0.86 : 0.46))
                         .background(GeometryReader { g in Color.clear.preference(key: TrayHeight.self, value: g.size.height) })
                 }
+
+                // What to do now, and why: all the explaining lives behind this button.
+                Button { sheet = .info } label: {
+                    Image(systemName: "info").font(.system(size: 15, weight: .bold))
+                        .frame(width: 30, height: 30)
+                        .foregroundStyle(Color.textDim)
+                        .background(Color.ink1.opacity(0.6), in: Circle())
+                        .overlay(Circle().stroke(Color.line))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("What to do now")
+                .padding(.trailing, 20)
+                .padding(.top, 4)
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         // While the tray is slid up over the table, keep framing the table as for the closed tray.
@@ -91,6 +107,7 @@ struct GameScreen: View {
             switch which {
             case .roles: RolesSheet(view: view)
             case .settings: SettingsSheet(view: view).environmentObject(client)
+            case .info: InfoSheet(view: view, cardFirst: cardFirst)
             }
         }
         .animation(.easeInOut(duration: 0.3), value: open)
@@ -101,8 +118,14 @@ struct GameScreen: View {
             handle
             ScrollView {
                 VStack(spacing: 16) {
-                    actions
-                    if open {
+                    if cardFirst {
+                        // A new round starts with only your card, and a button to carry on.
+                        if let role = view.startingRole { RoleCard(role: role) }
+                        Button("Continue") { cardSeenRound = view.round }.buttonStyle(PrimaryButton())
+                    } else {
+                        actions
+                    }
+                    if open, !cardFirst {
                         Divider().overlay(Color.line)
                         TrayDetails(view: view) { sheet = $0 }
                     }
@@ -172,6 +195,12 @@ struct GameScreen: View {
     private struct ContentHeight: PreferenceKey {
         static let defaultValue: CGFloat = 0
         static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+    }
+
+    /// A new round shows only your card (and Continue) until you've seen it.
+    private var cardFirst: Bool {
+        view.yourSeat != nil && view.startingRole != nil
+            && (view.phase == .night || view.phase == .day || view.phase == .voting) && cardSeenRound != view.round
     }
 
     private var myTurn: Bool {
