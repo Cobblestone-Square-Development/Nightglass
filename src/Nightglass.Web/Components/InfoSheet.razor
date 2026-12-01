@@ -61,7 +61,7 @@
                 {
                     "Roles wake one at a time, in the order shown by the dots at the top.",
                     "When it's your turn, the line under the title tells you what to do.",
-                    "When it isn't, tap along anyway, so nobody can tell from across the table who's awake. Those taps go nowhere.",
+                    "When it isn't, your bar is empty: tap around anyway, so nobody can tell from across the table who's awake.",
                 };
                 if (View.Prompt is { IsDecoy: false } p) lines.Insert(0, $"Your turn: {Text.Instruction(p)}");
                 return lines;

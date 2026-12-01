@@ -50,8 +50,8 @@ that section into the next version.
 - **Figures can change into their roles** (switched off until every role has its full character model; everyone is
   a generic villager for now): on your own phone your figure would become your role's model while it's your turn at
   night, and at the end everyone's the card they finished with. `ROLE_FIGURES` in `scene/src/table.js`.
-- **Clearer turns in one night**: when another role is awake your phone says it's not your turn (and that your taps
-  do nothing, but keep tapping); on your turn it says so.
+- **Clearer turns in one night**: when another role is awake, the line over the table says "Not your turn / Tap
+  around" and the bar is empty (except for what you just saw); on your turn it says what to do.
 - **Look all the way round the table**: drag to turn the view a full 360°. The table is closer on phones only.
 
 ### Fixed

@@ -20,7 +20,16 @@ struct NightView: View {
             if !held.isEmpty {
                 HeldResults(lines: held) { client.readResults() }
             } else if !view.paused, let prompt = view.prompt {
-                VStack(alignment: .leading, spacing: 12) { promptBody(prompt) }
+                if prompt.isDecoy {
+                    // Not your turn: the bar stays empty (the line over the table says so), except for what you just saw.
+                    ForEach(fresh, id: \.self) { line in
+                        Text(line).font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.moon)
+                            .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.village.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 12) { promptBody(prompt) }
+                }
             }
 
             if view.youAreHost, view.step?.overdue == true {
@@ -39,9 +48,7 @@ struct NightView: View {
 
     @ViewBuilder
     private func promptBody(_ p: Prompt) -> some View {
-        // What to do is written over the table (TableHud); the tray holds the choices, labelled so it's clear whose turn it is.
-        Eyebrow(p.isDecoy ? "Not your turn · your taps do nothing" : "Your turn",
-                color: p.isDecoy ? .textFaint : .village)
+        // What to do is written over the table (TableHud); the bar holds the choices.
 
         ForEach(fresh, id: \.self) { line in
             Text(line).font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.moon)

@@ -107,7 +107,6 @@ public class CardFirstUiTests
         var cut = t.Render();
 
         cut.Find("button.info-btn").Click();
-        Assert.Contains("tap along anyway", cut.Find(".info-lines").TextContent);
-        Assert.Contains("your taps do nothing", cut.Find(".turn-tag").TextContent);
+        Assert.Contains("tap around anyway", cut.Find(".info-lines").TextContent);
     }
 }

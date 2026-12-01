@@ -90,14 +90,14 @@ public class Wave2UiTests
     }
 
     [Fact]
-    public void Matchmaker_decoy_offers_everyone_including_you()
+    public void Matchmakers_step_is_not_your_turn()
     {
         using var t = new Table(2, Matchmaker, Werewolf, Villager, Seer, Villager, Hunter);
         t.Start();
         t.SkipTo(Matchmaker);
         var cut = t.Render();
-        Assert.Contains("Not your turn", cut.Eyebrow());
-        Assert.Equal(["P0", "P1", "You"], cut.Choices());
+        Assert.Equal("Not your turn", cut.HudTitle());
+        Assert.Empty(cut.Choices());
     }
 
     /// <summary>P0 Protector, P1 Matchmaker, P2 Werewolf, P3 and P4 Villagers. P2 and P3 are bound.</summary>

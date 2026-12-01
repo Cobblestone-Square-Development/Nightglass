@@ -715,7 +715,3 @@ body.on-table .topbar, body.on-table .table-hud { will-change: transform; }
 .how-to-play ol { margin: 0 0 10px; padding-left: 1.2em; display: grid; gap: 6px; color: var(--text-dim); }
 .how-to-play p { color: var(--text-dim); font-size: 0.95rem; }
 .how-to-play strong { color: var(--text); font-weight: 600; }
-
-/* Whose turn it is, above the night's choices */
-.turn-tag { color: var(--village); }
-.turn-tag.decoy { color: var(--text-faint); }

@@ -68,11 +68,13 @@ struct TableHud: View {
         case .night:
             guard let step = view.step else { return (nil, nil) }
             var line: String?
+            if let p = view.prompt, p.isDecoy {
+                // Not your turn: say so, and nothing else (the bar stays empty). Tapping around keeps it from showing.
+                let acted = client.unread.map { $0.round == view.round && $0.stepIndex == step.index } ?? false
+                return (acted ? "Done" : "Not your turn", "Tap around.")
+            }
             if let p = view.prompt {
-                if p.isDecoy {
-                    let acted = client.unread.map { $0.round == view.round && $0.stepIndex == step.index } ?? false
-                    line = acted ? "Done. Keep tapping, so nobody can tell." : "Not your turn. Keep tapping, so nobody can tell who's awake."
-                } else if let acting = p.actingAs, acting != view.startingRole {
+                if let acting = p.actingAs, acting != view.startingRole {
                     line = "You wake as \(acting.withArticle) (Mimic). \(Words.instruction(p))"
                 } else {
                     line = Words.instruction(p)

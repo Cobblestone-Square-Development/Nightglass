@@ -229,7 +229,7 @@ struct InfoSheet: View {
         case .night:
             var lines = ["Roles wake one at a time, in the order shown by the dots at the top.",
                          "When it's your turn, the line under the title tells you what to do.",
-                         "When it isn't, tap along anyway, so nobody can tell from across the table who's awake. Those taps go nowhere."]
+                         "When it isn't, your bar is empty: tap around anyway, so nobody can tell from across the table who's awake."]
             if let p = view.prompt, !p.isDecoy { lines.insert("Your turn: \(Words.instruction(p))", at: 0) }
             return lines
         case .day:

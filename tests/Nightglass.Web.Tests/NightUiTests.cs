@@ -44,19 +44,18 @@ public class NightUiTests
     }
 
     [Fact]
-    public void Decoy_has_the_same_shape_and_never_sends_anything()
+    public void Not_your_turn_says_so_over_the_table_and_leaves_the_bar_empty()
     {
         using var t = new Table(1, Werewolf, Villager, Werewolf, Seer, Villager, Villager);
         t.Start();
         var cut = t.Render();
 
-        Assert.Contains("Not your turn", cut.Eyebrow());
-        Assert.Equal(["1", "2", "3"], cut.Choices());
+        Assert.Equal("Not your turn", cut.HudTitle());
+        Assert.Equal("Tap around.", cut.Instruction());
+        Assert.Empty(cut.Choices());
         Assert.Empty(cut.RevealLines());
-        cut.Choose("1");
-        cut.Press("Confirm");
+        Assert.False(cut.HasButton("Confirm"));
         Assert.Empty(t.Client.Calls);
-        Assert.True(cut.HasButton("✓"));
     }
 
     [Fact]
@@ -253,15 +252,15 @@ public class NightUiTests
     }
 
     [Fact]
-    public void Decoy_taps_never_hold_anything()
+    public void Not_your_turn_stays_empty_step_after_step()
     {
         using var t = new Table(1, Werewolf, Villager, Seer, Villager, Meddler, Villager);
         t.Start();
         var cut = t.Render();
-        cut.Choose("1");
-        cut.Press("Confirm");
         t.SkipTo(Seer);
-        Assert.Contains("Not your turn", cut.Eyebrow());
+        Assert.Equal("Not your turn", cut.HudTitle());
+        Assert.Empty(cut.Choices());
         Assert.Empty(cut.RevealLines());
+        Assert.Empty(t.Client.Calls);
     }
 }

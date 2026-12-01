@@ -60,10 +60,11 @@
         {
             case RoomPhase.Night when View.Step is { } step:
                 var acted = Ui.Unread is { } u && u.Round == View.Round && u.StepIndex == step.Index;
+                // Not your turn: say so, and nothing else (the bar stays empty). Tapping around keeps it from showing.
+                if (View.Prompt is { IsDecoy: true }) return (acted ? "Done" : "Not your turn", "Tap around.");
                 string? line = View.Prompt switch
                 {
                     null => null,
-                    { IsDecoy: true } => acted ? "Done. Keep tapping, so nobody can tell." : "Not your turn. Keep tapping, so nobody can tell who's awake.",
                     { ActingAs: { } acting } p when acting != View.StartingRole => $"You wake as {Text.WithArticle(acting)} (Mimic). {Text.Instruction(p)}",
                     var p => Text.Instruction(p),
                 };

@@ -14,9 +14,9 @@ public static class Dom
     public static string Instruction(this IRenderedComponent<RoomPage> cut) =>
         cut.FindAll(".table-hud .hud-sub").Select(e => e.TextContent.Trim()).SingleOrDefault() ?? "";
 
-    /// <summary>The small labels: the personal line over the table, and the tray's panel labels.</summary>
+    /// <summary>The words over the table (title and line under it) and the bar's panel labels.</summary>
     public static string Eyebrow(this IRenderedComponent<RoomPage> cut) =>
-        string.Join(" | ", cut.FindAll(".table-hud .hud-sub, .panel .eyebrow").Select(e => e.TextContent.Trim()));
+        string.Join(" | ", cut.FindAll(".table-hud .hud-title, .table-hud .hud-sub, .panel .eyebrow").Select(e => e.TextContent.Trim()));
 
     /// <summary>Slide the tray up: your card, what you know, the lobby setup or the review, and the icons.</summary>
     public static void OpenTray(this IRenderedComponent<RoomPage> cut)
