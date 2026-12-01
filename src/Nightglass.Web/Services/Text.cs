@@ -1,3 +1,4 @@
+using Nightglass.Contracts;
 using Nightglass.Engine;
 
 namespace Nightglass.Web.Services;
@@ -58,6 +59,10 @@ public static class Text
         _ => "",
     };
 
+    /// <summary>"Nobody died." / "Sam and Jo died.", in the order they died.</summary>
+    public static string Deaths(ResultInfo result, IReadOnlyList<string> names) =>
+        result.Deaths.Count == 0 ? "Nobody died." : List(result.Deaths.Select(d => names[d.Seat])) + " died.";
+
     /// <summary>Deaths and saves together, in the order they happened.</summary>
     public static IReadOnlyList<GameEvent> Fates(IReadOnlyList<PlayerDied> deaths, IReadOnlyList<PlayerSaved> saves) =>
         deaths.Cast<GameEvent>().Concat(saves).OrderBy(e => e.Sequence).ToList();
@@ -99,12 +104,13 @@ public static class Text
         : slot.Index == me ? "Your card"
         : $"{names[slot.Index]}'s card";
 
-    public static string StepTitle(RoleId role) => role switch
+    /// <summary>"The Werewolves wake", "The Seer wakes".</summary>
+    public static string StepTitle(RoleId role)
     {
-        RoleId.Werewolf => "The Werewolves wake",
-        RoleId.Sibling => "The Siblings wake",
-        _ => $"The {Name(role)} wakes",
-    };
+        var group = Group(role);
+        var plural = group != $"the {Name(role)}";
+        return char.ToUpper(group[0]) + group[1..] + (plural ? " wake" : " wakes");
+    }
 
     /// <summary>What the phone tells the acting player to do.</summary>
     public static string Instruction(Prompt prompt) => prompt.Kind switch
@@ -132,6 +138,10 @@ public static class Text
     };
 
     /// <summary>One line of "your night", in the second person. Null for events with nothing to say.</summary>
+    /// <summary>The readable lines for these events, skipping any that have nothing to say.</summary>
+    public static List<string> DescribeAll(IEnumerable<GameEvent> events, IReadOnlyList<string> names, int? me) =>
+        events.Select(e => Describe(e, names, me)).OfType<string>().ToList();
+
     public static string? Describe(GameEvent e, IReadOnlyList<string> names, int? me)
     {
         string N(int seat) => seat == me ? "you" : names[seat];

@@ -22,7 +22,8 @@ public sealed record PlayerSummary(
     int Wins,
     int Played);
 
-public sealed record RoomSettings(int DaySeconds, bool DaySecondsIsDefault, int VoteSeconds, int NightStepSeconds);
+/// <summary><paramref name="DefaultDaySeconds"/> is what the day lasts for this many players if the host doesn't choose.</summary>
+public sealed record RoomSettings(int DaySeconds, bool DaySecondsIsDefault, int VoteSeconds, int DefaultDaySeconds);
 
 /// <summary>A running timer as an absolute deadline (unix ms), or the time left while paused.</summary>
 public sealed record Countdown(long? DeadlineMs, long? PausedRemainingMs);
@@ -36,7 +37,17 @@ public sealed record ResultInfo(
     IReadOnlyList<ReviewFrame> Frames,
     IReadOnlyList<IReadOnlyList<GameEvent>> KnewBySeat,
     IReadOnlyList<PlayerDied> Deaths,
-    IReadOnlyList<PlayerSaved> Saves);
+    IReadOnlyList<PlayerSaved> Saves)
+{
+    /// <summary>The review of a game that has ended.</summary>
+    public static ResultInfo From(Game game) => new(
+        game.Outcome ?? throw new InvalidOperationException("The review is only available after the game ends."),
+        Review.Table(game),
+        Review.NightFrames(game),
+        Enumerable.Range(0, game.PlayerCount).Select(s => Review.WhatTheyKnew(game, s)).ToList(),
+        game.Events.OfType<PlayerDied>().ToList(),
+        game.Events.OfType<PlayerSaved>().ToList());
+}
 
 /// <summary>Everything one phone may know, pushed after every change. Never contains other players' secrets.</summary>
 public sealed record PlayerView(
@@ -85,10 +96,10 @@ public sealed record TableView(
     IReadOnlyList<int> LockedSeats,
     ResultInfo? Result);
 
-/// <summary>Messages the server pushes to clients.</summary>
 /// <summary>What a TV at /tv shows: a pairing code until a phone pairs with it, then the room its owner hosts.</summary>
 public sealed record ScreenView(string? PairCode, string? OwnerId, string? RoomCode);
 
+/// <summary>Messages the server pushes to clients.</summary>
 public interface IGameClient
 {
     Task View(PlayerView view);

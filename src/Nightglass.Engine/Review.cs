@@ -52,9 +52,7 @@ public static class Review
     public static IReadOnlyList<GameEvent> WhatTheyKnew(Game game, int seat)
     {
         EnsureEnded(game);
-        return game.Events
-            .Where(e => e.Visibility.Kind == VisibilityKind.Private && e.Visibility.Seats.Contains(seat))
-            .ToList();
+        return game.PrivateEvents(seat);
     }
 
     public static IReadOnlyList<ReviewRow> Table(Game game)

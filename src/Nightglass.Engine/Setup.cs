@@ -49,7 +49,7 @@ public static class SetupRules
             Warn("Without a Spy, the Wolf Shaman only sees the Werewolves.");
         if (Count(RoleId.ApprenticeJester) > 0 && Count(RoleId.Jester) == 0)
             Warn("Without a Jester, the Apprentice Jester plays as the Jester.");
-        var wolfTeam = Count(RoleId.Werewolf) + Count(RoleId.Henchman) + Count(RoleId.WolfShaman);
+        var wolfTeam = roster.Count(r => Roles.Get(r).Team == Team.Wolves);
         if (playerCount >= MinPlayers && wolfTeam * 2 > playerCount + 1)
             Warn("More than half the players could be on the wolf team.");
 

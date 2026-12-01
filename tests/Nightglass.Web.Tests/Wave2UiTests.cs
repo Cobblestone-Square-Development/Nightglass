@@ -275,9 +275,7 @@ public class Wave2UiTests
                 foreach (var e in Review.WhatTheyKnew(game, seat))
                     Assert.False(string.IsNullOrWhiteSpace(Text.Describe(e, setup.Players, seat)), $"No wording for {e}");
 
-            var result = new ResultInfo(game.Outcome!, Review.Table(game), Review.NightFrames(game),
-                Enumerable.Range(0, game.PlayerCount).Select(s => Review.WhatTheyKnew(game, s)).ToList(),
-                game.Events.OfType<PlayerDied>().ToList(), game.Events.OfType<PlayerSaved>().ToList());
+            var result = ResultInfo.From(game);
             Assert.All(Replay.Build(result, setup.Players), s => Assert.False(string.IsNullOrWhiteSpace(s.Line)));
             Assert.All(Text.Fates(result.Deaths, result.Saves), f => Assert.False(string.IsNullOrWhiteSpace(Text.Fate(f, setup.Players))));
         }

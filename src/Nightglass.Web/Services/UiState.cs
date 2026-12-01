@@ -1,3 +1,4 @@
+using Nightglass.Contracts;
 using Nightglass.Engine;
 
 namespace Nightglass.Web.Services;
@@ -48,4 +49,13 @@ public sealed class UiState
     }
 
     public void ReadResults() => Unread = null;
+
+    /// <summary>
+    /// What this phone's action revealed in an earlier step (or the last step, once it's day), if the game moved on
+    /// before the player tapped "Got it".
+    /// </summary>
+    public List<string> HeldLines(PlayerView view) =>
+        Unread is { } u && u.Round == view.Round && u.StepIndex != view.Step?.Index
+            ? Text.DescribeAll(view.Knowledge.Where(u.Has), view.SeatNames, view.YourSeat)
+            : [];
 }

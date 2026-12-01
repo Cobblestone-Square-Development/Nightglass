@@ -15,6 +15,7 @@
     [Parameter] public long UrgentMs { get; set; } = 10_000;
 
     private Timer? _timer;
+    private string? _rendered;
 
     private bool Paused => Countdown?.DeadlineMs is null;
 
@@ -24,6 +25,15 @@
         { PausedRemainingMs: { } left } => left,
         _ => 0,
     };
+
+    // The timer ticks every 250 ms to stay close to the second boundary, but the display only changes once a second.
+    protected override bool ShouldRender()
+    {
+        var shown = $"{Countdown is null}|{Small}|{Paused}|{Remaining <= UrgentMs}|{Text.Clock(Remaining)}";
+        if (shown == _rendered) return false;
+        _rendered = shown;
+        return true;
+    }
 
     protected override void OnInitialized() =>
         _timer = new Timer(_ => InvokeAsync(StateHasChanged), null, 250, 250);

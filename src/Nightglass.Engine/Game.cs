@@ -114,6 +114,9 @@ public sealed class Game
     public IReadOnlyList<GameEvent> VisibleEvents(int seat) =>
         Phase == Phase.Ended ? _events : _events.Where(e => e.Visibility.IsVisibleTo(seat)).ToList();
 
+    /// <summary>Events told privately to this seat: what that player's phone knows.</summary>
+    public IReadOnlyList<GameEvent> PrivateEvents(int seat) => _events.Where(e => e.Visibility.IsPrivateTo(seat)).ToList();
+
     /// <summary>Events for the shared table screen.</summary>
     public IReadOnlyList<GameEvent> PublicEvents() =>
         Phase == Phase.Ended ? _events : _events.Where(e => e.Visibility.Kind == VisibilityKind.Public).ToList();
@@ -141,8 +144,7 @@ public sealed class Game
             RoleId.Werewolf when IsLoneWolf(step, seat) =>
                 new Prompt(PromptKind.ChooseCenter, false, role, role, Count: 1, CanPass: true),
             RoleId.Werewolf => new Prompt(PromptKind.ChooseCenter, false, role, NightRole(seat), Count: 1, Blind: true),
-            RoleId.Henchman or RoleId.Sibling or RoleId.Sleepwalker or RoleId.WolfShaman or RoleId.ApprenticeJester =>
-                new Prompt(PromptKind.Acknowledge, false, role, role),
+            _ when OnlyAcknowledges(role) => new Prompt(PromptKind.Acknowledge, false, role, role),
             RoleId.Matchmaker =>
                 new Prompt(PromptKind.ChoosePlayers, false, role, role, Count: 2, AllowSelf: true, CanPass: true),
             RoleId.Seer => new Prompt(PromptKind.ChoosePlayers, false, role, role, Count: 1, CanPass: true),
@@ -166,10 +168,16 @@ public sealed class Game
         RoleId.Meddler => new Prompt(PromptKind.ChoosePlayers, true, stepRole, Count: 2),
         RoleId.NightWatch => new Prompt(PromptKind.ChoosePlayers, true, stepRole, Count: 1, AllowSelf: true),
         RoleId.Matchmaker => new Prompt(PromptKind.ChoosePlayers, true, stepRole, Count: 2, AllowSelf: true),
-        RoleId.Henchman or RoleId.Sibling or RoleId.Sleepwalker or RoleId.WolfShaman or RoleId.ApprenticeJester =>
-            new Prompt(PromptKind.Acknowledge, true, stepRole),
+        _ when OnlyAcknowledges(stepRole) => new Prompt(PromptKind.Acknowledge, true, stepRole),
         _ => new Prompt(PromptKind.ChoosePlayers, true, stepRole, Count: 1),
     };
+
+    /// <summary>
+    /// Roles whose night step is just "Got it": they learn something (or, for the Sleepwalker, move) and can't pass.
+    /// Real and decoy prompts both come from this, so they can't drift apart and give away who is awake.
+    /// </summary>
+    private static bool OnlyAcknowledges(RoleId role) =>
+        role is RoleId.Henchman or RoleId.Sibling or RoleId.Sleepwalker or RoleId.WolfShaman or RoleId.ApprenticeJester;
 
     private bool CanAct(int seat)
     {
@@ -224,9 +232,7 @@ public sealed class Game
 
         if (cmd is Pass)
         {
-            if (role is RoleId.Mimic or RoleId.Henchman or RoleId.Sibling or RoleId.Sleepwalker or RoleId.WolfShaman
-                    or RoleId.ApprenticeJester ||
-                (role == RoleId.Werewolf && !IsLoneWolf(step, seat)))
+            if (role == RoleId.Mimic || OnlyAcknowledges(role) || (role == RoleId.Werewolf && !IsLoneWolf(step, seat)))
                 return "This action can't be skipped.";
             if (status == ActorStatus.AwaitingDecision) return Decide(step, seat, swap: false);
             Emit(new ActionSkipped(seat, NightRole(seat), Forced: false) { Visibility = Visibility.To(seat) });

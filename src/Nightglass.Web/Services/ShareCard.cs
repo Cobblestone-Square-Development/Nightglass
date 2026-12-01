@@ -17,8 +17,7 @@ public sealed record ShareCard(string Title, string Verdict, string Deaths, IRea
                 VoteKind.NoOne => "No one",
                 _ => "—",
             })).ToList();
-        var deaths = result.Deaths.Count == 0 ? "Nobody died." : Text.List(result.Deaths.Select(d => names[d.Seat])) + " died.";
-        return new ShareCard($"Nightglass · Round {view.Round}", Text.Winners(result.Outcome), deaths, rows,
+        return new ShareCard($"Nightglass · Round {view.Round}", Text.Winners(result.Outcome), Text.Deaths(result, names), rows,
             result.Outcome.FinalCenterRoles.Select(Role).ToList(), DateTime.Now.ToString("d MMMM yyyy"));
     }
 

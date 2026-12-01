@@ -72,9 +72,8 @@ public sealed class RoomTicker(RoomManager rooms, RoomNotifier notifier, TimePro
         var lastSweep = time.GetUtcNow();
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            foreach (var room in rooms.All)
-                if (room.Tick())
-                    await notifier.PushAsync(room);
+            // Push changed rooms together, so one room's slow clients don't hold up every other room's timers.
+            await Task.WhenAll(rooms.All.Where(room => room.Tick()).ToList().Select(notifier.PushAsync));
 
             if (time.GetUtcNow() - lastSweep > TimeSpan.FromMinutes(1))
             {

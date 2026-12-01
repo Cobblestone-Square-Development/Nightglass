@@ -56,7 +56,7 @@
                 </div>
                 <p class="faint small">Exactly what @(chosen == me ? "your" : names[chosen] + "'s") phone showed during the night.</p>
                 <ul class="knowledge knew-list">
-                    @foreach (var line in result.KnewBySeat[chosen].Select(e => Text.Describe(e, names, chosen)).OfType<string>())
+                    @foreach (var line in Text.DescribeAll(result.KnewBySeat[chosen], names, chosen))
                     {
                         <li>@line</li>
                     }
@@ -100,7 +100,7 @@
             <section class="stack">
                 <h3>What you knew</h3>
                 <ul class="knowledge">
-                    @foreach (var line in result.KnewBySeat[seat].Select(e => Text.Describe(e, names, seat)).OfType<string>())
+                    @foreach (var line in Text.DescribeAll(result.KnewBySeat[seat], names, seat))
                     {
                         <li class="fresh">@line</li>
                     }
