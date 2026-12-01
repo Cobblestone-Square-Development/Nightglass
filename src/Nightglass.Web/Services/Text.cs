@@ -53,6 +53,7 @@ public static class Text
     {
         PlayerDied { Cause: DeathCause.Hunter, CausedBy: { } by } d => $"{names[d.Seat]} is taken down by the Hunter, {names[by]}",
         PlayerDied { Cause: DeathCause.Bond, CausedBy: { } by } d => $"{names[d.Seat]} is bound to {names[by]} and dies with them",
+        PlayerDied { Cause: DeathCause.Wolves } d => $"{names[d.Seat]} is killed by the Werewolves",
         PlayerDied d => $"{names[d.Seat]} dies",
         PlayerSaved s => $"{names[s.Seat]} is saved by the Protector, {names[s.Protector]}",
         _ => "",

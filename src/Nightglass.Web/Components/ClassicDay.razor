@@ -1,0 +1,52 @@
+@inject GameClient Client
+
+@{
+    var c = View.Classic!;
+    var me = View.YourSeat;
+    var alive = me is { } m && c.Alive.Contains(m);
+}
+
+<div class="screen">
+    <div class="center stack" style="gap:4px">
+        <div class="eyebrow">Day @c.Day · talk it out</div>
+        <CountdownTimer Countdown="View.Countdown" UrgentMs="30_000" />
+        <p class="faint small">Then a @View.Settings.VoteSeconds-second vote.</p>
+    </div>
+
+    @if (!alive)
+    {
+        <div class="banner">You're out. Watch quietly.</div>
+    }
+
+    <DawnNews Dawn="c.Dawns.LastOrDefault()" Names="View.SeatNames" />
+
+    <section class="stack">
+        <h3>Still in the game</h3>
+        <p>@Text.List(c.Alive.Select(s => s == me ? "you" : View.SeatNames[s]))</p>
+        @if (c.Deaths.Count > 0)
+        {
+            <p class="faint small">Out: @Text.List(c.Deaths.Select(d => $"{View.SeatNames[d.Seat]} ({(d.ByVote ? $"voted out, day {d.Day}" : $"night {d.Day}")})"))</p>
+        }
+    </section>
+
+    @if (View.StartingRole is { } role && alive)
+    {
+        <RoleReveal Role="role" Hint="Slide to check your card">
+            @if (c.FellowWolves is { Count: > 0 } pack)
+            {
+                <div class="panel"><div class="reveal-line">Your pack: @Text.List(pack.Select(s => View.SeatNames[s]))</div></div>
+            }
+        </RoleReveal>
+    }
+
+    @if (View.YouAreHost)
+    {
+        <div class="screen-bottom">
+            <button class="btn btn-block" @onclick="() => Client.Do(HubMethods.StartVotingNow)">Everyone's ready: vote now</button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+}

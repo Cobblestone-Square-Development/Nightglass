@@ -1,0 +1,30 @@
+@* The news at dawn in a classic game: who the wolves killed, and the night's suspicions (anonymous). *@
+@if (Dawn is { } d)
+{
+    var top = d.Suspicion.Count > 0 ? d.Suspicion.Max(x => x.Count) : 1;
+    <div class="panel stack">
+        <div class="eyebrow">Dawn · day @d.Day</div>
+        <p class="serif" style="font-size:1.15rem">
+            @(d.Killed is { } k ? $"{Names[k]} was killed in the night." : "Nobody died in the night.")
+        </p>
+        @if (d.Suspicion.Count > 0)
+        {
+            <div class="faint small">Who the village suspects</div>
+            @foreach (var s in d.Suspicion)
+            {
+                <div class="row" style="gap:10px">
+                    <span style="width:7em">@Names[s.Seat]</span>
+                    <span style="flex:1;height:8px;border-radius:4px;background:var(--line)">
+                        <span style="display:block;height:8px;border-radius:4px;background:var(--village);width:@(100 * s.Count / top)%"></span>
+                    </span>
+                    <span class="faint small" style="width:1.5em;text-align:right">@s.Count</span>
+                </div>
+            }
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public ClassicDawn? Dawn { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<string> Names { get; set; } = [];
+}

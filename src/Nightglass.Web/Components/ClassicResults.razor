@@ -1,0 +1,42 @@
+@inject GameClient Client
+
+@if (View.Result is { } result && View.Classic is { } c)
+{
+    var outcome = result.Outcome;
+    var me = View.YourSeat;
+    var won = me is { } m && outcome.Winners.Contains(m);
+
+    <div class="screen">
+        <div class="verdict @(won ? "win" : "lose")">
+            <div class="eyebrow">The end · day @c.Day</div>
+            <h1>@(me is null ? "Game over" : won ? "You won" : "You lost")</h1>
+            <p class="dim">@Text.Winners(outcome)</p>
+        </div>
+
+        <section class="stack">
+            <h3>Everyone's card</h3>
+            @foreach (var row in result.Table)
+            {
+                var death = c.Deaths.FirstOrDefault(d => d.Seat == row.Seat);
+                <div class="row @Text.TeamClass(row.Final)">
+                    <RoleChip Role="row.Final" />
+                    <span>@row.Name@(row.Seat == me ? " (you)" : "")</span>
+                    <span class="spacer" style="flex:1"></span>
+                    <span class="faint small">@(death is null ? "survived" : death.ByVote ? $"voted out, day {death.Day}" : $"killed, night {death.Day}")</span>
+                </div>
+            }
+        </section>
+
+        <div class="screen-bottom stack">
+            @if (View.YouAreHost)
+            {
+                <button class="btn btn-primary btn-block" @onclick="() => Client.Do(HubMethods.StartGame)">Deal again</button>
+                <button class="btn btn-block" @onclick="() => Client.Do(HubMethods.ReturnToLobby)">Change the game or players</button>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+}

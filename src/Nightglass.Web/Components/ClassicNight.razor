@@ -1,0 +1,87 @@
+@inject GameClient Client
+
+@* A classic night. Everyone alive answers "Who do you suspect?"; the Werewolves also agree on a victim, on the same
+   screen, so from across the table every phone looks the same. *@
+@{
+    var c = View.Classic!;
+    var me = View.YourSeat;
+    var names = View.SeatNames;
+    var alive = me is { } m && c.Alive.Contains(m);
+    var wolf = c.FellowWolves is not null;
+    var picks = c.WolfPicks ?? [];
+    var myPick = picks.FirstOrDefault(p => p.Seat == me)?.Target;
+}
+
+<div class="screen">
+    <div class="night-head">
+        <div class="eyebrow">Night @c.Day</div>
+        <h2>@(wolf ? "The Werewolves hunt" : "The village sleeps")</h2>
+    </div>
+
+    @if (!alive)
+    {
+        <div class="panel stack">
+            <div class="eyebrow">You're out</div>
+            <p class="dim">Watch quietly. No hints, no faces.</p>
+        </div>
+    }
+    else if (View.Paused)
+    {
+        <p class="center dim">The night holds its breath…</p>
+    }
+    else
+    {
+        @if (wolf)
+        {
+            <div class="panel stack">
+                <div class="eyebrow">Choose tonight's victim</div>
+                <p class="dim small">The pack must agree. @(c.FellowWolves!.Count == 0 ? "You hunt alone." : $"Your pack: {Text.List(c.FellowWolves.Select(s => names[s]))}.")</p>
+                <div class="choices">
+                    @foreach (var seat in c.Alive.Where(s => s != me && !c.FellowWolves.Contains(s)))
+                    {
+                        var s = seat;
+                        var backers = picks.Where(p => p.Target == s && p.Seat != me).Select(p => names[p.Seat]).ToList();
+                        <button class="choice @(myPick == s ? "selected" : "")" @onclick="() => Client.Do(HubMethods.ChoosePlayers, new[] { s })">
+                            @names[s]@(backers.Count > 0 ? $" · {Text.List(backers)}" : "")
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+
+        <div class="panel stack">
+            <div class="eyebrow">Who do you suspect?</div>
+            <p class="dim small">Everyone answers. At dawn the village sees the count, never who said what.</p>
+            <div class="choices">
+                @foreach (var seat in c.Alive.Where(s => s != me))
+                {
+                    var s = seat;
+                    <button class="choice @(c.YourSuspect == s ? "selected" : "")" @onclick="() => Client.Do(HubMethods.Suspect, s)">@names[s]</button>
+                }
+            </div>
+            @if (c.YourSuspect is not null)
+            {
+                <p class="center faint small">Answered. You can change it until dawn.</p>
+            }
+        </div>
+    }
+
+    @if (View.YouAreHost && View.Step is { Overdue: true })
+    {
+        <div class="banner warn stack">
+            <span>Someone hasn't answered, or the wolves can't agree.</span>
+            <button class="btn btn-small" @onclick="() => Client.Do(HubMethods.ForceStep)">End the night</button>
+        </div>
+    }
+
+    @if (View.StartingRole is { } role && alive)
+    {
+        <div class="screen-bottom">
+            <RoleReveal Role="role" Hint="Slide to check your card" />
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+}

@@ -57,6 +57,18 @@ else
                 <p class="dim">You'll be dealt in next round. Grab a drink.</p>
             </div>
             break;
+        case RoomPhase.Night when View.Classic is not null:
+            <ClassicNight View="View" />
+            break;
+        case RoomPhase.Day when View.Classic is not null:
+            <ClassicDay View="View" />
+            break;
+        case RoomPhase.Voting when View.Classic is not null:
+            <ClassicVote View="View" />
+            break;
+        case RoomPhase.Results when View.Classic is not null:
+            <ClassicResults View="View" />
+            break;
         case RoomPhase.Night:
             <NightScreen View="View" />
             break;

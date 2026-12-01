@@ -79,60 +79,92 @@
     </section>
 
     <section class="stack">
-        <div class="row">
-            <h3>Roles</h3>
-            <span class="faint small">@View.Roster.Count of @(View.Players.Count + SetupRules.CenterCards) · players + 3 in the center</span>
-        </div>
-
+        <h3>Game</h3>
         @if (View.YouAreHost)
         {
-            <div class="tabs preset-tabs" role="tablist" aria-label="Roster">
-                @foreach (var family in Presets.Families)
-                {
-                    var id = family.Id;
-                    <button role="tab" aria-selected="@(View.PresetId == id ? "true" : "false")"
-                            class="@(View.PresetId == id ? "active" : "")" @onclick="() => UsePreset(id)">@family.Name</button>
-                }
-                <button role="tab" aria-selected="@(View.PresetId is null ? "true" : "false")"
-                        class="@(View.PresetId is null ? "active" : "")" @onclick="UseCustom">Custom</button>
+            <div class="tabs" role="tablist" aria-label="Game">
+                <button role="tab" aria-selected="@(Classic ? "false" : "true")" class="@(Classic ? "" : "active")"
+                        @onclick="() => UseMode(GameMode.OneNight)">One night</button>
+                <button role="tab" aria-selected="@(Classic ? "true" : "false")" class="@(Classic ? "active" : "")"
+                        @onclick="() => UseMode(GameMode.Classic)">Classic</button>
             </div>
         }
-        @if (View.PresetId is { } presetId && Presets.Family(presetId) is { } preset)
-        {
-            <p class="preset-blurb dim small"><strong>@preset.Name.</strong> @preset.Description</p>
-        }
+        <p class="dim small">
+            @(Classic
+                ? "Classic Werewolf: Werewolves and Villagers over many nights and days. Each night the wolves kill and everyone names a suspect; each day the village votes someone out. Roles stay hidden until the end."
+                : "One night, one vote: special roles wake in turn, cards move, and one vote at dawn decides it.")
+        </p>
+    </section>
 
-        @if (View.YouAreHost && !View.RosterIsAuto)
-        {
-            <div class="stack" style="gap:6px">
-                @foreach (var def in Roles.All.OrderBy(r => Roles.SortKey(r.Id)).ThenBy(r => r.Id))
-                {
-                    var count = View.Roster.Count(r => r == def.Id);
-                    <div class="row @Text.TeamClass(def.Team)">
-                        <RoleChip Role="def.Id" />
-                        <span class="spacer" style="flex:1"></span>
-                        <button class="icon-btn" disabled="@(count == 0)" aria-label="Remove @def.Name" @onclick="() => Change(def.Id, -1)">−</button>
-                        <span style="width:22px;text-align:center;font-variant-numeric:tabular-nums">@count</span>
-                        <button class="icon-btn" disabled="@(count >= def.MaxCopies)" aria-label="Add @def.Name" @onclick="() => Change(def.Id, +1)">+</button>
-                    </div>
-                }
-            </div>
-        }
-        else
-        {
+    @if (Classic)
+    {
+        <section class="stack">
+            <h3>Roles</h3>
             <RosterChips Roster="View.Roster" />
-        }
+            @foreach (var issue in View.SetupIssues)
+            {
+                <div class="banner @(issue.Severity == IssueSeverity.Error ? "error" : "warn")">@issue.Message</div>
+            }
+        </section>
+    }
+    else
+    {
+        <section class="stack">
+            <div class="row">
+                <h3>Roles</h3>
+                <span class="faint small">@View.Roster.Count of @(View.Players.Count + SetupRules.CenterCards) · players + 3 in the center</span>
+            </div>
 
-        @foreach (var issue in View.SetupIssues)
-        {
-            <div class="banner @(issue.Severity == IssueSeverity.Error ? "error" : "warn")">@issue.Message</div>
-        }
-    </section>
+            @if (View.YouAreHost)
+            {
+                <div class="tabs preset-tabs" role="tablist" aria-label="Roster">
+                    @foreach (var family in Presets.Families)
+                    {
+                        var id = family.Id;
+                        <button role="tab" aria-selected="@(View.PresetId == id ? "true" : "false")"
+                                class="@(View.PresetId == id ? "active" : "")" @onclick="() => UsePreset(id)">@family.Name</button>
+                    }
+                    <button role="tab" aria-selected="@(View.PresetId is null ? "true" : "false")"
+                            class="@(View.PresetId is null ? "active" : "")" @onclick="UseCustom">Custom</button>
+                </div>
+            }
+            @if (View.PresetId is { } presetId && Presets.Family(presetId) is { } preset)
+            {
+                <p class="preset-blurb dim small"><strong>@preset.Name.</strong> @preset.Description</p>
+            }
 
-    <section class="stack">
-        <h3>Night order</h3>
-        <NightOrderStrip Order="View.NightOrder" />
-    </section>
+            @if (View.YouAreHost && !View.RosterIsAuto)
+            {
+                <div class="stack" style="gap:6px">
+                    @foreach (var def in Roles.All.OrderBy(r => Roles.SortKey(r.Id)).ThenBy(r => r.Id))
+                    {
+                        var count = View.Roster.Count(r => r == def.Id);
+                        <div class="row @Text.TeamClass(def.Team)">
+                            <RoleChip Role="def.Id" />
+                            <span class="spacer" style="flex:1"></span>
+                            <button class="icon-btn" disabled="@(count == 0)" aria-label="Remove @def.Name" @onclick="() => Change(def.Id, -1)">−</button>
+                            <span style="width:22px;text-align:center;font-variant-numeric:tabular-nums">@count</span>
+                            <button class="icon-btn" disabled="@(count >= def.MaxCopies)" aria-label="Add @def.Name" @onclick="() => Change(def.Id, +1)">+</button>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <RosterChips Roster="View.Roster" />
+            }
+
+            @foreach (var issue in View.SetupIssues)
+            {
+                <div class="banner @(issue.Severity == IssueSeverity.Error ? "error" : "warn")">@issue.Message</div>
+            }
+        </section>
+
+        <section class="stack">
+            <h3>Night order</h3>
+            <NightOrderStrip Order="View.NightOrder" />
+        </section>
+    }
 
     <section class="stack">
         <h3>Day length</h3>
@@ -211,6 +243,10 @@
         await action;
         _menuFor = null;
     }
+
+    private bool Classic => View.Settings.Mode == GameMode.Classic;
+
+    private Task UseMode(GameMode mode) => Client.Do(HubMethods.SetMode, mode);
 
     private Task UsePreset(string id) => Client.Do(HubMethods.SetPreset, id);
 

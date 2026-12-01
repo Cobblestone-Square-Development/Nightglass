@@ -22,7 +22,8 @@ public sealed record PlayerSummary(
     int Wins,
     int Played);
 
-public sealed record RoomSettings(int DaySeconds, bool DaySecondsIsDefault, int VoteSeconds, int NightStepSeconds);
+public sealed record RoomSettings(
+    int DaySeconds, bool DaySecondsIsDefault, int VoteSeconds, int NightStepSeconds, GameMode Mode = GameMode.OneNight);
 
 /// <summary>A running timer as an absolute deadline (unix ms), or the time left while paused.</summary>
 public sealed record Countdown(long? DeadlineMs, long? PausedRemainingMs);
@@ -37,6 +38,25 @@ public sealed record ResultInfo(
     IReadOnlyList<IReadOnlyList<GameEvent>> KnewBySeat,
     IReadOnlyList<PlayerDied> Deaths,
     IReadOnlyList<PlayerSaved> Saves);
+
+/// <summary>A Werewolf's current choice of victim (only ever sent to Werewolves).</summary>
+public sealed record WolfPick(int Seat, int Target);
+
+/// <summary>
+/// A classic game's state: the day, who's alive, the vote's candidates (everyone alive, or the tied in a revote),
+/// deaths (roles stay hidden) and each dawn's news. The last three fields are private to one phone: its own answer
+/// to the night question, and for a Werewolf the pack and their picks. Table screens get them as null.
+/// </summary>
+public sealed record ClassicInfo(
+    int Day,
+    int VoteRound,
+    IReadOnlyList<int> Alive,
+    IReadOnlyList<int> Candidates,
+    IReadOnlyList<ClassicDeath> Deaths,
+    IReadOnlyList<ClassicDawn> Dawns,
+    int? YourSuspect = null,
+    IReadOnlyList<int>? FellowWolves = null,
+    IReadOnlyList<WolfPick>? WolfPicks = null);
 
 /// <summary>Everything one phone may know, pushed after every change. Never contains other players' secrets.</summary>
 public sealed record PlayerView(
@@ -66,7 +86,9 @@ public sealed record PlayerView(
     int LockedCount,
     VoteChoice? YourVote,
     bool YourVoteLocked,
-    ResultInfo? Result);
+    ResultInfo? Result,
+    /// <summary>Set while a classic game runs or has just ended (Settings.Mode says which game the lobby will start).</summary>
+    ClassicInfo? Classic = null);
 
 /// <summary>What the shared table screen shows: public information only.</summary>
 public sealed record TableView(
@@ -83,7 +105,8 @@ public sealed record TableView(
     StepInfo? Step,
     int LockedCount,
     IReadOnlyList<int> LockedSeats,
-    ResultInfo? Result);
+    ResultInfo? Result,
+    ClassicInfo? Classic = null);
 
 /// <summary>Messages the server pushes to clients.</summary>
 /// <summary>What a TV at /tv shows: a pairing code until a phone pairs with it, then the room its owner hosts.</summary>
@@ -133,6 +156,8 @@ public static class HubMethods
     public const string LockVote = nameof(LockVote);
     public const string SetRoster = nameof(SetRoster);
     public const string SetPreset = nameof(SetPreset);
+    public const string SetMode = nameof(SetMode);
+    public const string Suspect = nameof(Suspect);
     public const string SetDaySeconds = nameof(SetDaySeconds);
     public const string MoveSeat = nameof(MoveSeat);
     public const string AddBots = nameof(AddBots);

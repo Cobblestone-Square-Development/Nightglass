@@ -97,6 +97,63 @@ struct RoomSettings: Codable {
     var daySecondsIsDefault: Bool
     var voteSeconds: Int
     var nightStepSeconds: Int
+    var mode: GameMode = .oneNight
+
+    private enum K: String, CodingKey { case daySeconds, daySecondsIsDefault, voteSeconds, nightStepSeconds, mode }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: K.self)
+        daySeconds = try c.decode(Int.self, forKey: .daySeconds)
+        daySecondsIsDefault = try c.decode(Bool.self, forKey: .daySecondsIsDefault)
+        voteSeconds = try c.decode(Int.self, forKey: .voteSeconds)
+        nightStepSeconds = try c.decode(Int.self, forKey: .nightStepSeconds)
+        mode = try c.decodeIfPresent(GameMode.self, forKey: .mode) ?? .oneNight
+    }
+}
+
+/// One night (special roles, cards move, one vote) or classic Werewolf (many nights and days, eliminations).
+enum GameMode: String, Codable {
+    case oneNight = "OneNight", classic = "Classic", unknown
+    init(from decoder: Decoder) throws {
+        self = GameMode(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+    }
+}
+
+// MARK: - Classic Werewolf
+
+struct ClassicDeath: Codable, Hashable {
+    var seat: Int
+    var day: Int
+    var byVote: Bool
+}
+
+struct SuspicionCount: Codable, Hashable {
+    var seat: Int
+    var count: Int
+}
+
+/// The news at dawn: who the wolves killed (nil: nobody) and the anonymous tally of "Who do you suspect?".
+struct ClassicDawn: Codable {
+    var day: Int
+    var killed: Int?
+    var suspicion: [SuspicionCount]
+}
+
+struct WolfPick: Codable, Hashable {
+    var seat: Int
+    var target: Int
+}
+
+/// Classic game state. yourSuspect, fellowWolves and wolfPicks are only ever sent to the phone they belong to.
+struct ClassicInfo: Codable {
+    var day: Int
+    var voteRound: Int
+    var alive: [Int]
+    var candidates: [Int]
+    var deaths: [ClassicDeath]
+    var dawns: [ClassicDawn]
+    var yourSuspect: Int?
+    var fellowWolves: [Int]?
+    var wolfPicks: [WolfPick]?
 }
 
 /// A running timer as an absolute deadline (unix ms), or the time left while paused.
@@ -152,7 +209,7 @@ struct ReviewRow: Codable, Identifiable {
 }
 
 enum DeathCause: String, Codable {
-    case vote = "Vote", hunter = "Hunter", bond = "Bond", unknown
+    case vote = "Vote", hunter = "Hunter", bond = "Bond", wolves = "Wolves", unknown
     init(from decoder: Decoder) throws {
         self = DeathCause(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
     }
@@ -273,4 +330,6 @@ struct PlayerView: Decodable {
     var yourVote: VoteChoice?
     var yourVoteLocked: Bool
     var result: ResultInfo?
+    /// Set only in a classic Werewolf game.
+    var classic: ClassicInfo?
 }

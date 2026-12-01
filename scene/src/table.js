@@ -379,7 +379,8 @@ export function mountTable(canvas, opts = {}) {
       const t = s.w;
       t.sleepTo = ph === 'Night' ? 1 : 0;
       t.tableTo = ph === 'Lobby' ? 0 : 1;
-      t.deadTo = out && out.dead.includes(i) ? 1 : 0;
+      const classicDead = !!view.classic && view.classic.deaths.some((d) => d.seat === i);
+      t.deadTo = (out && out.dead.includes(i)) || classicDead ? 1 : 0;
       t.winTo = out && out.winners.includes(i) ? 1 : 0;
       t.lockTo = ph === 'Voting' && locked.has(i) ? 1 : 0;
       const p = ph === 'Lobby' ? view.players[i] : view.players.find((pp) => pp.seat === i);
@@ -392,8 +393,8 @@ export function mountTable(canvas, opts = {}) {
     });
     centers.forEach((c, k) => {
       c.flipTo = ph === 'Results' && out ? 1 : 0;
-      c.g.visible = ph !== 'Lobby';
-      if (out) c.face.material = faceFor(out.finalCenterRoles[k]);
+      c.g.visible = ph !== 'Lobby' && !view.classic;   // classic games have no center cards
+      if (out && out.finalCenterRoles[k]) c.face.material = faceFor(out.finalCenterRoles[k]);
     });
     setHolo(ph === 'Night' && view.step && !view.paused ? view.step.role : null);
     if (hud) hud(view);

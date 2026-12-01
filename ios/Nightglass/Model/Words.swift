@@ -96,6 +96,7 @@ enum Words {
             switch (d.cause, d.causedBy) {
             case (.hunter, let by?): return (d.sequence, "\(n(d.seat)) is taken down by the Hunter, \(n(by))")
             case (.bond, let by?): return (d.sequence, "\(n(d.seat)) is bound to \(n(by)) and dies with them")
+            case (.wolves, _): return (d.sequence, "\(n(d.seat)) is killed by the Werewolves")
             default: return (d.sequence, "\(n(d.seat)) dies")
             }
         }

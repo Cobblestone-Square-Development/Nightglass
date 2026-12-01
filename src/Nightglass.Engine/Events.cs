@@ -100,7 +100,7 @@ public sealed record VotingStarted : GameEvent;
 public sealed record VoteLocked(int Seat, bool Automatic) : GameEvent;
 public sealed record VotesRevealed(IReadOnlyList<VoteChoice> Votes) : GameEvent;
 
-public enum DeathCause { Vote, Hunter, Bond }
+public enum DeathCause { Vote, Hunter, Bond, Wolves }
 
 /// <summary><paramref name="CausedBy"/> is the Hunter who shot them, or the bound partner who died first.</summary>
 public sealed record PlayerDied(int Seat, DeathCause Cause, int? CausedBy) : GameEvent;

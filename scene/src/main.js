@@ -35,6 +35,7 @@ function hud(v) {
     el.qr.src = `${server}/qr/${encodeURIComponent(v.roomCode)}.svg`;
   }
   const n = v.phase === 'Lobby' ? v.players.length : v.seatNames.length;
+  if (v.classic) return classicHud(v), tick();
   switch (v.phase) {
     case 'Lobby':
       text(el.eyebrow, 'Waiting for players');
@@ -69,6 +70,34 @@ function hud(v) {
   }
   text(el.badge, v.paused ? 'Paused' : '');
   tick();
+}
+
+/** Classic Werewolf: night number, dawn news (roles stay hidden), the vote and revote. */
+function classicHud(v) {
+  const c = v.classic;
+  const name = (s) => v.seatNames[s];
+  const dawn = c.dawns[c.dawns.length - 1];
+  const news = dawn ? (dawn.killed != null ? `${name(dawn.killed)} was killed in the night.` : 'Nobody died in the night.') : '';
+  switch (v.phase) {
+    case 'Night':
+      text(el.eyebrow, `Night ${c.day}`);
+      text(el.title, 'The Werewolves hunt');
+      text(el.sub, v.step?.overdue ? 'Waiting on someone…' : 'Everyone: answer the night question.');
+      break;
+    case 'Day':
+      text(el.eyebrow, `Day ${c.day} · talk it out`);
+      text(el.sub, news);
+      break;
+    case 'Voting':
+      text(el.eyebrow, c.voteRound === 2 ? `Revote: ${c.candidates.map(name).join(' or ')}` : `Vote · day ${c.day}`);
+      text(el.sub, `${v.lockedCount} of ${c.alive.length} locked in`);
+      break;
+    case 'Results':
+      text(el.eyebrow, 'The end');
+      text(el.title, v.result ? winners(v.result.outcome) : '');
+      text(el.sub, '');
+      break;
+  }
 }
 
 function tick() {

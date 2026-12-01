@@ -1,0 +1,388 @@
+namespace Nightglass.Engine;
+
+/// <summary>Which game a room plays: Nightglass's one night, or classic Werewolf over many nights and days.</summary>
+public enum GameMode { OneNight, Classic }
+
+/// <summary>Setup for classic Werewolf: Werewolves and Villagers only, the number of Werewolves set by the player count.</summary>
+public static class ClassicRules
+{
+    public const int MinPlayers = 4;
+    public const int MaxPlayers = SetupRules.MaxPlayers;
+
+    public static int Werewolves(int players) => players switch
+    {
+        <= 5 => 1,
+        <= 8 => 2,
+        <= 11 => 3,
+        _ => 4,
+    };
+
+    public static IReadOnlyList<RoleId> Roster(int players) =>
+        Enumerable.Repeat(RoleId.Werewolf, Math.Min(players, Werewolves(players)))
+            .Concat(Enumerable.Repeat(RoleId.Villager, Math.Max(0, players - Werewolves(players))))
+            .ToList();
+
+    public static IReadOnlyList<SetupIssue> Validate(int players) =>
+        players is < MinPlayers or > MaxPlayers
+            ? [new SetupIssue(IssueSeverity.Error, $"Classic games need {MinPlayers}–{MaxPlayers} players.")]
+            : [];
+}
+
+/// <summary>One classic night's public news at dawn: who the wolves killed (or nobody), and the night's suspicions.</summary>
+public sealed record ClassicDawn(int Day, int? Killed, IReadOnlyList<SuspicionCount> Suspicion);
+
+/// <summary>How many players named this seat when asked "Who do you suspect?" (anonymous).</summary>
+public sealed record SuspicionCount(int Seat, int Count);
+
+/// <summary>A death in a classic game. Roles stay hidden until the game ends.</summary>
+public sealed record ClassicDeath(int Seat, int Day, bool ByVote);
+
+/// <summary>Someone answers the night question "Who do you suspect?" (everyone alive, wolves included).</summary>
+public sealed record NameSuspect(int Seat, int Target) : PlayerCommand(Seat);
+
+/// <summary>
+/// Classic Werewolf: nights and days repeat until one side wins. Each night the Werewolves agree on a victim while
+/// everyone alive (wolves too) answers "Who do you suspect?"; each day the living vote someone out, with one revote
+/// between the tied if the vote ties. Roles are hidden until the end. Deterministic for a given seed and commands.
+/// </summary>
+public sealed class ClassicGame
+{
+    private readonly Rng _rng;
+    private readonly List<GameEvent> _events = [];
+    private readonly RoleId[] _roles;
+    private readonly bool[] _alive;
+    private readonly Dictionary<int, int> _wolfPicks = new();
+    private readonly Dictionary<int, int> _suspects = new();
+    private readonly List<ClassicDeath> _deaths = [];
+    private readonly List<ClassicDawn> _dawns = [];
+    private VoteChoice[] _votes;
+    private bool[] _locked;
+    private readonly VoteChoice[] _lastVote;
+
+    public GameSetup Setup { get; }
+    public ulong Seed { get; }
+    public int PlayerCount => Setup.Players.Count;
+    public Phase Phase { get; private set; }
+    /// <summary>1 on the first night and the day after it, 2 on the next night, and so on.</summary>
+    public int Day { get; private set; } = 1;
+    /// <summary>1 for a day's vote, 2 for the revote between the tied.</summary>
+    public int VoteRound { get; private set; }
+    /// <summary>Who can be voted for: every living player, or only the tied ones in a revote.</summary>
+    public IReadOnlyList<int> Candidates { get; private set; } = [];
+    public Outcome? Outcome { get; private set; }
+
+    public IReadOnlyList<GameEvent> Events => _events;
+    public IReadOnlyList<ClassicDeath> Deaths => _deaths;
+    public IReadOnlyList<ClassicDawn> Dawns => _dawns;
+    public IReadOnlyList<RoleId> NightPlan { get; } = [RoleId.Werewolf];
+    public int StepIndex => 0;
+    public RoleId? CurrentStepRole => Phase == Phase.Night ? RoleId.Werewolf : null;
+
+    private ClassicGame(IReadOnlyList<string> players, ulong seed, IReadOnlyList<RoleId>? fixedDeal)
+    {
+        if (ClassicRules.Validate(players.Count).FirstOrDefault() is { } issue) throw new ArgumentException(issue.Message);
+        Seed = seed;
+        _rng = new Rng(seed);
+        var deck = (fixedDeal ?? ClassicRules.Roster(players.Count)).ToList();
+        if (deck.Count != players.Count || deck.Any(r => r is not (RoleId.Werewolf or RoleId.Villager)))
+            throw new ArgumentException("A classic deal is one Werewolf or Villager card per player.");
+        if (fixedDeal is null) _rng.Shuffle(deck);
+        _roles = deck.ToArray();
+        Setup = new GameSetup(players.ToArray(), ClassicRules.Roster(players.Count));
+        _alive = Enumerable.Repeat(true, players.Count).ToArray();
+        _votes = new VoteChoice[players.Count];
+        _locked = new bool[players.Count];
+        _lastVote = Enumerable.Repeat(VoteChoice.Abstain, players.Count).ToArray();
+
+        Emit(new GameStarted(players.ToArray(), Setup.Roster.ToArray(), seed));
+        for (var seat = 0; seat < PlayerCount; seat++)
+            Emit(new RoleDealt(seat, _roles[seat]) { Visibility = Visibility.To(seat) });
+        var wolves = Wolves().ToList();
+        foreach (var w in wolves)
+            Emit(new WerewolvesWoke(w, wolves.Where(o => o != w).ToArray()) { Visibility = Visibility.To(w) });
+        Phase = Phase.Night;
+    }
+
+    public static ClassicGame Create(IReadOnlyList<string> players, ulong seed) => new(players, seed, null);
+
+    /// <summary>For tests: deal <paramref name="deal"/> in seat order.</summary>
+    public static ClassicGame CreateWithDeal(IReadOnlyList<string> players, IReadOnlyList<RoleId> deal, ulong seed = 1) =>
+        new(players, seed, deal);
+
+    // ── Queries ──────────────────────────────────────────────────────────
+
+    public RoleId StartingRole(int seat) => _roles[seat];
+    public bool IsAlive(int seat) => _alive[seat];
+    public IReadOnlyList<int> Living => Enumerable.Range(0, PlayerCount).Where(s => _alive[s]).ToList();
+    public bool IsWolf(int seat) => _roles[seat] == RoleId.Werewolf;
+    private IEnumerable<int> Wolves() => Enumerable.Range(0, PlayerCount).Where(IsWolf);
+    private IEnumerable<int> LivingWolves() => Wolves().Where(s => _alive[s]);
+
+    /// <summary>The living Werewolves' current choices of victim. Only ever sent to Werewolves.</summary>
+    public IReadOnlyDictionary<int, int> WolfPicks => _wolfPicks;
+
+    /// <summary>The seat's own answer to tonight's "Who do you suspect?", if any.</summary>
+    public int? SuspectOf(int seat) => _suspects.TryGetValue(seat, out var t) ? t : null;
+
+    /// <summary>The wolves agree on a living victim, and everyone alive has answered the night question.</summary>
+    public bool IsStepComplete => Phase == Phase.Night && AgreedVictim() is not null && Living.All(_suspects.ContainsKey);
+
+    private int? AgreedVictim()
+    {
+        var wolves = LivingWolves().ToList();
+        if (wolves.Count == 0 || !wolves.All(_wolfPicks.ContainsKey)) return null;
+        var picks = wolves.Select(w => _wolfPicks[w]).Distinct().ToList();
+        return picks.Count == 1 ? picks[0] : null;
+    }
+
+    /// <summary>
+    /// Every living player gets the same kind of prompt at night (choose a player), so nobody can tell who's awake.
+    /// For a Werewolf it's the victim; for everyone else it's a real choice too: the night question.
+    /// </summary>
+    public Prompt? GetPrompt(int seat)
+    {
+        if (Phase != Phase.Night || !_alive[seat]) return null;
+        return IsWolf(seat)
+            ? new Prompt(PromptKind.ChoosePlayers, false, RoleId.Werewolf, RoleId.Werewolf, Count: 1)
+            : new Prompt(PromptKind.ChoosePlayers, true, RoleId.Werewolf, Count: 1);
+    }
+
+    public bool IsLocked(int seat) => Phase is Phase.Voting or Phase.Ended && _locked[seat];
+    public int LockedCount => Phase == Phase.Voting ? _locked.Count(l => l) : 0;
+    public VoteChoice SelectedVote(int seat) => Phase == Phase.Voting ? _votes[seat] : _lastVote[seat];
+
+    // ── Commands ─────────────────────────────────────────────────────────
+
+    public CommandResult Execute(Command command)
+    {
+        var start = _events.Count;
+        var error = command switch
+        {
+            ChoosePlayers c => ChooseVictim(c),
+            NameSuspect c => Suspect(c),
+            AdvanceNight => IsStepComplete ? EndNight(force: false) : "The night isn't over yet.",
+            ForceAdvanceNight => Phase == Phase.Night ? EndNight(force: true) : "It is not night.",
+            StartVoting => Phase == Phase.Day ? OpenVote(Living, 1) : "It is not day.",
+            SelectVote c => Select(c),
+            LockVote c => Lock(c),
+            CloseVoting => Phase == Phase.Voting ? CloseVote() : "There is no vote to close.",
+            _ => "That isn't part of a classic game.",
+        };
+        return error is null
+            ? new CommandResult.Accepted(_events.Skip(start).ToList())
+            : new CommandResult.Rejected(error);
+    }
+
+    private string? ChooseVictim(ChoosePlayers c)
+    {
+        if (Phase != Phase.Night) return "It is not night.";
+        if (!IsWolf(c.Seat) || !_alive[c.Seat]) return "Only the Werewolves choose tonight's victim.";
+        if (c.Targets.Count != 1) return "Choose one player.";
+        var t = c.Targets[0];
+        if (t < 0 || t >= PlayerCount || !_alive[t] || IsWolf(t)) return "Choose a living player who isn't a Werewolf.";
+        _wolfPicks[c.Seat] = t;
+        return null;
+    }
+
+    private string? Suspect(NameSuspect c)
+    {
+        if (Phase != Phase.Night) return "It is not night.";
+        if (!_alive[c.Seat]) return "You're out of the game.";
+        if (c.Target == c.Seat || c.Target < 0 || c.Target >= PlayerCount || !_alive[c.Target]) return "Choose another living player.";
+        _suspects[c.Seat] = c.Target;
+        return null;
+    }
+
+    private string? EndNight(bool force)
+    {
+        // Forced (host skip or timeout): the most-picked victim, or nobody if the wolves are split evenly.
+        var victim = AgreedVictim();
+        if (victim is null && force && _wolfPicks.Count > 0)
+        {
+            var counts = _wolfPicks.Where(p => _alive[p.Key]).GroupBy(p => p.Value).Select(g => (Seat: g.Key, N: g.Count())).ToList();
+            var top = counts.Count == 0 ? 0 : counts.Max(x => x.N);
+            var leaders = counts.Where(x => x.N == top).ToList();
+            victim = leaders.Count == 1 ? leaders[0].Seat : null;
+        }
+        var suspicion = _suspects.Values.GroupBy(t => t).Select(g => new SuspicionCount(g.Key, g.Count()))
+            .OrderByDescending(s => s.Count).ThenBy(s => s.Seat).ToList();
+        _dawns.Add(new ClassicDawn(Day, victim, suspicion));
+        _wolfPicks.Clear();
+        _suspects.Clear();
+        if (victim is { } v) Kill(v, byVote: false);
+        if (CheckEnd()) return null;
+        Phase = Phase.Day;
+        Emit(new DayStarted());
+        return null;
+    }
+
+    private string? OpenVote(IReadOnlyList<int> candidates, int round)
+    {
+        Phase = Phase.Voting;
+        VoteRound = round;
+        Candidates = candidates.ToList();
+        _votes = Enumerable.Repeat(VoteChoice.Abstain, PlayerCount).ToArray();
+        _locked = new bool[PlayerCount];
+        Emit(new VotingStarted());
+        return null;
+    }
+
+    private string? Select(SelectVote c)
+    {
+        if (Phase != Phase.Voting) return "Voting isn't open.";
+        if (!_alive[c.Seat]) return "You're out of the game.";
+        if (_locked[c.Seat]) return "Your vote is locked.";
+        var ok = c.Choice.Kind switch
+        {
+            VoteKind.NoOne => true,
+            VoteKind.Player => c.Choice.Seat != c.Seat && Candidates.Contains(c.Choice.Seat),
+            _ => false,
+        };
+        if (!ok) return "You can't vote for that.";
+        _votes[c.Seat] = c.Choice;
+        return null;
+    }
+
+    private string? Lock(LockVote c)
+    {
+        if (Phase != Phase.Voting) return "Voting isn't open.";
+        if (!_alive[c.Seat]) return "You're out of the game.";
+        if (_votes[c.Seat].Kind == VoteKind.Abstain) return "Choose first.";
+        _locked[c.Seat] = true;
+        Emit(new VoteLocked(c.Seat, false) { Visibility = Visibility.Public });
+        return Living.All(s => _locked[s]) ? Resolve() : null;
+    }
+
+    private string? CloseVote()
+    {
+        foreach (var s in Living.Where(s => !_locked[s]))
+        {
+            _locked[s] = true;
+            Emit(new VoteLocked(s, true));
+        }
+        return Resolve();
+    }
+
+    /// <summary>
+    /// The most-voted player is out. "No one" beating or tying the leader means nobody is. A tie between players
+    /// goes to one revote between them; a second tie means nobody is voted out today.
+    /// </summary>
+    private string? Resolve()
+    {
+        for (var s = 0; s < PlayerCount; s++) _lastVote[s] = _votes[s];
+        Emit(new VotesRevealed(_votes.ToArray()));
+        var counts = _votes.Where(v => v.Kind == VoteKind.Player).GroupBy(v => v.Seat).Select(g => (Seat: g.Key, N: g.Count())).ToList();
+        var noOne = _votes.Count(v => v.Kind == VoteKind.NoOne);
+        var top = counts.Count == 0 ? 0 : counts.Max(x => x.N);
+        var leaders = counts.Where(x => x.N == top).Select(x => x.Seat).OrderBy(s => s).ToList();
+
+        if (top == 0 || noOne >= top) return NextNight();
+        if (leaders.Count == 1)
+        {
+            Kill(leaders[0], byVote: true);
+            return CheckEnd() ? null : NextNight();
+        }
+        return VoteRound == 1 ? OpenVote(leaders, 2) : NextNight();
+    }
+
+    private string? NextNight()
+    {
+        Day++;
+        VoteRound = 0;
+        Candidates = [];
+        Phase = Phase.Night;
+        return null;
+    }
+
+    private void Kill(int seat, bool byVote)
+    {
+        _alive[seat] = false;
+        _deaths.Add(new ClassicDeath(seat, Day, byVote));
+        Emit(new PlayerDied(seat, byVote ? DeathCause.Vote : DeathCause.Wolves, null));
+    }
+
+    /// <summary>The village wins when no Werewolf lives; the wolves when they're at least as many as everyone else.</summary>
+    private bool CheckEnd()
+    {
+        var wolves = LivingWolves().Count();
+        var others = Living.Count - wolves;
+        Team? winner = wolves == 0 ? Team.Village : wolves >= others ? Team.Wolves : null;
+        if (winner is not { } team) return false;
+        Phase = Phase.Ended;
+        var winners = Enumerable.Range(0, PlayerCount).Where(s => (IsWolf(s) ? Team.Wolves : Team.Village) == team).ToList();
+        Outcome = new Outcome(_roles.ToArray(), [], _deaths.Select(d => d.Seat).ToList(), winners, [team]);
+        Emit(new GameEnded(Outcome));
+        return true;
+    }
+
+    // ── Review ───────────────────────────────────────────────────────────
+
+    /// <summary>The results table: everyone's role (revealed now), their last vote, whether they died and won.</summary>
+    public IReadOnlyList<ReviewRow> ReviewTable()
+    {
+        if (Outcome is not { } o) throw new InvalidOperationException("The review is only available after the game ends.");
+        return Enumerable.Range(0, PlayerCount).Select(s => new ReviewRow(
+            s, Setup.Players[s], _roles[s], _roles[s], _lastVote[s], !_alive[s], o.Winners.Contains(s))).ToList();
+    }
+
+    private void Emit(GameEvent e) => _events.Add(e with { Sequence = _events.Count });
+}
+
+/// <summary>Random legal play for classic games: dev-mode bots and simulation tests.</summary>
+public static class ClassicBot
+{
+    /// <summary>A bot's night: the question, and for a Werewolf the victim (siding with a fellow wolf's pick if there is one).</summary>
+    public static IEnumerable<Command> Night(ClassicGame game, int seat, Rng rng)
+    {
+        if (game.Phase != Phase.Night || !game.IsAlive(seat)) yield break;
+        if (game.SuspectOf(seat) is null)
+        {
+            var others = game.Living.Where(s => s != seat).ToList();
+            if (others.Count > 0) yield return new NameSuspect(seat, others[rng.Next(others.Count)]);
+        }
+        if (game.IsWolf(seat))
+        {
+            var agreed = game.WolfPicks.Where(p => p.Key != seat).Select(p => (int?)p.Value).FirstOrDefault();
+            var prey = game.Living.Where(s => !game.IsWolf(s)).ToList();
+            var target = agreed ?? (prey.Count > 0 ? prey[rng.Next(prey.Count)] : (int?)null);
+            if (target is { } t && (!game.WolfPicks.TryGetValue(seat, out var mine) || mine != t))
+                yield return new ChoosePlayers(seat, [t]);
+        }
+    }
+
+    public static VoteChoice Vote(ClassicGame game, int seat, Rng rng)
+    {
+        var options = game.Candidates.Where(s => s != seat).ToList();
+        if (options.Count == 0 || rng.Next(6) == 0) return VoteChoice.NoOne;
+        return VoteChoice.For(options[rng.Next(options.Count)]);
+    }
+
+    public static ClassicGame PlayRandomGame(IReadOnlyList<string> players, ulong seed, ulong botSeed)
+    {
+        var game = ClassicGame.Create(players, seed);
+        var rng = new Rng(botSeed);
+        for (var guard = 0; game.Phase != Phase.Ended && guard < 10_000; guard++)
+        {
+            switch (game.Phase)
+            {
+                case Phase.Night:
+                    foreach (var seat in game.Living.ToList())
+                        foreach (var c in Night(game, seat, rng).ToList()) game.Execute(c);
+                    game.Execute(game.IsStepComplete ? new AdvanceNight() : new ForceAdvanceNight());
+                    break;
+                case Phase.Day:
+                    game.Execute(new StartVoting());
+                    break;
+                case Phase.Voting:
+                    foreach (var seat in game.Living.ToList())
+                    {
+                        game.Execute(new SelectVote(seat, Vote(game, seat, rng)));
+                        game.Execute(new LockVote(seat));
+                        if (game.Phase != Phase.Voting) break;
+                    }
+                    break;
+            }
+        }
+        return game;
+    }
+}

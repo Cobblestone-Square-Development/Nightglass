@@ -1,4 +1,4 @@
-// Waiting for players. The host starts the game; roles and seats can be tuned from the web app for now.
+// Waiting for players. The host picks the game (one night or classic) and starts it; custom rosters are set up in the web app.
 
 import SwiftUI
 
@@ -45,10 +45,26 @@ struct LobbyView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
+                if view.youAreHost {
+                    Picker("Game", selection: Binding(get: { view.settings.mode }, set: { mode in
+                        Task { await client.send("SetMode", AnyEncodable(mode.rawValue)) }
+                    })) {
+                        Text("One night").tag(GameMode.oneNight)
+                        Text("Classic").tag(GameMode.classic)
+                    }
+                    .pickerStyle(.segmented)
+                }
+                Text(classic
+                     ? "Werewolves and Villagers over many nights and days. Roles stay hidden until the end."
+                     : "Special roles wake in turn, cards move, one vote at dawn.")
+                    .font(.footnote).foregroundStyle(Color.textDim)
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Eyebrow("Roles · \(presetName)", color: .textDim)
+                    Eyebrow(classic ? "Roles" : "Roles · \(presetName)", color: .textDim)
                     Spacer()
-                    if view.youAreHost {
+                    if view.youAreHost, !classic {
                         Menu {
                             ForEach(Self.presets) { p in
                                 Button(p.name) { Task { await client.send("SetPreset", AnyEncodable(p.id)) } }
@@ -70,7 +86,7 @@ struct LobbyView: View {
             Spacer(minLength: 0)
 
             if view.youAreHost {
-                Button("Start the night") { Task { await client.send("StartGame") } }
+                Button(classic ? "Start the game" : "Start the night") { Task { await client.send("StartGame") } }
                     .buttonStyle(PrimaryButton())
                     .disabled(view.setupIssues.contains { $0.severity == .error })
             } else {
@@ -87,6 +103,8 @@ struct LobbyView: View {
         Preset(id: "classic", name: "Classic"), Preset(id: "moonrise", name: "Moonrise"),
         Preset(id: "witching-hour", name: "Witching Hour"),
     ]
+
+    private var classic: Bool { view.settings.mode == .classic }
 
     private var presetName: String {
         guard let id = view.presetId else { return "Custom" }

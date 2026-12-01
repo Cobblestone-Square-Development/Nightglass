@@ -1,0 +1,57 @@
+@inject GameClient Client
+
+@{
+    var c = View.Classic!;
+    var me = View.YourSeat;
+    var alive = me is { } m && c.Alive.Contains(m);
+    var revote = c.VoteRound == 2;
+}
+
+<div class="screen">
+    <div class="center stack" style="gap:6px">
+        <div class="eyebrow">@(revote ? "Revote" : $"Vote · day {c.Day}")</div>
+        <h2>@(revote ? $"A tie: {Text.List(c.Candidates.Select(s => View.SeatNames[s]))}" : "Who do you vote out?")</h2>
+        <CountdownTimer Countdown="View.Countdown" Small="true" UrgentMs="5_000" />
+    </div>
+
+    @if (!alive)
+    {
+        <p class="center dim">You're out. The living vote.</p>
+    }
+    else
+    {
+        <div class="choices">
+            @foreach (var seat in c.Candidates.Where(s => s != me))
+            {
+                var s = seat;
+                <button class="choice @(View.YourVote == VoteChoice.For(s) ? "selected" : "")" disabled="@View.YourVoteLocked"
+                        @onclick="() => Client.Do(HubMethods.SelectVote, VoteChoice.For(s))">@View.SeatNames[s]</button>
+            }
+            <button class="choice wide @(View.YourVote == VoteChoice.NoOne ? "selected" : "")" disabled="@View.YourVoteLocked"
+                    @onclick="() => Client.Do(HubMethods.SelectVote, VoteChoice.NoOne)">No one</button>
+        </div>
+    }
+
+    <div class="screen-bottom">
+        <div class="lock-meter" aria-label="@View.LockedCount of @c.Alive.Count locked">
+            @for (var i = 0; i < c.Alive.Count; i++)
+            {
+                <span class="@(i < View.LockedCount ? "on" : "")"></span>
+            }
+        </div>
+        @if (alive && !View.YourVoteLocked)
+        {
+            <button class="btn btn-primary btn-block" disabled="@(View.YourVote is not { Kind: not VoteKind.Abstain })"
+                    @onclick="() => Client.Do(HubMethods.LockVote)">Lock my vote</button>
+            <p class="center faint small">@(revote ? "If it ties again, nobody is voted out today." : "A tie goes to a revote between the tied.")</p>
+        }
+        else if (alive)
+        {
+            <p class="center dim">Locked in. Waiting for the others…</p>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+}

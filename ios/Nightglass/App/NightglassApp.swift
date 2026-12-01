@@ -61,6 +61,10 @@ struct GameScreen: View {
                 Group {
                     switch view.phase {
                     case .lobby: LobbyView(view: view)
+                    case .night where view.classic != nil: ClassicNightView(view: view)
+                    case .day where view.classic != nil: ClassicDayView(view: view)
+                    case .voting where view.classic != nil: ClassicVoteView(view: view)
+                    case .results where view.classic != nil: ClassicResultsView(view: view)
                     case .night: NightView(view: view)
                     case .day: DayView(view: view)
                     case .voting: VoteView(view: view)

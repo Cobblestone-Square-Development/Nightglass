@@ -22,6 +22,11 @@ that section into the next version.
 - **The Seer is the witch** from the character sheet: a generated model (`art/sources/witch.glb`) fitted onto the
   plinth by `art/roles/seer.py`, swaying in her 4-second idle, at full detail (12,000 triangles, 2048 px
   textures). She shows wherever the Seer's model does. Role models may now be up to ~6 MB.
+- **Classic Werewolf**, a second game mode the host picks in the lobby: Werewolves and Villagers over many nights
+  and days. While the wolves choose a victim, everyone alive answers "Who do you suspect?"; dawn shows who died
+  and the anonymous tally. A tied vote gets one revote between the tied; a second tie spares everyone. Roles stay
+  hidden until the end. On the web, iOS and the 3D table (`?demo=1&classic=1` previews it). Rules in
+  `docs/DESIGN.md`.
 
 ## [1.2.0] - 2026-12-01
 

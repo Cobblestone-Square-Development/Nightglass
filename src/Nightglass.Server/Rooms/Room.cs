@@ -42,6 +42,9 @@ public sealed class Room
     private int? _daySecondsOverride;
 
     private Game? _game;
+    /// <summary>Classic Werewolf (many nights and days). At most one of _game and _classic is set.</summary>
+    private ClassicGame? _classic;
+    private GameMode _mode = GameMode.OneNight;
     private string?[] _seatPlayers = [];
     private int _round;
     private bool _scored;
@@ -58,6 +61,12 @@ public sealed class Room
 
     /// <summary>Tests swap this to deal known cards.</summary>
     internal Func<GameSetup, ulong, Game> GameFactory { get; set; } = Game.Create;
+
+    /// <summary>Tests swap this to deal known cards in classic games.</summary>
+    internal Func<IReadOnlyList<string>, ulong, ClassicGame> ClassicFactory { get; set; } = ClassicGame.Create;
+
+    private Phase? PhaseNow => _game?.Phase ?? _classic?.Phase;
+    private bool StepComplete => _game?.IsStepComplete ?? _classic?.IsStepComplete ?? false;
 
     public string Code { get; }
     public DateTimeOffset LastActivity { get; private set; }
@@ -231,6 +240,18 @@ public sealed class Room
         }
     }
 
+    /// <summary>Choose the game: Nightglass's one night, or classic Werewolf.</summary>
+    public string? SetMode(string hostId, GameMode mode)
+    {
+        lock (_gate)
+        {
+            if ((HostCheck(hostId) ?? BetweenGames()) is { } error) return error;
+            if (!Enum.IsDefined(mode)) return "Unknown game.";
+            _mode = mode;
+            return Touched();
+        }
+    }
+
     public string? SetDaySeconds(string hostId, int? seconds)
     {
         lock (_gate)
@@ -324,11 +345,21 @@ public sealed class Room
             if ((HostCheck(hostId) ?? BetweenGames()) is { } error) return error;
             var players = _members.ToList();
             var roster = CurrentRoster(players.Count);
-            var errors = SetupRules.Validate(players.Count, roster).Where(i => i.Severity == IssueSeverity.Error).ToList();
+            var errors = SetupIssuesFor(players.Count).Where(i => i.Severity == IssueSeverity.Error).ToList();
             if (errors.Count > 0) return errors[0].Message;
 
             var seed = (ulong)RandomNumberGenerator.GetInt32(int.MaxValue) << 31 ^ (ulong)RandomNumberGenerator.GetInt32(int.MaxValue);
-            _game = GameFactory(new GameSetup(players.Select(p => p.Name).ToArray(), roster), seed);
+            var names = players.Select(p => p.Name).ToArray();
+            if (_mode == GameMode.Classic)
+            {
+                _classic = ClassicFactory(names, seed);
+                _game = null;
+            }
+            else
+            {
+                _game = GameFactory(new GameSetup(names, roster), seed);
+                _classic = null;
+            }
             _seatPlayers = players.Select(p => (string?)p.Id).ToArray();
             _round++;
             _scored = false;
@@ -346,6 +377,7 @@ public sealed class Room
         {
             if (HostCheck(hostId) is { } error) return error;
             _game = null;
+            _classic = null;
             _seatPlayers = [];
             _paused = false;
             _deadline = _stepMinAt = _stepOverdueAt = null;
@@ -393,7 +425,7 @@ public sealed class Room
         lock (_gate)
         {
             if (HostCheck(hostId) is { } error) return error;
-            if (_game?.Phase != Phase.Night) return "It is not night.";
+            if (PhaseNow != Phase.Night) return "It is not night.";
             if (_paused) return "The game is paused.";
             if (Now < _stepMinAt) return "Wait for the step's minimum time.";
             return Run(new ForceAdvanceNight());
@@ -405,7 +437,7 @@ public sealed class Room
         lock (_gate)
         {
             if (HostCheck(hostId) is { } error) return error;
-            if (_game?.Phase != Phase.Day) return "It is not day.";
+            if (PhaseNow != Phase.Day) return "It is not day.";
             return Run(new StartVoting());
         }
     }
@@ -417,7 +449,7 @@ public sealed class Room
     {
         lock (_gate)
         {
-            if (_game is null) return "No game is running.";
+            if (_game is null && _classic is null) return "No game is running.";
             if (_paused) return "The game is paused.";
             var seat = Array.IndexOf(_seatPlayers, playerId);
             if (seat < 0) return "You're not in this game.";
@@ -444,13 +476,13 @@ public sealed class Room
                 changed = true;
             }
 
-            if (_game is null || _paused || _game.Phase == Phase.Ended) return changed;
+            if (PhaseNow is null or Phase.Ended || _paused) return changed;
 
-            changed |= TickBots(now);
+            changed |= _classic is not null ? TickClassicBots(now) : TickBots(now);
 
-            switch (_game.Phase)
+            switch (PhaseNow)
             {
-                case Phase.Night when _game.IsStepComplete && now >= _stepMinAt:
+                case Phase.Night when StepComplete && now >= _stepMinAt:
                     Run(new AdvanceNight());
                     changed = true;
                     break;
@@ -491,6 +523,26 @@ public sealed class Room
         return changed;
     }
 
+    private bool TickClassicBots(DateTimeOffset now)
+    {
+        if (now - _phaseStartedAt < _options.BotDelay) return false;
+        var game = _classic!;
+        var changed = false;
+        for (var seat = 0; seat < _seatPlayers.Length && game.Phase != Phase.Ended; seat++)
+        {
+            if (Find(_seatPlayers[seat]) is not { IsBot: true } || !game.IsAlive(seat)) continue;
+            if (game.Phase == Phase.Night)
+                foreach (var c in ClassicBot.Night(game, seat, _botRng).ToList()) changed |= game.Execute(c).IsAccepted;
+            else if (game.Phase == Phase.Voting && !game.IsLocked(seat))
+            {
+                game.Execute(new SelectVote(seat, ClassicBot.Vote(game, seat, _botRng)));
+                changed |= game.Execute(new LockVote(seat)).IsAccepted;
+            }
+        }
+        if (changed) AfterGameChange();
+        return changed;
+    }
+
     // ── Views ────────────────────────────────────────────────────────────
 
     public sealed record Snapshot(
@@ -526,6 +578,7 @@ public sealed class Room
 
     private PlayerView BuildPlayerView(Member me)
     {
+        if (_classic is not null) return BuildClassicPlayerView(me, _classic);
         var game = _game;
         var seat = Array.IndexOf(_seatPlayers, me.Id) is var s and >= 0 ? s : (int?)null;
         var inGame = game is not null && seat is not null;
@@ -545,7 +598,7 @@ public sealed class Room
             RosterIsAuto: _customRoster is null,
             PresetId: _customRoster is null ? _presetId : null,
             NightOrder: game?.NightPlan ?? NightOrderOf(roster),
-            SetupIssues: game is null || game.Phase == Phase.Ended ? SetupRules.Validate(_members.Count, CurrentRoster(_members.Count)) : [],
+            SetupIssues: game is null || game.Phase == Phase.Ended ? SetupIssuesFor(_members.Count) : [],
             Settings: Settings(),
             Countdown: CountdownNow(),
             SeatNames: game?.Setup.Players ?? [],
@@ -562,8 +615,64 @@ public sealed class Room
             Result: ResultNow());
     }
 
+    private PlayerView BuildClassicPlayerView(Member me, ClassicGame game)
+    {
+        var seat = Array.IndexOf(_seatPlayers, me.Id) is var s and >= 0 ? s : (int?)null;
+        var wolf = seat is { } w && game.IsWolf(w);
+        var classic = ClassicNow(game) with
+        {
+            YourSuspect = seat is { } a ? game.SuspectOf(a) : null,
+            FellowWolves = wolf && game.Phase != Phase.Ended
+                ? Enumerable.Range(0, game.PlayerCount).Where(o => o != seat && game.IsWolf(o)).ToList()
+                : null,
+            WolfPicks = wolf && game.Phase == Phase.Night
+                ? game.WolfPicks.Select(p => new WolfPick(p.Key, p.Value)).OrderBy(p => p.Seat).ToList()
+                : null,
+        };
+        return new PlayerView(
+            RoomCode: Code,
+            YouId: me.Id,
+            YouAreHost: me.Id == _hostId,
+            BotsAllowed: _options.AllowBots,
+            Phase: RoomPhaseNow,
+            Paused: _paused,
+            Round: _round,
+            ServerNowMs: Now.ToUnixTimeMilliseconds(),
+            Players: Summaries(),
+            Roster: game.Setup.Roster,
+            RosterIsAuto: true,
+            PresetId: null,
+            NightOrder: game.NightPlan,
+            SetupIssues: game.Phase == Phase.Ended ? SetupIssuesFor(_members.Count) : [],
+            Settings: Settings(),
+            Countdown: CountdownNow(),
+            SeatNames: game.Setup.Players,
+            YourSeat: seat,
+            StartingRole: seat is { } r ? game.StartingRole(r) : null,
+            Step: StepNow(),
+            Prompt: seat is { } p && !_paused ? game.GetPrompt(p) : null,
+            Knowledge: seat is { } k
+                ? game.Events.Where(e => e.Visibility.Kind == VisibilityKind.Private && e.Visibility.Seats.Contains(k)).ToList()
+                : [],
+            LockedCount: game.LockedCount,
+            YourVote: seat is { } v && game.Phase is Phase.Voting or Phase.Ended ? game.SelectedVote(v) : null,
+            YourVoteLocked: seat is { } l && game.IsLocked(l),
+            Result: ResultNow(),
+            Classic: classic);
+    }
+
+    /// <summary>The public part of a classic game's state.</summary>
+    private static ClassicInfo ClassicNow(ClassicGame game) => new(
+        game.Day, game.VoteRound, game.Living, game.Candidates, game.Deaths, game.Dawns);
+
     private TableView BuildTableView()
     {
+        if (_classic is { } classic)
+            return new TableView(
+                Code, RoomPhaseNow, _paused, _round, Now.ToUnixTimeMilliseconds(), Summaries(), classic.Setup.Roster,
+                classic.NightPlan, CountdownNow(), classic.Setup.Players, StepNow(), classic.LockedCount,
+                classic.Phase == Phase.Voting ? classic.Living.Where(classic.IsLocked).ToList() : [],
+                ResultNow(), ClassicNow(classic));
         var roster = _game?.Setup.Roster ?? CurrentRoster(_members.Count);
         return new TableView(
             Code, RoomPhaseNow, _paused, _round, Now.ToUnixTimeMilliseconds(), Summaries(), roster,
@@ -573,7 +682,7 @@ public sealed class Room
             ResultNow());
     }
 
-    private RoomPhase RoomPhaseNow => _game?.Phase switch
+    private RoomPhase RoomPhaseNow => PhaseNow switch
     {
         null => RoomPhase.Lobby,
         Phase.Night => RoomPhase.Night,
@@ -590,13 +699,13 @@ public sealed class Room
 
     private RoomSettings Settings()
     {
-        var players = _game?.PlayerCount ?? _members.Count;
-        return new RoomSettings(DaySeconds(players), _daySecondsOverride is null, _options.VoteSeconds, _options.NightStepSeconds);
+        var players = _game?.PlayerCount ?? _classic?.Living.Count ?? _members.Count;
+        return new RoomSettings(DaySeconds(players), _daySecondsOverride is null, _options.VoteSeconds, _options.NightStepSeconds, _mode);
     }
 
     private Countdown? CountdownNow()
     {
-        if (_game?.Phase is not (Phase.Day or Phase.Voting)) return null;
+        if (PhaseNow is not (Phase.Day or Phase.Voting)) return null;
         return _paused
             ? new Countdown(null, (long?)_pausedDeadline?.TotalMilliseconds)
             : new Countdown(_deadline?.ToUnixTimeMilliseconds(), null);
@@ -605,10 +714,16 @@ public sealed class Room
     private StepInfo? StepNow() =>
         _game is { Phase: Phase.Night, CurrentStepRole: { } role }
             ? new StepInfo(_game.StepIndex, _game.NightPlan.Count, role, _overdueAnnounced && !_game.IsStepComplete)
-            : null;
+            : _classic is { Phase: Phase.Night } c
+                ? new StepInfo(0, 1, RoleId.Werewolf, _overdueAnnounced && !c.IsStepComplete)
+                : null;
 
     private ResultInfo? ResultNow()
     {
+        if (_classic is { Phase: Phase.Ended } c)
+            return new ResultInfo(
+                c.Outcome!, c.ReviewTable(), [], Enumerable.Range(0, c.PlayerCount).Select(_ => (IReadOnlyList<GameEvent>)[]).ToList(),
+                c.Events.OfType<PlayerDied>().ToList(), []);
         if (_game is not { Phase: Phase.Ended, Outcome: { } outcome }) return null;
         return new ResultInfo(
             outcome,
@@ -621,11 +736,11 @@ public sealed class Room
 
     // ── Internals ────────────────────────────────────────────────────────
 
-    private bool GameInProgress => _game is { Phase: not Phase.Ended };
+    private bool GameInProgress => PhaseNow is { } phase && phase != Phase.Ended;
 
     private string? Run(Command command)
     {
-        var result = _game!.Execute(command);
+        var result = _classic?.Execute(command) ?? _game!.Execute(command);
         if (result is CommandResult.Rejected r) return r.Reason;
         AfterGameChange();
         return Touched();
@@ -634,7 +749,7 @@ public sealed class Room
     private void AfterGameChange()
     {
         SyncTimers();
-        if (_game is { Phase: Phase.Ended, Outcome: { } outcome } && !_scored)
+        if ((_game?.Outcome ?? _classic?.Outcome) is { } outcome && PhaseNow == Phase.Ended && !_scored)
         {
             _scored = true;
             _deadline = _stepMinAt = _stepOverdueAt = null;
@@ -651,8 +766,9 @@ public sealed class Room
     /// <summary>Start the right timer whenever the game enters a new phase or night step.</summary>
     private void SyncTimers()
     {
-        if (_game is null) return;
-        var key = $"{_round}:{_game.Phase}:{(_game.Phase == Phase.Night ? _game.StepIndex : -1)}";
+        if (PhaseNow is not { } phase) return;
+        // A classic game goes round night, day and vote many times: its day and vote round are part of the key.
+        var key = $"{_round}:{phase}:{(phase == Phase.Night ? _game?.StepIndex ?? 0 : -1)}:{_classic?.Day}:{_classic?.VoteRound}";
         if (key == _timedKey) return;
         _timedKey = key;
 
@@ -660,14 +776,14 @@ public sealed class Room
         _phaseStartedAt = now;
         _overdueAnnounced = false;
         _deadline = _stepMinAt = _stepOverdueAt = null;
-        switch (_game.Phase)
+        switch (phase)
         {
             case Phase.Night:
                 _stepMinAt = now.AddSeconds(_options.NightStepSeconds);
                 _stepOverdueAt = now.AddSeconds(_options.NightStepOverdueSeconds);
                 break;
             case Phase.Day:
-                _deadline = now.AddSeconds(DaySeconds(_game.PlayerCount));
+                _deadline = now.AddSeconds(DaySeconds(_game?.PlayerCount ?? _classic!.Living.Count));
                 break;
             case Phase.Voting:
                 _deadline = now.AddSeconds(_options.VoteSeconds);
@@ -678,7 +794,11 @@ public sealed class Room
     private int DaySeconds(int players) => _daySecondsOverride ?? _options.DefaultDaySeconds(players);
 
     private IReadOnlyList<RoleId> CurrentRoster(int players) =>
-        _customRoster ?? Presets.Family(_presetId)?.For(players)?.Roster ?? [];
+        _mode == GameMode.Classic ? ClassicRules.Roster(players)
+        : _customRoster ?? Presets.Family(_presetId)?.For(players)?.Roster ?? [];
+
+    private IReadOnlyList<SetupIssue> SetupIssuesFor(int players) =>
+        _mode == GameMode.Classic ? ClassicRules.Validate(players) : SetupRules.Validate(players, CurrentRoster(players));
 
     private static IReadOnlyList<RoleId> NightOrderOf(IReadOnlyList<RoleId> roster) =>
         Roles.NightPlan(roster);
