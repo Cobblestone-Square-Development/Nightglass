@@ -1,4 +1,11 @@
 @inject GameClient Client
+@inject UiState Ui
+
+@{
+    var held = Ui.Unread is { } u && u.Round == View.Round
+        ? View.Knowledge.Where(u.Has).Select(e => Text.Describe(e, View.SeatNames, View.YourSeat)).OfType<string>().ToList()
+        : [];
+}
 
 <div class="screen">
     <div class="center stack" style="gap:4px">
@@ -6,6 +13,12 @@
         <CountdownTimer Countdown="View.Countdown" UrgentMs="30_000" />
         <p class="faint small">Then a @View.Settings.VoteSeconds-second vote. Choose wisely.</p>
     </div>
+
+    @if (held.Count > 0)
+    {
+        @* The last night step can end the moment after you act: keep what you saw up until you've read it. *@
+        <HeldResults Lines="held" OnRead="Ui.ReadResults" />
+    }
 
     @if (View.StartingRole is { } role)
     {

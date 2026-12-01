@@ -22,6 +22,13 @@ that section into the next version.
   Spy, Protector and Matchmaker) or **Witching Hour** (the most chaotic: a Spy every game, both Jesters, and
   cards on the move), or build a **Custom** roster. Presets adjust to the number of players.
 
+### Fixed
+
+- **Night results no longer vanish:** what your own night action shows you (the Seer's look, a center card, a
+  swap, what the Mimic copied…) stays on your phone until you tap **Got it**, even if the night has already moved
+  on to the next step or day has broken. Before, acting near the end of a step could flash the result for a split
+  second.
+
 ## [1.1.0] - 2026-11-30
 
 ### Changed
