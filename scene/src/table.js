@@ -342,6 +342,7 @@ export function mountTable(canvas, opts = {}) {
     return holo.cache.get(url);
   };
   // Off until every role has its full character model: until then everyone stays a generic villager.
+  // Before switching it on, size the models against the table (the witch is too small): see docs/FUTURE.md.
   const ROLE_FIGURES = false;
   function roleTarget(i) {
     if (!ROLE_FIGURES) return null;
