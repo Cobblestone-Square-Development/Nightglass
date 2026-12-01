@@ -9,7 +9,7 @@
         </p>
         @if (d.Suspicion.Count > 0)
         {
-            <div class="faint small">Who the village suspects</div>
+            <div class="faint small">@(string.IsNullOrEmpty(d.Question) ? "The night's answers" : d.Question)</div>
             @foreach (var s in d.Suspicion)
             {
                 <div class="row" style="gap:10px">

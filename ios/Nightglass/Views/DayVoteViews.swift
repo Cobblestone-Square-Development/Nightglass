@@ -8,13 +8,6 @@ struct DayView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            VStack(spacing: 4) {
-                Eyebrow("Day · talk it out")
-                CountdownText(countdown: view.countdown, urgentMs: 30_000)
-                Text("Then a \(view.settings.voteSeconds)-second vote. Choose wisely.").font(.footnote).foregroundStyle(Color.textFaint)
-            }
-            .frame(maxWidth: .infinity)
-
             let held = client.heldLines(view, onlyAfterStep: false)
             if !held.isEmpty {
                 // The last night step can end the moment after you act: keep what you saw up until you've read it.
@@ -57,13 +50,6 @@ struct VoteView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            VStack(spacing: 4) {
-                Eyebrow("Vote")
-                Text("Who do you kill?").font(.serif(28)).foregroundStyle(Color.moon)
-                CountdownText(countdown: view.countdown, size: 30, urgentMs: 5_000)
-            }
-            .frame(maxWidth: .infinity)
-
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 ForEach(view.seatNames.indices, id: \.self) { seat in
                     if seat != view.yourSeat {
@@ -92,8 +78,6 @@ struct VoteView: View {
                 Button("Lock my vote") { Task { await client.send("LockVote") } }
                     .buttonStyle(PrimaryButton())
                     .disabled(view.yourVote == nil || view.yourVote?.kind == .abstain)
-                Text("When time runs out, your current choice locks automatically.")
-                    .font(.footnote).foregroundStyle(Color.textFaint).frame(maxWidth: .infinity)
             }
         }
     }
@@ -106,12 +90,7 @@ struct ResultsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             if let result = view.result {
-                let won = view.yourSeat.map { result.outcome.winners.contains($0) } ?? false
                 VStack(spacing: 6) {
-                    Eyebrow("Dawn · round \(view.round)")
-                    Text(view.yourSeat == nil ? "Game over" : won ? "You won" : "You lost")
-                        .font(.serif(40)).foregroundStyle(won ? Color.village : Color.moon)
-                    Text(Words.winners(result.outcome)).foregroundStyle(Color.textDim)
                     let fates = Words.fates(result, names: view.seatNames)
                     Text(fates.isEmpty ? "Nobody died." : fates.joined(separator: ". ") + ".")
                         .multilineTextAlignment(.center).foregroundStyle(Color.text)

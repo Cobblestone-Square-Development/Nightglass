@@ -663,7 +663,8 @@ public sealed class Room
 
     /// <summary>The public part of a classic game's state.</summary>
     private static ClassicInfo ClassicNow(ClassicGame game) => new(
-        game.Day, game.VoteRound, game.Living, game.Candidates, game.Deaths, game.Dawns);
+        game.Day, game.VoteRound, game.Living, game.Candidates, game.Deaths, game.Dawns,
+        Question: game.Phase == Phase.Night ? game.Question : null);
 
     private TableView BuildTableView()
     {

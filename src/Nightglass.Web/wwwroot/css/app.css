@@ -99,13 +99,6 @@ button { font: inherit; color: inherit; }
 .topbar .spacer { flex: 1; }
 
 .screen { flex: 1; display: flex; flex-direction: column; gap: 18px; animation: rise .45s var(--ease); }
-.table-embed {
-  display: block; width: 100%; height: 240px; border: 0; border-radius: 18px;
-  background: #07070c; box-shadow: 0 0 0 1px var(--line); transition: height .4s var(--ease);
-}
-.table-embed.night { height: 170px; }
-@media (min-height: 860px) { .table-embed { height: 300px; } .table-embed.night { height: 200px; } }
-
 .screen-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
 
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -607,3 +600,43 @@ button.link { background: none; border: 0; padding: 0; color: var(--moon); font:
 
 .row-buttons { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .confirm-box { padding: 12px; border: 1px solid rgba(217, 71, 90, 0.5); border-radius: 12px; gap: 8px; }
+
+/* ── The room: the 3D table fills the screen ───────────────────────────────
+   Instructions are written over the top of the table; the controls sit in a tray that stays at the bottom.
+   The scene frames the table in the space between them (nightglass.table in js/nightglass.js). */
+.table-scene { display: none; position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 0; background: var(--ink-0); }
+body.on-table { background: var(--ink-0); overflow: hidden; }
+body.on-table .table-scene { display: block; }
+body.on-table .shell { position: relative; z-index: 1; height: 100dvh; min-height: 0; padding-bottom: 0; pointer-events: none; }
+body.on-table .shell > * { pointer-events: auto; }
+body.on-table .shell > .table-hud { pointer-events: none; }
+body.on-table .topbar { padding-bottom: 4px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); }
+/* Own layers, so they always draw over the WebGL table. */
+body.on-table .topbar, body.on-table .table-hud { will-change: transform; }
+.table-hud .eyebrow { color: var(--village); }
+
+.table-hud-inner {
+  display: grid; justify-items: center; gap: 4px; padding: 2px 4px 10px; text-align: center;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.9), 0 0 3px rgba(0, 0, 0, 0.7);
+}
+.hud-title {
+  font-family: var(--serif); font-weight: 500; color: var(--moon); text-wrap: balance;
+  font-size: clamp(1.45rem, 6.2vw, 2.1rem); line-height: 1.15;
+}
+.hud-title.hud-code { font-size: 2.6rem; letter-spacing: 0.3em; margin-right: -0.3em; }
+.hud-sub { max-width: 34ch; font-size: 0.95rem; color: var(--text); opacity: 0.88; text-wrap: balance; }
+.table-hud .steps { margin: 4px 0 2px; }
+.table-hud .countdown { font-size: 3.2rem; }
+.table-hud .countdown-small { font-size: 2rem; }
+
+.table-tray {
+  margin: auto -18px 0; max-height: 52dvh; overflow-y: auto; overscroll-behavior: contain;
+  padding: 16px 18px max(env(safe-area-inset-bottom), 16px);
+  background: rgba(9, 10, 18, 0.84); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border-top: 1px solid var(--line-strong); border-radius: 22px 22px 0 0; box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.45);
+}
+.table-tray:empty { display: none; }
+.table-tray > .screen { gap: 14px; animation: none; }
+.table-tray .screen-bottom { margin-top: 4px; }
+.table-tray .role-card { width: min(48vw, 190px); }
+@media (min-width: 520px) { .table-tray { margin-inline: 0; border-radius: 22px 22px 0 0; border-inline: 1px solid var(--line-strong); } }

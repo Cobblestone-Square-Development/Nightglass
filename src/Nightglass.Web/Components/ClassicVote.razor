@@ -8,17 +8,7 @@
 }
 
 <div class="screen">
-    <div class="center stack" style="gap:6px">
-        <div class="eyebrow">@(revote ? "Revote" : $"Vote · day {c.Day}")</div>
-        <h2>@(revote ? $"A tie: {Text.List(c.Candidates.Select(s => View.SeatNames[s]))}" : "Who do you vote out?")</h2>
-        <CountdownTimer Countdown="View.Countdown" Small="true" UrgentMs="5_000" />
-    </div>
-
-    @if (!alive)
-    {
-        <p class="center dim">You're out. The living vote.</p>
-    }
-    else
+    @if (alive)
     {
         <div class="choices">
             @foreach (var seat in c.Candidates.Where(s => s != me))
@@ -43,7 +33,6 @@
         {
             <button class="btn btn-primary btn-block" disabled="@(View.YourVote is not { Kind: not VoteKind.Abstain })"
                     @onclick="() => Client.Do(HubMethods.LockVote)">Lock my vote</button>
-            <p class="center faint small">@(revote ? "If it ties again, nobody is voted out today." : "A tie goes to a revote between the tied.")</p>
         }
         else if (alive)
         {

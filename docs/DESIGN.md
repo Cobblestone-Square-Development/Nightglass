@@ -92,10 +92,13 @@ eliminated as it goes.
 - **Roles:** Werewolves and Villagers only. One wolf for 4–5 players, two for 6–8, three for 9–11, four for 12+.
   The wolves know each other.
 - **Night:** the wolves agree on a victim (a living non-wolf). Meanwhile *everyone* alive, wolves included,
-  answers **"Who do you suspect?"**, so every phone is busy and they all look the same across the table. The night
+  answers **the night question**, a new one each night about the people at the table ("Who would keep a straight
+  face while eliminating someone?", "Who is the hardest to read?"; the list is `ClassicQuestions` in the engine).
+  Every phone is busy, so they all look the same across the table. The night
   ends once the wolves agree and everyone has answered (or the host ends it; then the wolves' most-picked victim
   dies, and a tie between picks means nobody does).
-- **Dawn:** who was killed (or nobody), and the anonymous tally of suspicions. Nobody sees who suspected whom.
+- **Dawn:** who was killed (or nobody), and the anonymous tally of answers to the night's question: something for
+  the village to talk about. Nobody sees who named whom.
 - **Day and vote:** the living talk, then vote someone out or **No one**. If No one ties or beats the leader,
   nobody goes. A tie between players → **one revote between the tied**; a second tie → nobody, and night falls.
 - **Death:** roles stay hidden until the end. The dead watch quietly; they get no prompts and can't vote.

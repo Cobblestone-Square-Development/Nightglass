@@ -65,6 +65,8 @@ struct WebPage: UIViewRepresentable {
     let url: URL?
     var transparent = false
     var interactive = true
+    /// JavaScript run once the page has loaded, and again whenever it changes.
+    var script: String? = nil
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
@@ -77,37 +79,62 @@ struct WebPage: UIViewRepresentable {
         web.scrollView.bounces = false
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.isUserInteractionEnabled = interactive
+        web.navigationDelegate = context.coordinator
+        context.coordinator.script = script
         if let url { web.load(URLRequest(url: url)) }
         context.coordinator.loaded = url
         return web
     }
 
     func updateUIView(_ web: WKWebView, context: Context) {
-        guard url != context.coordinator.loaded else { return }
-        context.coordinator.loaded = url
-        if let url { web.load(URLRequest(url: url)) }
+        let c = context.coordinator
+        if url != c.loaded {
+            c.loaded = url
+            c.script = script
+            if let url { web.load(URLRequest(url: url)) }
+            return
+        }
+        if script != c.script {
+            c.script = script
+            if let script, !web.isLoading { web.evaluateJavaScript(script) }
+        }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
-    final class Coordinator { var loaded: URL? }
+
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        var loaded: URL?
+        var script: String?
+        func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
+            if let script { web.evaluateJavaScript(script) }
+        }
+    }
 }
 
-/// The candlelit table for this room, with your seat marked.
+/// The candlelit table for this room, filling the screen, with your seat marked. The insets are the points covered
+/// by the instructions (top) and the tray (bottom); the scene frames the table between them. Both are sent to the
+/// page as they change, so it never reloads.
 struct TableScene: View {
     @EnvironmentObject private var client: GameClient
     let code: String
     let seat: Int?
+    var insetTop: CGFloat = 0
+    var insetBottom: CGFloat = 0
 
     var body: some View {
-        WebPage(url: url)
+        WebPage(url: url, script: script)
             .background(Color.ink0)
             .accessibilityLabel("The table, with every player")
     }
 
+    private var script: String {
+        "window.nightglassScene && (nightglassScene.setYou(\(seat.map(String.init) ?? "null")), "
+            + "nightglassScene.setInsets(\(Int(insetTop.rounded())), \(Int(insetBottom.rounded()))))"
+    }
+
     private var url: URL? {
         guard let base = client.baseURL else { return nil }
-        var query = [URLQueryItem(name: "room", value: code), URLQueryItem(name: "embed", value: "1")]
-        if let seat { query.append(URLQueryItem(name: "you", value: String(seat))) }
+        let query = [URLQueryItem(name: "room", value: code), URLQueryItem(name: "embed", value: "1")]
         // From the bundle, telling the page which server runs the game; else straight from the server.
         if let bundled = BundledWeb.url("scene/table.html", query: query + [URLQueryItem(name: "server", value: base.absoluteString)]) {
             return bundled

@@ -110,9 +110,16 @@ function tick() {
 }
 setInterval(tick, 250);
 
-const scene = mountTable($('stage'), { overlay: $('labels'), hud, you: youParam != null ? Number(youParam) : null });
-// For the iOS app: the native shell can tell the scene which seat is "you".
-window.nightglassScene = { setYou: (seat) => scene.setYou(seat) };
+const scene = mountTable($('stage'), { overlay: $('labels'), hud, you: youParam != null ? Number(youParam) : null,
+  insetTop: Number(q.get('top')) || 0, insetBottom: Number(q.get('bottom')) || 0 });
+// For the apps around the scene: which seat is "you", and how much of the screen their UI covers (px).
+window.nightglassScene = { setYou: (seat) => scene.setYou(seat), setInsets: (top, bottom) => scene.setInsets(top, bottom) };
+// The web app hosts the scene in an iframe and reports its insets as its tray changes size.
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || !e.data) return;
+  if (e.data.type === 'nightglass:insets') scene.setInsets(e.data.top, e.data.bottom);
+  if (e.data.type === 'nightglass:you') scene.setYou(e.data.seat == null ? null : Number(e.data.seat));
+});
 
 if (demo) {
   const views = demoViews();

@@ -12,11 +12,6 @@
 
     <div class="screen">
         <div class="verdict @(won ? "win" : "lose")">
-            <div class="eyebrow">Dawn · round @View.Round</div>
-            <h1>@(me is null ? "Game over" : won ? "You won" : "You lost")</h1>
-            <p class="dim">
-                @Text.Winners(outcome)
-            </p>
             <p>
                 @if (deaths.Count == 0)
                 {

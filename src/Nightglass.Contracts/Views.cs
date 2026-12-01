@@ -56,7 +56,8 @@ public sealed record ClassicInfo(
     IReadOnlyList<ClassicDawn> Dawns,
     int? YourSuspect = null,
     IReadOnlyList<int>? FellowWolves = null,
-    IReadOnlyList<WolfPick>? WolfPicks = null);
+    IReadOnlyList<WolfPick>? WolfPicks = null,
+    string? Question = null);
 
 /// <summary>Everything one phone may know, pushed after every change. Never contains other players' secrets.</summary>
 public sealed record PlayerView(

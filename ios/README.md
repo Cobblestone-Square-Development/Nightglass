@@ -1,8 +1,9 @@
 # Nightglass for iOS
 
-A native SwiftUI app that plays on the same Nightglass server as the web app. The screens are native; the 3D
-table above them is the shared web scene (`/scene/table.html`, see `scene/README.md`) in a web view, so the
-phone and the TV draw the same table.
+A native SwiftUI app that plays on the same Nightglass server as the web app. The whole screen is the 3D table:
+the shared web scene (`/scene/table.html`, see `scene/README.md`) in a web view, so the phone and the TV draw the
+same table. The instructions are written over it (`Views/TableHud.swift`) and the native controls sit in a tray at
+the bottom (`GameScreen`).
 
 The web assets (the scene pages, three.js and every role model) are **bundled in the app**: `project.yml` adds
 `src/Nightglass.Web/wwwroot` as a folder reference, and `Views/WebScenes.swift` serves it to the web views under

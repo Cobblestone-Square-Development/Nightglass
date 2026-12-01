@@ -1,5 +1,6 @@
 // Classic Werewolf: many nights and days. Each night the Werewolves pick a victim, and everyone alive
-// (wolves too) answers "Who do you suspect?", so every phone is busy and looks the same across the table.
+// (wolves too) answers the night's question about the players, so every phone is busy and looks the same across
+// the table. The question and the news are written over the table (TableHud); these are the tray's controls.
 // Roles stay hidden when players die; everything is revealed at the end.
 
 import SwiftUI
@@ -19,24 +20,12 @@ struct ClassicNightView: View {
         let c = view.classic!
         let wolves = c.fellowWolves
         VStack(alignment: .leading, spacing: 18) {
-            VStack(spacing: 4) {
-                Eyebrow("Night \(c.day)")
-                Text(wolves != nil ? "The Werewolves hunt" : "The village sleeps").font(.serif(28)).foregroundStyle(Color.moon)
-            }
-            .frame(maxWidth: .infinity)
-
-            if !view.alive {
-                Panel {
-                    Eyebrow("You're out", color: .textDim)
-                    Text("Watch quietly. No hints, no faces.").foregroundStyle(Color.textDim)
-                }
-            } else if view.paused {
-                Text("The night holds its breath…").foregroundStyle(Color.textDim).frame(maxWidth: .infinity)
-            } else {
+            // The question is written over the table; answer it here. Wolves also pick a victim, below.
+            if view.alive, !view.paused {
+                suspectPicker(c)
                 if let pack = wolves {
                     victimPicker(c, pack: pack)
                 }
-                suspectPicker(c)
             }
 
             if view.youAreHost, view.step?.overdue == true {
@@ -72,9 +61,7 @@ struct ClassicNightView: View {
 
     private func suspectPicker(_ c: ClassicInfo) -> some View {
         Panel {
-            Eyebrow("Who do you suspect?")
-            Text("Everyone answers. At dawn the village sees the count, never who said what.")
-                .font(.footnote).foregroundStyle(Color.textDim)
+            Eyebrow("Your answer")
             LazyVGrid(columns: twoColumns, spacing: 10) {
                 ForEach(c.alive.filter { $0 != view.yourSeat }, id: \.self) { seat in
                     ChoiceButton(title: view.name(seat), selected: c.yourSuspect == seat) {
@@ -102,7 +89,7 @@ struct DawnNews: View {
             Text(dawn.killed.map { "\(names[safe: $0] ?? "Someone") was killed in the night." } ?? "Nobody died in the night.")
                 .font(.serif(20)).foregroundStyle(Color.moon)
             if !dawn.suspicion.isEmpty {
-                Text("Who the village suspects").font(.footnote).foregroundStyle(Color.textFaint)
+                Text(dawn.question ?? "The night's answers").font(.footnote).foregroundStyle(Color.textFaint)
                 ForEach(dawn.suspicion, id: \.self) { s in
                     HStack(spacing: 10) {
                         Text(names[safe: s.seat] ?? "?").frame(width: 90, alignment: .leading)
@@ -128,16 +115,6 @@ struct ClassicDayView: View {
     var body: some View {
         let c = view.classic!
         VStack(alignment: .leading, spacing: 18) {
-            VStack(spacing: 4) {
-                Eyebrow("Day \(c.day) · talk it out")
-                CountdownText(countdown: view.countdown, urgentMs: 30_000)
-                Text("Then a \(view.settings.voteSeconds)-second vote.").font(.footnote).foregroundStyle(Color.textFaint)
-            }
-            .frame(maxWidth: .infinity)
-
-            if !view.alive {
-                Text("You're out. Watch quietly.").foregroundStyle(Color.textDim).frame(maxWidth: .infinity)
-            }
             if let dawn = c.dawns.last { DawnNews(dawn: dawn, names: view.seatNames) }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -172,16 +149,7 @@ struct ClassicVoteView: View {
 
     var body: some View {
         let c = view.classic!
-        let revote = c.voteRound == 2
         VStack(alignment: .leading, spacing: 18) {
-            VStack(spacing: 4) {
-                Eyebrow(revote ? "Revote" : "Vote · day \(c.day)")
-                Text(revote ? "A tie: \(Words.list(c.candidates.map(view.name)))" : "Who do you vote out?")
-                    .font(.serif(26)).foregroundStyle(Color.moon).multilineTextAlignment(.center)
-                CountdownText(countdown: view.countdown, size: 30, urgentMs: 5_000)
-            }
-            .frame(maxWidth: .infinity)
-
             if view.alive {
                 LazyVGrid(columns: twoColumns, spacing: 10) {
                     ForEach(c.candidates.filter { $0 != view.yourSeat }, id: \.self) { seat in
@@ -193,8 +161,6 @@ struct ClassicVoteView: View {
                 ChoiceButton(title: "No one", selected: view.yourVote == VoteChoice.noOne, disabled: view.yourVoteLocked) {
                     Task { await client.send("SelectVote", AnyEncodable(VoteChoice.noOne)) }
                 }
-            } else {
-                Text("You're out. The living vote.").foregroundStyle(Color.textDim).frame(maxWidth: .infinity)
             }
 
             Spacer(minLength: 0)
@@ -212,8 +178,6 @@ struct ClassicVoteView: View {
                     Button("Lock my vote") { Task { await client.send("LockVote") } }
                         .buttonStyle(PrimaryButton())
                         .disabled(view.yourVote == nil || view.yourVote?.kind == .abstain)
-                    Text(revote ? "If it ties again, nobody is voted out today." : "A tie goes to a revote between the tied.")
-                        .font(.footnote).foregroundStyle(Color.textFaint).frame(maxWidth: .infinity)
                 }
             }
         }
@@ -227,15 +191,6 @@ struct ClassicResultsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             if let result = view.result, let c = view.classic {
-                let won = view.yourSeat.map { result.outcome.winners.contains($0) } ?? false
-                VStack(spacing: 6) {
-                    Eyebrow("The end · day \(c.day)")
-                    Text(view.yourSeat == nil ? "Game over" : won ? "You won" : "You lost")
-                        .font(.serif(40)).foregroundStyle(won ? Color.village : Color.moon)
-                    Text(Words.winners(result.outcome)).foregroundStyle(Color.textDim)
-                }
-                .frame(maxWidth: .infinity)
-
                 Panel {
                     Eyebrow("Everyone's card", color: .textDim)
                     ForEach(result.table) { row in

@@ -1,5 +1,5 @@
-// Nightglass for iPhone: native SwiftUI screens over the same SignalR server as the web app, with the
-// shared 3D table (a web page the server serves) above them.
+// Nightglass for iPhone: the shared 3D table fills the screen (the same web page the web app shows), with the
+// instructions written over it and native SwiftUI controls in a tray at the bottom. Same SignalR server as the web.
 
 import SwiftUI
 import UIKit
@@ -44,20 +44,77 @@ struct RootView: View {
     }
 }
 
-/// The table on top, your phone's part of the game below it.
+/// The whole screen is the table. Instructions are written over the top of it; your controls sit in a tray that
+/// stays at the bottom. The scene frames the table in the space between them.
 struct GameScreen: View {
     @EnvironmentObject private var client: GameClient
     let view: PlayerView
+    @State private var hudBottom: CGFloat = 0
+    @State private var trayHeight: CGFloat = 0
+    @State private var contentHeight: CGFloat = 320
 
     var body: some View {
-        VStack(spacing: 0) {
-            TableScene(code: view.roomCode, seat: view.phase == .lobby ? lobbyIndex : view.yourSeat)
-                .frame(height: view.phase == .night ? 170 : 240)
-                .overlay(alignment: .topTrailing) { LinkBadge(state: client.link).padding(10) }
-                .overlay(alignment: .bottom) {
-                    LinearGradient(colors: [.clear, .ink1], startPoint: .top, endPoint: .bottom).frame(height: 40)
+        GeometryReader { root in
+            ZStack(alignment: .top) {
+                TableScene(code: view.roomCode, seat: view.phase == .lobby ? lobbyIndex : view.yourSeat,
+                           insetTop: hudBottom, insetBottom: trayHeight + root.safeAreaInsets.bottom)
+                    .ignoresSafeArea()
+
+                VStack(spacing: 0) {
+                    VStack(spacing: 8) {
+                        HStack {
+                            if view.phase != .lobby {
+                                Text(view.roomCode).font(.serif(15)).tracking(4).foregroundStyle(Color.textDim)
+                            }
+                            Spacer()
+                            LinkBadge(state: client.link)
+                        }
+                        .frame(minHeight: 22)
+                        TableHud(view: view)
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 4)
+                    .allowsHitTesting(false)
+                    .background(GeometryReader { g in
+                        Color.clear.preference(key: HudBottom.self, value: g.frame(in: .global).maxY)
+                    })
+
+                    Spacer(minLength: 12)
+
+                    tray(maxHeight: root.size.height * 0.52)
+                        .background(GeometryReader { g in Color.clear.preference(key: TrayHeight.self, value: g.size.height) })
                 }
-            ScrollView {
+            }
+        }
+        .onPreferenceChange(HudBottom.self) { hudBottom = $0 }
+        .onPreferenceChange(TrayHeight.self) { trayHeight = $0 }
+        .overlay {
+            if view.paused {
+                Text("Paused").font(.serif(28)).padding(.horizontal, 24).padding(.vertical, 12)
+                    .background(.ultraThinMaterial, in: Capsule())
+            }
+        }
+    }
+
+    /// The controls: as tall as they need, up to about half the screen, then they scroll.
+    private func tray(maxHeight: CGFloat) -> some View {
+        ScrollView {
+            controls.background(GeometryReader { g in Color.clear.preference(key: ContentHeight.self, value: g.size.height) })
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: min(max(contentHeight, 80), maxHeight))
+        .frame(maxWidth: .infinity)
+        .onPreferenceChange(ContentHeight.self) { contentHeight = $0 }
+        .background {
+            UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22)
+                .fill(Color.ink1.opacity(0.82))
+                .background(.ultraThinMaterial, in: UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22))
+                .overlay(UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22).stroke(Color.line))
+                .ignoresSafeArea(edges: .bottom)
+        }
+    }
+
+    private var controls: some View {
                 Group {
                     switch view.phase {
                     case .lobby: LobbyView(view: view)
@@ -73,19 +130,25 @@ struct GameScreen: View {
                     }
                 }
                 .padding(.horizontal, 20)
-                .padding(.bottom, 24)
+                .padding(.top, 18)
+                .padding(.bottom, 16)
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-        }
-        .ignoresSafeArea(edges: .top)
-        .overlay {
-            if view.paused {
-                Text("Paused").font(.serif(28)).padding(.horizontal, 24).padding(.vertical, 12)
-                    .background(.ultraThinMaterial, in: Capsule())
-            }
-        }
+    }
+
+    private struct HudBottom: PreferenceKey {
+        static let defaultValue: CGFloat = 0
+        static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+    }
+
+    private struct TrayHeight: PreferenceKey {
+        static let defaultValue: CGFloat = 0
+        static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+    }
+
+    private struct ContentHeight: PreferenceKey {
+        static let defaultValue: CGFloat = 0
+        static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
     }
 
     /// In the lobby, seats aren't fixed yet; the table lists players in join order.

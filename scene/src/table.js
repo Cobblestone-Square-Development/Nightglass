@@ -345,6 +345,19 @@ export function mountTable(canvas, opts = {}) {
   composer.addPass(grade);
 
   let aspect = 16 / 9;
+  // Insets (px) covered by the page's own UI, e.g. instructions on top and the phone's tray at the bottom. The table
+  // is framed in the band between them, and the picture still fills the whole canvas behind that UI.
+  const inset = { top: opts.insetTop || 0, bottom: opts.insetBottom || 0 };
+  const insetNow = { ...inset };
+  function frame3(w, h) {
+    const band = Math.max(h * 0.3, h - insetNow.top - insetNow.bottom);
+    aspect = w / band;
+    camera.aspect = aspect;
+    camera.fov = aspect < 1 ? Math.min(75, (2 * Math.atan(Math.tan(rad(25)) / aspect) * 180) / Math.PI)
+      : aspect < 16 / 9 ? (2 * Math.atan((Math.tan(rad(16)) * Math.max(1.55, aspect)) / aspect) * 180) / Math.PI : 32;
+    if (band < h - 0.5) camera.setViewOffset(w, band, 0, -insetNow.top, w, h); else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+  }
   function resize() {
     const w = Math.max(2, canvas.clientWidth), h = Math.max(2, canvas.clientHeight);
     renderer.setPixelRatio(Math.min(dprCap, window.devicePixelRatio || 1));
@@ -352,11 +365,8 @@ export function mountTable(canvas, opts = {}) {
     composer.setPixelRatio(renderer.getPixelRatio());
     composer.setSize(w, h);
     if (low) bloom.setSize((w * renderer.getPixelRatio()) / 2, (h * renderer.getPixelRatio()) / 2);
-    aspect = w / h;
-    camera.aspect = aspect;
-    camera.fov = aspect < 1 ? Math.min(75, (2 * Math.atan(Math.tan(rad(25)) / aspect) * 180) / Math.PI) : 32;
-    camera.updateProjectionMatrix();
-    grade.uniforms.uAspect.value = aspect;
+    frame3(w, h);
+    grade.uniforms.uAspect.value = w / h;
   }
   const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
 
@@ -503,6 +513,13 @@ export function mountTable(canvas, opts = {}) {
     }
     dustGeo.attributes.position.needsUpdate = true;
 
+    // Ease towards new insets (the tray grows and shrinks between phases)
+    if (Math.abs(insetNow.top - inset.top) + Math.abs(insetNow.bottom - inset.bottom) > 0.5) {
+      const k = firstFrame ? 1 : 1 - Math.exp(-real * 6);
+      insetNow.top += (inset.top - insetNow.top) * k; insetNow.bottom += (inset.bottom - insetNow.bottom) * k;
+      frame3(Math.max(2, canvas.clientWidth), Math.max(2, canvas.clientHeight));
+    }
+
     // Camera: frame the seats, drift a little
     const n = Math.max(1, seats.length);
     const wide = Math.max(0, n - 5);
@@ -530,6 +547,7 @@ export function mountTable(canvas, opts = {}) {
   return {
     setTable(v) { view = v; apply(); },
     setYou(seat) { you = seat; apply(); },
+    setInsets(top, bottom) { inset.top = Math.max(0, +top || 0); inset.bottom = Math.max(0, +bottom || 0); },
     dispose() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); renderer.dispose(); labels.remove(); },
   };
 }

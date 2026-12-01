@@ -203,8 +203,8 @@ public class NightUiTests
         using var t = new Table(0, Seer, Werewolf, Villager, Villager, Villager, Meddler);
         t.Start();
         var cut = t.Render();
-        Assert.Equal("Night · 1 of 3", cut.Find(".night-head .eyebrow").TextContent.Trim());
-        Assert.Equal("The Werewolves wake", cut.Find(".night-head h2").TextContent.Trim());
+        Assert.Equal("Night · 1 of 3", cut.Find(".table-hud .eyebrow").TextContent.Trim());
+        Assert.Equal("The Werewolves wake", cut.HudTitle());
         Assert.Equal(3, cut.FindAll(".steps span").Count);
     }
 

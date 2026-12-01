@@ -105,6 +105,30 @@ public class ClassicTests
     }
 
     [Fact]
+    public void Each_night_asks_a_new_question_and_dawn_keeps_it()
+    {
+        var g = SixPlayers();
+        var first = g.Question;
+        Assert.Contains(first, ClassicQuestions.All);
+        Night(g, victim: 2);
+        Assert.Equal(first, g.Dawns[0].Question);
+        Ok(g, new StartVoting());
+        Vote(g, _ => VoteChoice.NoOne);              // nobody voted out: night 2
+        Assert.Equal(Phase.Night, g.Phase);
+        Assert.NotEqual(first, g.Question);
+        Assert.Equal(g.Question, ClassicQuestions.For(g.Seed, 2));
+    }
+
+    [Fact]
+    public void The_questions_come_in_a_seeded_order_without_repeats()
+    {
+        var nights = Enumerable.Range(1, ClassicQuestions.All.Count).Select(d => ClassicQuestions.For(42, d)).ToList();
+        Assert.Equal(ClassicQuestions.All.Count, nights.Distinct().Count());
+        Assert.Equal(ClassicQuestions.For(42, 1), ClassicQuestions.For(42, 1 + ClassicQuestions.All.Count));
+        Assert.NotEqual(nights, Enumerable.Range(1, ClassicQuestions.All.Count).Select(d => ClassicQuestions.For(43, d)).ToList());
+    }
+
+    [Fact]
     public void Only_werewolves_pick_and_never_a_fellow_wolf()
     {
         var g = SixPlayers();

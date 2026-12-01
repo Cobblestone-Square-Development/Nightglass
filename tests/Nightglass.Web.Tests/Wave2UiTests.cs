@@ -45,7 +45,7 @@ public class Wave2UiTests
         t.Start();
         t.SkipTo(WolfShaman);
         var cut = t.Render();
-        Assert.Equal("The Wolf Shaman wakes", cut.Find(".night-head h2").TextContent.Trim());
+        Assert.Equal("The Wolf Shaman wakes", cut.HudTitle());
         Assert.Equal(["The Werewolves: P0. The Spy: P1."], cut.RevealLines());
         cut.Press("Got it");
         Assert.Equal(["Acknowledge"], t.Client.Calls);
@@ -175,7 +175,7 @@ public class Wave2UiTests
             t.Act(seat, s => new LockVote(s));
         }
         var cut = t.Render();
-        Assert.Equal("You won", cut.Find(".verdict h1").TextContent.Trim());
+        Assert.Equal("You won", cut.HudTitle());
         Assert.Equal("The werewolves, the Jester and the Apprentice Jester win.", cut.FindAll(".verdict p")[0].TextContent.Trim());
     }
 

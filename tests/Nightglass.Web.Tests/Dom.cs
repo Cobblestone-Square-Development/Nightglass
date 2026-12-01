@@ -10,11 +10,17 @@ public static class Dom
     public static string[] RevealLines(this IRenderedComponent<RoomPage> cut) =>
         cut.FindAll(".reveal-line").Select(e => e.TextContent.Trim()).ToArray();
 
+    /// <summary>What to do right now, written over the table (the line under the big title).</summary>
     public static string Instruction(this IRenderedComponent<RoomPage> cut) =>
-        cut.FindAll(".panel p.serif").Select(e => e.TextContent.Trim()).SingleOrDefault() ?? "";
+        cut.FindAll(".table-hud .hud-sub").Select(e => e.TextContent.Trim()).SingleOrDefault() ?? "";
 
+    /// <summary>The small labels: the personal line over the table, and the tray's panel labels.</summary>
     public static string Eyebrow(this IRenderedComponent<RoomPage> cut) =>
-        string.Join(" | ", cut.FindAll(".panel .eyebrow").Select(e => e.TextContent.Trim()));
+        string.Join(" | ", cut.FindAll(".table-hud .hud-sub, .panel .eyebrow").Select(e => e.TextContent.Trim()));
+
+    /// <summary>The big title written over the table.</summary>
+    public static string HudTitle(this IRenderedComponent<RoomPage> cut) =>
+        cut.FindAll(".table-hud .hud-title").Select(e => e.TextContent.Trim()).SingleOrDefault() ?? "";
 
     public static string[] Choices(this IRenderedComponent<RoomPage> cut) =>
         cut.FindAll(".panel .choice").Select(e => e.TextContent.Trim()).ToArray();

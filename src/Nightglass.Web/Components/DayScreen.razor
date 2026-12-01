@@ -8,12 +8,6 @@
 }
 
 <div class="screen">
-    <div class="center stack" style="gap:4px">
-        <div class="eyebrow">Day · talk it out</div>
-        <CountdownTimer Countdown="View.Countdown" UrgentMs="30_000" />
-        <p class="faint small">Then a @View.Settings.VoteSeconds-second vote. Choose wisely.</p>
-    </div>
-
     @if (held.Count > 0)
     {
         @* The last night step can end the moment after you act: keep what you saw up until you've read it. *@

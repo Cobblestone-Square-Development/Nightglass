@@ -7,17 +7,6 @@
 }
 
 <div class="screen">
-    <div class="center stack" style="gap:4px">
-        <div class="eyebrow">Day @c.Day · talk it out</div>
-        <CountdownTimer Countdown="View.Countdown" UrgentMs="30_000" />
-        <p class="faint small">Then a @View.Settings.VoteSeconds-second vote.</p>
-    </div>
-
-    @if (!alive)
-    {
-        <div class="banner">You're out. Watch quietly.</div>
-    }
-
     <DawnNews Dawn="c.Dawns.LastOrDefault()" Names="View.SeatNames" />
 
     <section class="stack">

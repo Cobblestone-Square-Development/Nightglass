@@ -136,6 +136,8 @@ struct ClassicDawn: Codable {
     var day: Int
     var killed: Int?
     var suspicion: [SuspicionCount]
+    /// The night's question that the suspicion counts answer.
+    var question: String?
 }
 
 struct WolfPick: Codable, Hashable {
@@ -154,6 +156,8 @@ struct ClassicInfo: Codable {
     var yourSuspect: Int?
     var fellowWolves: [Int]?
     var wolfPicks: [WolfPick]?
+    /// Tonight's question, asked of everyone alive (only during the night).
+    var question: String?
 }
 
 /// A running timer as an absolute deadline (unix ms), or the time left while paused.

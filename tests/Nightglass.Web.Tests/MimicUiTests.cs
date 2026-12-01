@@ -179,7 +179,7 @@ public class DayVoteResultsUiTests
         foreach (var seat in new[] { 0, 1, 2 }) t.Act(seat, s => new LockVote(s));
 
         var cut = t.Render();
-        Assert.Equal("You won", cut.Find(".verdict h1").TextContent.Trim());
+        Assert.Equal("You won", cut.HudTitle());
         Assert.Equal("The werewolves win.", cut.FindAll(".verdict p")[0].TextContent.Trim());
         Assert.Equal(3, cut.FindAll(".result-row").Count);
         var mine = cut.FindAll(".result-row")[0];

@@ -8,17 +8,10 @@ struct LobbyView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Eyebrow("Room code")
-                    Text(view.roomCode).font(.system(size: 38, weight: .bold).monospaced()).tracking(6).foregroundStyle(Color.moon)
-                        .textSelection(.enabled)
-                }
-                Spacer()
-                ShareLink(item: joinText) { Image(systemName: "square.and.arrow.up").font(.title3) }
-                    .tint(Color.textDim)
-                    .accessibilityLabel("Share the room code")
-            }
+            // The room code is written large over the table.
+            ShareLink(item: joinText) { Label("Share invite", systemImage: "square.and.arrow.up").font(.footnote.weight(.semibold)) }
+                .tint(Color.textDim)
+                .frame(maxWidth: .infinity)
 
             Panel {
                 Eyebrow("\(view.players.count) \(view.players.count == 1 ? "player" : "players")", color: .textDim)

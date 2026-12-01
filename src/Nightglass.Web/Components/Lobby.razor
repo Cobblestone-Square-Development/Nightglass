@@ -4,8 +4,6 @@
 
 <div class="screen">
     <div class="room-code">
-        <div class="eyebrow">Room code</div>
-        <div class="letters">@View.RoomCode</div>
         <button class="btn btn-ghost btn-small" @onclick="Share">@(_shared ? "Link copied" : "Share invite link")</button>
         @if (View.YouAreHost)
         {

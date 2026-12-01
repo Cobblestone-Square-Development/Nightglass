@@ -12,48 +12,21 @@
 }
 
 <div class="screen">
-    <div class="night-head">
-        @if (step is not null)
-        {
-            <div class="eyebrow">Night · @(step.Index + 1) of @step.Count</div>
-            <h2>@Text.StepTitle(step.Role)</h2>
-            <div class="steps" aria-hidden="true">
-                @for (var i = 0; i < step.Count; i++)
-                {
-                    <span class="@(i < step.Index ? "done" : i == step.Index ? "now" : "")"></span>
-                }
-            </div>
-        }
-    </div>
-
     @if (held.Count > 0)
     {
         <HeldResults Lines="held" OnRead="Ui.ReadResults" />
     }
     else if (View.Paused || prompt is null)
     {
-        <p class="center dim">The night holds its breath…</p>
     }
     else
     {
         <div class="panel stack">
-            @if (!prompt.IsDecoy)
-            {
-                @if (prompt.ActingAs is { } acting && acting != View.StartingRole)
-                {
-                    <div class="eyebrow">You wake as @Text.WithArticle(acting) (Mimic)</div>
-                }
-                <p class="serif" style="font-size:1.15rem">@Text.Instruction(prompt)</p>
-            }
-            else if (fresh.Count > 0)
+            @* What to do is written over the table; the tray holds the choices. *@
+            @if (prompt.IsDecoy && fresh.Count > 0)
             {
                 <div class="eyebrow">You're done for this step</div>
                 <p class="dim">Keep tapping along so nobody can tell.</p>
-            }
-            else
-            {
-                <div class="eyebrow">Not your turn</div>
-                <p class="dim">Tap along anyway, so nobody can tell who's awake.</p>
             }
 
             @foreach (var line in fresh)

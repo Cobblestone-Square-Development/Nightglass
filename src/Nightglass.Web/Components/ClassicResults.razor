@@ -7,12 +7,6 @@
     var won = me is { } m && outcome.Winners.Contains(m);
 
     <div class="screen">
-        <div class="verdict @(won ? "win" : "lose")">
-            <div class="eyebrow">The end · day @c.Day</div>
-            <h1>@(me is null ? "Game over" : won ? "You won" : "You lost")</h1>
-            <p class="dim">@Text.Winners(outcome)</p>
-        </div>
-
         <section class="stack">
             <h3>Everyone's card</h3>
             @foreach (var row in result.Table)

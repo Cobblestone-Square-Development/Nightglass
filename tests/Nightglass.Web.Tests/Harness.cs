@@ -78,6 +78,8 @@ public sealed class RoomClient(Room room, string playerId, NavigationManager nav
             HubMethods.LockVote => room.Act(me, s => new LockVote(s)),
             HubMethods.StartVotingNow => room.StartVotingNow(me),
             HubMethods.ForceStep => room.ForceStep(me),
+            HubMethods.Suspect => room.Act(me, s => new NameSuspect(s, (int)args[0]!)),
+            HubMethods.SetMode => room.SetMode(me, (GameMode)args[0]!),
             HubMethods.StartGame => room.StartGame(me),
             HubMethods.ReturnToLobby => room.ReturnToLobby(me),
             HubMethods.Pause => room.Pause(me),

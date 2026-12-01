@@ -23,10 +23,17 @@ that section into the next version.
   plinth by `art/roles/seer.py`, swaying in her 4-second idle, at full detail (12,000 triangles, 2048 px
   textures). She shows wherever the Seer's model does. Role models may now be up to ~6 MB.
 - **Classic Werewolf**, a second game mode the host picks in the lobby: Werewolves and Villagers over many nights
-  and days. While the wolves choose a victim, everyone alive answers "Who do you suspect?"; dawn shows who died
-  and the anonymous tally. A tied vote gets one revote between the tied; a second tie spares everyone. Roles stay
+  and days. While the wolves choose a victim, everyone alive answers a night question about the players (a new one
+  each night, like "Who would keep a straight face while eliminating someone?"); dawn shows who died and the
+  anonymous tally for the village to talk over. A tied vote gets one revote between the tied; a second tie spares everyone. Roles stay
   hidden until the end. On the web, iOS and the 3D table (`?demo=1&classic=1` previews it). Rules in
   `docs/DESIGN.md`.
+
+### Changed
+
+- **On phones the whole screen is the 3D table**, web and iOS: what to do right now (the step, the night question,
+  the clock, the news) is written over the table, and your controls sit in a tray that stays at the bottom. The
+  table frames itself in the space between.
 
 ## [1.2.0] - 2026-12-01
 

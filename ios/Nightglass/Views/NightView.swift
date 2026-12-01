@@ -16,20 +16,10 @@ struct NightView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            if let step = view.step {
-                VStack(alignment: .leading, spacing: 6) {
-                    Eyebrow("Night · \(step.index + 1) of \(step.count)")
-                    Text(Words.stepTitle(step.role)).font(.serif(30)).foregroundStyle(Color.moon)
-                    StepDots(index: step.index, count: step.count)
-                }
-            }
-
             let held = client.heldLines(view, onlyAfterStep: true)
             if !held.isEmpty {
                 HeldResults(lines: held) { client.readResults() }
-            } else if view.paused || view.prompt == nil {
-                Text("The night holds its breath…").foregroundStyle(Color.textDim).frame(maxWidth: .infinity)
-            } else if let prompt = view.prompt {
+            } else if !view.paused, let prompt = view.prompt {
                 Panel { promptBody(prompt) }
             }
 
@@ -57,17 +47,10 @@ struct NightView: View {
 
     @ViewBuilder
     private func promptBody(_ p: Prompt) -> some View {
-        if !p.isDecoy {
-            if let acting = p.actingAs, acting != view.startingRole {
-                Eyebrow("You wake as \(acting.withArticle) (Mimic)")
-            }
-            Text(Words.instruction(p)).font(.serif(19)).foregroundStyle(Color.text)
-        } else if !fresh.isEmpty {
+        // What to do is written over the table (TableHud); the tray holds the choices.
+        if p.isDecoy, !fresh.isEmpty {
             Eyebrow("You're done for this step")
             Text("Keep tapping along so nobody can tell.").foregroundStyle(Color.textDim)
-        } else {
-            Eyebrow("Not your turn")
-            Text("Tap along anyway, so nobody can tell who's awake.").foregroundStyle(Color.textDim)
         }
 
         ForEach(fresh, id: \.self) { line in

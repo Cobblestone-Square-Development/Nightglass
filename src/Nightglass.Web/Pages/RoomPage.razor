@@ -26,9 +26,15 @@ else if (View is null)
 }
 else
 {
+    <iframe class="table-scene" src="@SceneUrl" title="The table" aria-hidden="true" tabindex="-1" @ref="_scene"></iframe>
+
     <header class="topbar">
         <span class="dot @DotClass" title="@Client.State"></span>
-        <span class="code">@View.RoomCode</span>
+        @if (View.Phase != RoomPhase.Lobby)
+        {
+            @* In the lobby the code is written large over the table. *@
+            <span class="code">@View.RoomCode</span>
+        }
         @if (Client.State != LinkState.Online)
         {
             <span class="faint">reconnecting…</span>
@@ -40,26 +46,16 @@ else
         }
     </header>
 
-    @if (View.Paused)
-    {
-        <div class="banner warn center">Paused by the host</div>
-    }
+    <div class="table-hud" @ref="_hud"><TableHud View="View" /></div>
 
-    @* The shared 3D table, as on iOS: public information only, so it's safe to show on every phone. *@
-    <iframe class="table-embed @(View.Phase == RoomPhase.Night ? "night" : "")" src="@SceneUrl" title="The table"
-            loading="lazy" aria-hidden="true" tabindex="-1"></iframe>
-
+    <div class="table-tray" @ref="_tray">
     @switch (View.Phase)
     {
         case RoomPhase.Lobby:
             <Lobby View="View" />
             break;
         case RoomPhase.Night or RoomPhase.Day or RoomPhase.Voting when View.YourSeat is null:
-            <div class="screen center" style="justify-content:center">
-                <div class="moon" style="margin:0 auto"></div>
-                <h2>A game is under way</h2>
-                <p class="dim">You'll be dealt in next round. Grab a drink.</p>
-            </div>
+            <p class="center dim">Grab a drink. You're in next round.</p>
             break;
         case RoomPhase.Night when View.Classic is not null:
             <ClassicNight View="View" />
@@ -86,6 +82,7 @@ else
             <ResultsScreen View="View" />
             break;
     }
+    </div>
 
     @if (_hostSheet)
     {
@@ -99,8 +96,10 @@ else
 }
 
 @code {
-    private string SceneUrl => $"/scene/table.html?embed=1&room={Uri.EscapeDataString(View!.RoomCode)}"
-        + (View.YourSeat is { } seat ? $"&you={seat}" : "");
+    // The whole screen is the 3D table (public information only). "You" and the space the instructions and tray
+    // cover are sent to it as they change, so it never reloads.
+    private string SceneUrl => $"/scene/table.html?embed=1&room={Uri.EscapeDataString(Code.ToUpperInvariant())}";
+    private ElementReference _scene, _hud, _tray;
 
     [Parameter] public string Code { get; set; } = "";
 
@@ -128,6 +127,10 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (View is { } v && Client.ClosedReason is null && Client.KickedReason is null)
+            await JS.InvokeVoidAsync("nightglass.table", _scene, _hud, _tray, v.YourSeat);
+        else
+            await JS.InvokeVoidAsync("nightglass.table", null, null, null, null);
         var day = View?.Phase is RoomPhase.Day or RoomPhase.Voting or RoomPhase.Results;
         if (day != _dayMode)
         {
@@ -155,6 +158,7 @@ else
 
     public void Dispose()
     {
+        _ = JS.InvokeVoidAsync("nightglass.table", null, null, null, null).AsTask();
         Client.Changed -= Refresh;
         Client.Error -= ShowError;
         _toastTimer?.Cancel();
