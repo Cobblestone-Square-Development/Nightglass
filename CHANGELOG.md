@@ -31,6 +31,17 @@ that section into the next version.
 
 ### Changed
 
+- **☰ menu instead of the i button** (web and iOS): How to play (plain steps for both games, with what to do right
+  now), Roles (team, what it does, how it wins), Night order (numbered; the role awake now is marked) and Party
+  (players, invite, host controls, leave). Home has the same menu with How to play and All roles.
+- **The bottom bar holds only your card and your actions**, and bounces (its edge glowing) on your turn until
+  you've acted. Not your turn shows just the title.
+- **Classic: one Werewolf chooses each night**, taking turns; they tap a name and confirm with "Kill X". The other
+  Werewolves see who's choosing and who they chose.
+- **"Waiting for other players"** replaces every count like "4 / 5".
+- **Lobby**: only the host sees why the game can't start, behind a red ! next to Deal.
+- **What happened** opens full screen at the end of a one-night game: every step of the night, in order (on the
+  web with the cards sliding on the board). The bar keeps only who died and the host's buttons.
 - **The end of a one-night game says what happened**: the bar lists the night, one numbered line per action
   ("Elif (Seer) looked at Ada's card: Night Watch."), then who died and how ("Cleo is voted out."). The full
   review is still a slide up. The server sends the lines as `ResultInfo.Story`.

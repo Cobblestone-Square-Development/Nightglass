@@ -53,22 +53,23 @@ struct ResultsView: View {
     let view: PlayerView
     /// The review (tray slid up) rather than the closed tray's host actions.
     var details = false
+    /// Opens What happened (the whole night, full screen).
+    var onStory: () -> Void = {}
 
     var body: some View {
         if !details {
-            // The bar: what happened in the night, one line per action, then who died.
-            VStack(alignment: .leading, spacing: 12) {
+            // The bar stays small: who died, What happened (it also opens by itself), and the host's next step.
+            VStack(spacing: 10) {
                 if let result = view.result {
-                    ForEach(Array((result.story ?? []).enumerated()), id: \.offset) { i, line in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text("\(i + 1).").foregroundStyle(Color.textFaint).monospacedDigit()
-                            Text(line).foregroundStyle(Color.text)
-                        }
-                    }
-                    Divider().overlay(Color.line)
                     let fates = Words.fates(result, names: view.seatNames)
                     Text(fates.isEmpty ? "Nobody died." : fates.joined(separator: ". ") + ".")
                         .font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.moon)
+                        .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                    if view.youAreHost {
+                        Button("What happened", action: onStory).buttonStyle(QuietButton())
+                    } else {
+                        Button("What happened", action: onStory).buttonStyle(PrimaryButton())
+                    }
                 }
                 if view.youAreHost {
                     Button("Deal again") { Task { await client.send("StartGame") } }.buttonStyle(PrimaryButton())

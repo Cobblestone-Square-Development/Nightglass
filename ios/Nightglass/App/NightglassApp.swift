@@ -45,7 +45,7 @@ struct RootView: View {
 }
 
 /// The whole screen is the table. What you need right now is written over the top of it; the tray at the bottom
-/// holds only the choice in front of you. Slide the tray up for your card, the roles and settings.
+/// holds only your card and the choice in front of you, and bounces on your turn. Everything else is in the ☰ menu.
 struct GameScreen: View {
     @EnvironmentObject private var client: GameClient
     let view: PlayerView
@@ -53,7 +53,9 @@ struct GameScreen: View {
     @State private var trayHeight: CGFloat = 0
     @State private var contentHeight: CGFloat = 200
     @State private var open = false
-    @State private var sheet: TraySheet?
+    @State private var sheet: MenuSheet?
+    @State private var story = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { root in
@@ -79,18 +81,24 @@ struct GameScreen: View {
 
                     tray(maxHeight: root.size.height * (open || cardFirst ? 0.86 : 0.46))
                         .background(GeometryReader { g in Color.clear.preference(key: TrayHeight.self, value: g.size.height) })
+                        // Your turn: the bar bounces until you've acted.
+                        .keyframeAnimator(initialValue: 0.0, repeating: true) { content, y in
+                            content.offset(y: bouncing ? y : 0)
+                        } keyframes: { _ in
+                            KeyframeTrack {
+                                CubicKeyframe(0, duration: 1.2)
+                                CubicKeyframe(-14, duration: 0.2)
+                                CubicKeyframe(0, duration: 0.22)
+                                CubicKeyframe(-6, duration: 0.16)
+                                CubicKeyframe(0, duration: 0.2)
+                            }
+                        }
                 }
 
-                // What to do now, and why: all the explaining lives behind this button.
-                Button { sheet = .info } label: {
-                    Image(systemName: "info").font(.system(size: 15, weight: .bold))
-                        .frame(width: 30, height: 30)
-                        .foregroundStyle(Color.textDim)
-                        .background(Color.ink1.opacity(0.6), in: Circle())
-                        .overlay(Circle().stroke(Color.line))
+                // ☰: How to play, Roles, Night order, Party.
+                GameMenu(view: view) { which in
+                    if which == .story { story = true } else { sheet = which }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("What to do now")
                 .padding(.trailing, 20)
                 .padding(.top, 4)
                 .frame(maxWidth: .infinity, alignment: .trailing)
@@ -100,15 +108,23 @@ struct GameScreen: View {
         .onPreferenceChange(HudBottom.self) { hudBottom = $0 }
         .onPreferenceChange(TrayHeight.self) { if !open { trayHeight = $0 } }
         // Every phase starts with the tray closed, showing only what to pick.
-        .onChange(of: "\(view.round):\(view.phase.rawValue)") { _, _ in open = false }
+        .onChange(of: "\(view.round):\(view.phase.rawValue)") { _, _ in
+            open = false
+            // The end of a one-night game: the story of the night opens by itself.
+            if view.phase == .results, view.classic == nil, view.result != nil { sheet = nil; story = true }
+            else if sheet == .known { sheet = nil }
+        }
         .sheet(item: $sheet) { which in
             switch which {
+            case .guide: GuideSheet(view: view, cardFirst: cardFirst)
             case .roles: RolesSheet(view: view)
-            case .settings: SettingsSheet(view: view).environmentObject(client)
-            case .info: InfoSheet(view: view, cardFirst: cardFirst)
+            case .order: NightOrderSheet(view: view)
+            case .party: PartySheet(view: view).environmentObject(client)
             case .known: KnownSheet(view: view)
+            case .story: StorySheet(view: view)
             }
         }
+        .fullScreenCover(isPresented: $story) { StorySheet(view: view) }
         .animation(.easeInOut(duration: 0.3), value: open)
     }
 
@@ -150,18 +166,20 @@ struct GameScreen: View {
         }
         .frame(maxWidth: .infinity)
         .background {
-            // A slightly see-through bar over the table.
+            // A slightly see-through bar over the table; its edge glows on your turn.
             UnevenRoundedRectangle(topLeadingRadius: 18, topTrailingRadius: 18)
                 .fill(Color.ink1.opacity(0.5))
                 .background(.ultraThinMaterial, in: UnevenRoundedRectangle(topLeadingRadius: 18, topTrailingRadius: 18))
-                .overlay(UnevenRoundedRectangle(topLeadingRadius: 18, topTrailingRadius: 18).stroke(Color.line))
+                .overlay(UnevenRoundedRectangle(topLeadingRadius: 18, topTrailingRadius: 18)
+                    .stroke(yourTurn && !open ? Color.moon.opacity(0.6) : Color.line))
+                .shadow(color: yourTurn && !open ? Color.moon.opacity(0.15) : .clear, radius: 16, y: -6)
                 .ignoresSafeArea(edges: .bottom)
         }
     }
 
     /// Tap or swipe to slide the bar up or down; the caret says which way it goes.
     private var handle: some View {
-        Image(systemName: "chevron.up").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.textDim)
+        Image(systemName: "chevron.up").font(.system(size: 15, weight: .bold)).foregroundStyle(yourTurn && !open ? Color.moon : Color.textDim)
             .rotationEffect(.degrees(open ? 180 : 0))
             .frame(maxWidth: .infinity, minHeight: 26)
             .contentShape(Rectangle())
@@ -170,7 +188,7 @@ struct GameScreen: View {
                 if g.translation.height < -24 { open = true } else if g.translation.height > 24 { open = false }
             })
             .accessibilityElement()
-            .accessibilityLabel(open ? "Close" : "Your card, roles and settings")
+            .accessibilityLabel(open ? "Close" : "Your card")
             .accessibilityAddTraits(.isButton)
     }
 
@@ -188,7 +206,7 @@ struct GameScreen: View {
         case .night: NightView(view: view)
         case .day: DayView(view: view)
         case .voting: VoteView(view: view)
-        case .results: ResultsView(view: view)
+        case .results: ResultsView(view: view, onStory: { story = true })
         case .unknown: EmptyView()
         }
     }
@@ -212,6 +230,30 @@ struct GameScreen: View {
     private var cardFirst: Bool {
         view.phase == .reveal && view.yourSeat != nil && view.startingRole != nil
     }
+
+    /// Something for you to do right now: your night action, your question or kill, or your vote.
+    private var yourTurn: Bool {
+        guard !view.paused, let me = view.yourSeat else { return false }
+        if let c = view.classic {
+            switch view.phase {
+            case .night where c.alive.contains(me):
+                if c.wolfChooser == me { return c.wolfPicks?.isEmpty ?? true }
+                return c.fellowWolves == nil && c.yourSuspect == nil
+            case .voting: return c.alive.contains(me) && !view.yourVoteLocked
+            default: return false
+            }
+        }
+        switch view.phase {
+        case .night:
+            guard let p = view.prompt, !p.isDecoy else { return false }
+            let acted = client.unread.map { u in view.step.map { u.round == view.round && u.stepIndex == $0.index } ?? false } ?? false
+            return !acted
+        case .voting: return !view.yourVoteLocked
+        default: return false
+        }
+    }
+
+    private var bouncing: Bool { yourTurn && !open && !reduceMotion }
 
     private var myTurn: Bool {
         view.phase == .night && !view.paused && view.prompt.map { !$0.isDecoy } == true

@@ -46,6 +46,28 @@ extension RoleId {
         }
     }
 
+    /// How the role wins (one night). Mirrors RoleDefinition.WinCondition.
+    var winCondition: String {
+        switch self {
+        case .mimic: return "Same as the role you copied."
+        case .werewolf: return "Wolves win if a player is a Werewolf and no Werewolf dies."
+        case .henchman: return "Win with the wolves. If no player is a Werewolf, you win if someone not on the wolf team dies."
+        case .pickpocket: return "Depends on the card you end with."
+        case .sleepwalker: return "Depends on the card you end with."
+        case .jester: return "Win if you die."
+        case .wolfShaman: return "Win with the wolves. If no player is a Werewolf, you win if someone not on the wolf team dies."
+        case .apprenticeJester: return "Win if the Jester dies. If no player holds the Jester, win if you die."
+        case .unknown: return ""
+        default: return "Village wins if a Werewolf dies, or if no player is a Werewolf and nobody dies."
+        }
+    }
+
+    /// Every role, in the order the web app lists them.
+    static let everyRole: [RoleId] = [
+        .werewolf, .henchman, .wolfShaman, .mimic, .sibling, .seer, .gravedigger, .pickpocket, .meddler, .sleepwalker,
+        .nightWatch, .spy, .matchmaker, .hunter, .protector, .villager, .jester, .apprenticeJester,
+    ]
+
     var withArticle: String {
         switch self {
         case .sibling: return "a Sibling"

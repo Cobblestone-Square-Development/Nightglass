@@ -1,5 +1,5 @@
-// The lobby. Closed tray: invite and deal. Slid up: players, one night or classic, the roles (custom rosters are
-// set up in the web app).
+// The lobby. Closed tray: invite and deal (the host's red ! says what's stopping the deal). Slid up: one night or
+// classic, the roles (custom rosters are set up in the web app). Who's here is under ☰ → Party.
 
 import SwiftUI
 
@@ -13,50 +13,54 @@ struct LobbyView: View {
         if details { setup } else { actions }
     }
 
-    /// The closed tray: invite and deal.
+    /// The closed tray: invite and deal. Only the host sees what's stopping the deal: behind the red !
     private var actions: some View {
         VStack(spacing: 10) {
-            ForEach(view.setupIssues.filter { $0.severity == .error }, id: \.self) { issue in
-                Text(issue.message).font(.footnote).foregroundStyle(Color.wolves)
-            }
             HStack(spacing: 10) {
                 ShareLink(item: joinText) { Text("Invite").frame(maxWidth: .infinity) }
                     .buttonStyle(QuietButton())
                 if view.youAreHost {
                     Button("Deal") { Task { await client.send("StartGame") } }
                         .buttonStyle(PrimaryButton())
-                        .disabled(view.setupIssues.contains { $0.severity == .error })
+                        .disabled(hasErrors)
+                    if !view.setupIssues.isEmpty {
+                        let color = hasErrors ? Color.wolves : Color.village
+                        Button { showIssues.toggle() } label: {
+                            Text("!").font(.system(size: 20, weight: .heavy)).foregroundStyle(color)
+                                .frame(width: 48, height: 52)
+                                .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(color))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(hasErrors ? "Why you can't deal yet" : "Something to check")
+                    }
                 }
+            }
+            if showIssues, view.youAreHost, !view.setupIssues.isEmpty {
+                let color = hasErrors ? Color.wolves : Color.village
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(hasErrors ? "Can't deal yet" : "Worth a look").font(.system(size: 15, weight: .bold)).foregroundStyle(color)
+                    ForEach(view.setupIssues.sorted { ($0.severity == .error ? 0 : 1) < ($1.severity == .error ? 0 : 1) }, id: \.self) { issue in
+                        Text(issue.message).font(.subheadline).foregroundStyle(Color.text)
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.ink2, in: RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(color))
             }
         }
     }
 
-    /// The tray slid up: players, the game, the roles.
+    /// The tray slid up: the game, its roles. The host changes them; everyone else just sees them.
     private var setup: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Panel {
-                Eyebrow("\(view.players.count)", color: .textDim)
-                ForEach(view.players) { p in
-                    HStack {
-                        Text(p.name).font(.system(size: 17, weight: .semibold)).foregroundStyle(p.connected ? Color.text : Color.textFaint)
-                        if p.id == view.youId { tag("you", .village) }
-                        if p.isHost { tag("host", .textDim) }
-                        if p.isBot { tag("bot", .textDim) }
-                        Spacer()
-                        if view.youAreHost, p.id != view.youId {
-                            Menu {
-                                Button("Make host") { Task { await client.send("TransferHost", AnyEncodable(p.id)) } }
-                                Button("Remove", role: .destructive) { Task { await client.send("Kick", AnyEncodable(p.id)) } }
-                            } label: { Image(systemName: "ellipsis.circle").foregroundStyle(Color.textDim) }
-                        }
-                    }
-                }
-                if view.youAreHost, view.botsAllowed {
-                    Button("+ Bot") { Task { await client.send("AddBots", AnyEncodable(1)) } }
-                        .font(.footnote.weight(.semibold)).tint(Color.textDim)
+            if !view.youAreHost {
+                VStack(alignment: .leading, spacing: 6) {
+                    Eyebrow("Game", color: .textDim)
+                    Text(classic ? "Classic" : "One night · \(presetName)").foregroundStyle(Color.text)
                 }
             }
-
             if view.youAreHost {
                 Picker("Game", selection: Binding(get: { view.settings.mode }, set: { mode in
                     Task { await client.send("SetMode", AnyEncodable(mode.rawValue)) }
@@ -69,7 +73,7 @@ struct LobbyView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Eyebrow(classic ? "Roles" : "Roles · \(presetName)", color: .textDim)
+                    Eyebrow(classic || !view.youAreHost ? "Roles" : "Roles · \(presetName)", color: .textDim)
                     Spacer()
                     if view.youAreHost, !classic {
                         Menu {
@@ -85,9 +89,6 @@ struct LobbyView: View {
                 RoleChips(roles: view.roster)
             }
 
-            ForEach(view.setupIssues.filter { $0.severity != .error }, id: \.self) { issue in
-                Text(issue.message).font(.footnote).foregroundStyle(Color.textDim)
-            }
         }
     }
 
@@ -97,6 +98,10 @@ struct LobbyView: View {
         Preset(id: "classic", name: "Classic"), Preset(id: "moonrise", name: "Moonrise"),
         Preset(id: "witching-hour", name: "Witching Hour"),
     ]
+
+    @State private var showIssues = false
+
+    private var hasErrors: Bool { view.setupIssues.contains { $0.severity == .error } }
 
     private var classic: Bool { view.settings.mode == .classic }
 
@@ -109,8 +114,4 @@ struct LobbyView: View {
         "Join my Nightglass room: \(view.roomCode)" + (client.baseURL.map { " at \($0.absoluteString)/join" } ?? "")
     }
 
-    private func tag(_ s: String, _ c: Color) -> some View {
-        Text(s).font(.system(size: 11, weight: .semibold)).padding(.horizontal, 7).padding(.vertical, 2)
-            .foregroundStyle(c).overlay(Capsule().stroke(c.opacity(0.5)))
-    }
 }

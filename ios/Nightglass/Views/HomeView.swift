@@ -1,4 +1,5 @@
-// Join a room or host one: the same screen as the web app's home page (Home.razor). The server is set at build time
+// Join a room or host one, with the ☰ menu for How to play and All roles: the same screen as the web app's home
+// page (Home.razor). The server is set at build time
 // (NIGHTGLASS_SERVER in ios/project.yml).
 
 import SwiftUI
@@ -9,6 +10,7 @@ struct HomeView: View {
     @State private var name = ""
     @State private var code = ""
     @State private var busy = false
+    @State private var sheet: MenuSheet?
 
     var body: some View {
         ScrollView {
@@ -57,7 +59,6 @@ struct HomeView: View {
                         .disabled(!canSubmit)
                 }
 
-                HowToPlay().padding(.top, 10)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 30)
@@ -65,6 +66,16 @@ struct HomeView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        // ☰: How to play and All roles, before you're in a room.
+        .overlay(alignment: .topTrailing) {
+            GameMenu(view: nil) { sheet = $0 }.padding(.trailing, 20).padding(.top, 4)
+        }
+        .sheet(item: $sheet) { which in
+            switch which {
+            case .roles: RolesSheet(view: nil)
+            default: GuideSheet(view: nil)
+            }
+        }
         .onAppear { if name.isEmpty { name = client.savedName } }
     }
 
