@@ -180,6 +180,7 @@ struct InfoSheet: View {
         if cardFirst { return "Your card" }
         switch view.phase {
         case .lobby: return "Getting ready"
+        case .reveal: return "The deal"
         case .night: return "Night"
         case .day: return "Day"
         case .voting: return view.classic?.voteRound == 2 ? "Revote" : "Vote"
@@ -191,8 +192,10 @@ struct InfoSheet: View {
         if cardFirst {
             return ["This is the card you were dealt. Hold it to look; let go and it hides again.",
                     "Keep it to yourself. Tap Continue when you've seen it.",
-                    "You can look again any time: slide the tray up."]
+                    "The night starts once everyone has tapped Continue. The host can start without anyone who's slow.",
+                    "You can look again any time: slide the bar up."]
         }
+        if view.phase == .reveal { return ["Everyone is looking at their card. You'll be dealt in next round."] }
         let me = view.yourSeat
         if let c = view.classic {
             let alive = me.map { c.alive.contains($0) } ?? false

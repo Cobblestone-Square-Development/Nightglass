@@ -4,7 +4,8 @@ using Nightglass.Engine;
 
 namespace Nightglass.Contracts;
 
-public enum RoomPhase { Lobby, Night, Day, Voting, Results }
+/// <summary>Reveal: the cards are dealt and everyone looks at theirs; the night starts once everyone is ready.</summary>
+public enum RoomPhase { Lobby, Reveal, Night, Day, Voting, Results }
 
 public sealed record JoinResult(bool Ok, string? Error, string? RoomCode = null, string? PlayerId = null, string? Token = null)
 {
@@ -89,7 +90,10 @@ public sealed record PlayerView(
     bool YourVoteLocked,
     ResultInfo? Result,
     /// <summary>Set while a classic game runs or has just ended (Settings.Mode says which game the lobby will start).</summary>
-    ClassicInfo? Classic = null);
+    ClassicInfo? Classic = null,
+    /// <summary>During Reveal: how many players have seen their card, and whether you have.</summary>
+    int ReadyCount = 0,
+    bool YouAreReady = false);
 
 /// <summary>What the shared table screen shows: public information only.</summary>
 public sealed record TableView(
@@ -107,7 +111,8 @@ public sealed record TableView(
     int LockedCount,
     IReadOnlyList<int> LockedSeats,
     ResultInfo? Result,
-    ClassicInfo? Classic = null);
+    ClassicInfo? Classic = null,
+    int ReadyCount = 0);
 
 /// <summary>Messages the server pushes to clients.</summary>
 /// <summary>What a TV at /tv shows: a pairing code until a phone pairs with it, then the room its owner hosts.</summary>
@@ -170,5 +175,7 @@ public static class HubMethods
     public const string Pause = nameof(Pause);
     public const string Unpause = nameof(Unpause);
     public const string ForceStep = nameof(ForceStep);
+    /// <summary>I've seen my card (Reveal): the night starts once everyone has.</summary>
+    public const string Ready = nameof(Ready);
     public const string StartVotingNow = nameof(StartVotingNow);
 }

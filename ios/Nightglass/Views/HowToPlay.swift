@@ -3,9 +3,17 @@
 import SwiftUI
 
 struct HowToPlay: View {
+    @State private var expanded = false
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        DisclosureGroup(isExpanded: $expanded) { sections.padding(.top, 8) } label: {
             Text("How to play").font(.serif(22)).foregroundStyle(Color.moon)
+        }
+        .tint(Color.textDim)
+    }
+
+    private var sections: some View {
+        VStack(alignment: .leading, spacing: 10) {
 
             section("Getting started", steps: [
                 "Everyone plays on their own phone. One person starts a room; the others join with its code.",

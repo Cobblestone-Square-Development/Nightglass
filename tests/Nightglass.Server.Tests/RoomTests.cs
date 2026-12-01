@@ -8,7 +8,7 @@ namespace Nightglass.Server.Tests;
 public class RoomTests
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 1, 1, 20, 0, 0, TimeSpan.Zero));
-    private readonly RoomOptions _options = new() { AllowBots = true };
+    private readonly RoomOptions _options = new() { AllowBots = true, WaitForReady = false };
     private readonly Room _room;
 
     public RoomTests() => _room = new Room("TEST", _time, _options);

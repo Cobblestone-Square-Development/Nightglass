@@ -35,6 +35,12 @@ function hud(v) {
     el.qr.src = `${server}/qr/${encodeURIComponent(v.roomCode)}.svg`;
   }
   const n = v.phase === 'Lobby' ? v.players.length : v.seatNames.length;
+  if (v.phase === 'Reveal') {
+    text(el.eyebrow, 'The deal');
+    text(el.title, 'Check your cards');
+    text(el.sub, `${v.readyCount || 0} of ${v.seatNames.length} ready`);
+    return tick();
+  }
   if (v.classic) return classicHud(v), tick();
   switch (v.phase) {
     case 'Lobby':
@@ -111,6 +117,7 @@ function tick() {
 setInterval(tick, 250);
 
 const scene = mountTable($('stage'), { overlay: $('labels'), hud, you: youParam != null ? Number(youParam) : null,
+  zoom: embed ? 0.8 : 1,
   insetTop: Number(q.get('top')) || 0, insetBottom: Number(q.get('bottom')) || 0, insetRight: Number(q.get('right')) || 0 });
 // For the apps around the scene: which seat is "you", and how much of the screen their UI covers (px).
 window.nightglassScene = { setYou: (seat) => scene.setYou(seat), setInsets: (top, bottom, left, right) => scene.setInsets(top, bottom, left, right),

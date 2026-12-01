@@ -23,19 +23,24 @@
     private string Title => CardFirst ? "Your card" : View.Phase switch
     {
         RoomPhase.Lobby => "Getting ready",
+        RoomPhase.Reveal => "The deal",
         RoomPhase.Night => "Night",
         RoomPhase.Day => "Day",
         RoomPhase.Voting => View.Classic is { VoteRound: 2 } ? "Revote" : "Vote",
         _ => "The end",
     };
 
-    private IReadOnlyList<string> Lines => CardFirst ? CardLines() : View.Classic is { } c ? ClassicLines(c) : OneNightLines();
+    private IReadOnlyList<string> Lines =>
+        CardFirst ? CardLines()
+        : View.Phase == RoomPhase.Reveal ? ["Everyone is looking at their card. You'll be dealt in next round."]
+        : View.Classic is { } c ? ClassicLines(c) : OneNightLines();
 
     private IReadOnlyList<string> CardLines() =>
     [
         "This is the card you were dealt. Slide the moon to look; let go and it hides again.",
         "Keep it to yourself. Tap Continue when you've seen it.",
-        "You can look again any time: slide the tray up.",
+        "The night starts once everyone has tapped Continue. The host can start without anyone who's slow.",
+        "You can look again any time: slide the bar up.",
     ];
 
     private IReadOnlyList<string> OneNightLines()

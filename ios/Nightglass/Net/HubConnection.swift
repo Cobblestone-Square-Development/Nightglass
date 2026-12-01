@@ -23,6 +23,14 @@ enum HubError: LocalizedError {
 }
 
 /// A value of any Encodable type, so invocation arguments of mixed types can be encoded together.
+/// A SignalR invocation message (a type can't be nested in a generic function, so it lives here).
+private struct HubInvocation: Encodable {
+    var type = 1
+    var invocationId: String
+    var target: String
+    var arguments: [AnyEncodable]
+}
+
 struct AnyEncodable: Encodable {
     private let encodeValue: (Encoder) throws -> Void
     init<T: Encodable>(_ value: T) { encodeValue = value.encode }
@@ -116,14 +124,8 @@ final class HubConnection: NSObject {
         guard isConnected else { throw HubError.notConnected }
         nextId += 1
         let id = String(nextId)
-        struct Invocation: Encodable {
-            var type = 1
-            var invocationId: String
-            var target: String
-            var arguments: [AnyEncodable]
-        }
-        let body = try JSONEncoder().encode(Invocation(invocationId: id, target: method, arguments: args))
-        let data: Data? = try await withCheckedThrowingContinuation { c in
+        let body = try JSONEncoder().encode(HubInvocation(invocationId: id, target: method, arguments: args))
+        let data: Data? = try await withCheckedThrowingContinuation { (c: CheckedContinuation<Data?, Error>) in
             pending[id] = c
             send(String(decoding: body, as: UTF8.self))
         }

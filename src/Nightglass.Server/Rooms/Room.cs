@@ -66,6 +66,11 @@ public sealed class Room
     internal Func<IReadOnlyList<string>, ulong, ClassicGame> ClassicFactory { get; set; } = ClassicGame.Create;
 
     private Phase? PhaseNow => _game?.Phase ?? _classic?.Phase;
+
+    /// <summary>The cards are dealt and everyone is looking at theirs: the night waits until every seat is ready.</summary>
+    private bool _revealing;
+    private readonly HashSet<int> _ready = [];
+    private bool Revealing => _revealing && PhaseNow == Phase.Night;
     private bool StepComplete => _game?.IsStepComplete ?? _classic?.IsStepComplete ?? false;
 
     public string Code { get; }
@@ -361,6 +366,8 @@ public sealed class Room
                 _classic = null;
             }
             _seatPlayers = players.Select(p => (string?)p.Id).ToArray();
+            _revealing = _options.WaitForReady;
+            _ready.Clear();
             _round++;
             _scored = false;
             _paused = false;
@@ -378,6 +385,7 @@ public sealed class Room
             if (HostCheck(hostId) is { } error) return error;
             _game = null;
             _classic = null;
+            _revealing = false;
             _seatPlayers = [];
             _paused = false;
             _deadline = _stepMinAt = _stepOverdueAt = null;
@@ -425,6 +433,7 @@ public sealed class Room
         lock (_gate)
         {
             if (HostCheck(hostId) is { } error) return error;
+            if (Revealing) return BeginNight();   // the host starts without the stragglers
             if (PhaseNow != Phase.Night) return "It is not night.";
             if (_paused) return "The game is paused.";
             if (Now < _stepMinAt) return "Wait for the step's minimum time.";
@@ -444,12 +453,38 @@ public sealed class Room
 
     // ── Player actions ───────────────────────────────────────────────────
 
+    /// <summary>A player has seen their card. When every seat is ready, the night begins.</summary>
+    public string? Ready(string playerId)
+    {
+        lock (_gate)
+        {
+            if (!Revealing) return null;   // already under way: nothing to wait for
+            var seat = Array.IndexOf(_seatPlayers, playerId);
+            if (seat < 0) return "You're not in this game.";
+            _ready.Add(seat);
+            if (AllReady) return BeginNight();
+            return Touched();
+        }
+    }
+
+    /// <summary>Every seat is ready (seats left empty count as ready).</summary>
+    private bool AllReady => Enumerable.Range(0, _seatPlayers.Length).All(s => _ready.Contains(s) || Find(_seatPlayers[s]) is null);
+
+    private string? BeginNight()
+    {
+        _revealing = false;
+        _timedKey = "";
+        SyncTimers();
+        return Touched();
+    }
+
     /// <summary>Run a player's night or vote command for whatever seat they hold.</summary>
     public string? Act(string playerId, Func<int, PlayerCommand> make)
     {
         lock (_gate)
         {
             if (_game is null && _classic is null) return "No game is running.";
+            if (Revealing) return "Everyone is still looking at their cards.";
             if (_paused) return "The game is paused.";
             var seat = Array.IndexOf(_seatPlayers, playerId);
             if (seat < 0) return "You're not in this game.";
@@ -477,6 +512,16 @@ public sealed class Room
             }
 
             if (PhaseNow is null or Phase.Ended || _paused) return changed;
+
+            if (Revealing)
+            {
+                // Bots glance at their cards and are ready.
+                if (now - _phaseStartedAt >= _options.BotDelay)
+                    for (var seat = 0; seat < _seatPlayers.Length; seat++)
+                        if (Find(_seatPlayers[seat]) is { IsBot: true } && _ready.Add(seat)) changed = true;
+                if (AllReady) { BeginNight(); changed = true; }
+                return changed;
+            }
 
             changed |= _classic is not null ? TickClassicBots(now) : TickBots(now);
 
@@ -605,14 +650,16 @@ public sealed class Room
             YourSeat: seat,
             StartingRole: inGame ? game!.StartingRole(seat!.Value) : null,
             Step: StepNow(),
-            Prompt: inGame && !_paused ? game!.GetPrompt(seat!.Value) : null,
+            Prompt: inGame && !_paused && !Revealing ? game!.GetPrompt(seat!.Value) : null,
             Knowledge: inGame
                 ? game!.Events.Where(e => e.Visibility.Kind == VisibilityKind.Private && e.Visibility.Seats.Contains(seat!.Value)).ToList()
                 : [],
             LockedCount: game is { Phase: Phase.Voting or Phase.Ended } ? game.LockedCount : 0,
             YourVote: inGame && game!.Phase is Phase.Voting or Phase.Ended ? game.SelectedVote(seat!.Value) : null,
             YourVoteLocked: inGame && game!.IsLocked(seat!.Value),
-            Result: ResultNow());
+            Result: ResultNow(),
+            ReadyCount: ReadyCount,
+            YouAreReady: seat is { } r && _ready.Contains(r));
     }
 
     private PlayerView BuildClassicPlayerView(Member me, ClassicGame game)
@@ -651,7 +698,7 @@ public sealed class Room
             YourSeat: seat,
             StartingRole: seat is { } r ? game.StartingRole(r) : null,
             Step: StepNow(),
-            Prompt: seat is { } p && !_paused ? game.GetPrompt(p) : null,
+            Prompt: seat is { } p && !_paused && !Revealing ? game.GetPrompt(p) : null,
             Knowledge: seat is { } k
                 ? game.Events.Where(e => e.Visibility.Kind == VisibilityKind.Private && e.Visibility.Seats.Contains(k)).ToList()
                 : [],
@@ -659,8 +706,12 @@ public sealed class Room
             YourVote: seat is { } v && game.Phase is Phase.Voting or Phase.Ended ? game.SelectedVote(v) : null,
             YourVoteLocked: seat is { } l && game.IsLocked(l),
             Result: ResultNow(),
-            Classic: classic);
+            Classic: classic,
+            ReadyCount: ReadyCount,
+            YouAreReady: seat is { } rs && _ready.Contains(rs));
     }
+
+    private int ReadyCount => Revealing ? _ready.Count : 0;
 
     /// <summary>The public part of a classic game's state.</summary>
     private static ClassicInfo ClassicNow(ClassicGame game) => new(
@@ -673,17 +724,17 @@ public sealed class Room
                 Code, RoomPhaseNow, _paused, _round, Now.ToUnixTimeMilliseconds(), Summaries(), classic.Setup.Roster,
                 classic.NightPlan, CountdownNow(), classic.Setup.Players, StepNow(), classic.LockedCount,
                 classic.Phase == Phase.Voting ? classic.Living.Where(classic.IsLocked).ToList() : [],
-                ResultNow(), ClassicNow(classic));
+                ResultNow(), ClassicNow(classic), ReadyCount);
         var roster = _game?.Setup.Roster ?? CurrentRoster(_members.Count);
         return new TableView(
             Code, RoomPhaseNow, _paused, _round, Now.ToUnixTimeMilliseconds(), Summaries(), roster,
             _game?.NightPlan ?? NightOrderOf(roster), CountdownNow(), _game?.Setup.Players ?? [], StepNow(),
             _game is { Phase: Phase.Voting or Phase.Ended } ? _game.LockedCount : 0,
             _game is { Phase: Phase.Voting } ? Enumerable.Range(0, _game.PlayerCount).Where(_game.IsLocked).ToList() : [],
-            ResultNow());
+            ResultNow(), ReadyCount: ReadyCount);
     }
 
-    private RoomPhase RoomPhaseNow => PhaseNow switch
+    private RoomPhase RoomPhaseNow => Revealing ? RoomPhase.Reveal : PhaseNow switch
     {
         null => RoomPhase.Lobby,
         Phase.Night => RoomPhase.Night,
@@ -713,7 +764,8 @@ public sealed class Room
     }
 
     private StepInfo? StepNow() =>
-        _game is { Phase: Phase.Night, CurrentStepRole: { } role }
+        Revealing ? null
+        : _game is { Phase: Phase.Night, CurrentStepRole: { } role }
             ? new StepInfo(_game.StepIndex, _game.NightPlan.Count, role, _overdueAnnounced && !_game.IsStepComplete)
             : _classic is { Phase: Phase.Night } c
                 ? new StepInfo(0, 1, RoleId.Werewolf, _overdueAnnounced && !c.IsStepComplete)
@@ -769,7 +821,7 @@ public sealed class Room
     {
         if (PhaseNow is not { } phase) return;
         // A classic game goes round night, day and vote many times: its day and vote round are part of the key.
-        var key = $"{_round}:{phase}:{(phase == Phase.Night ? _game?.StepIndex ?? 0 : -1)}:{_classic?.Day}:{_classic?.VoteRound}";
+        var key = $"{_round}:{phase}:{(phase == Phase.Night ? _game?.StepIndex ?? 0 : -1)}:{_classic?.Day}:{_classic?.VoteRound}:{Revealing}";
         if (key == _timedKey) return;
         _timedKey = key;
 
@@ -779,6 +831,8 @@ public sealed class Room
         _deadline = _stepMinAt = _stepOverdueAt = null;
         switch (phase)
         {
+            case Phase.Night when Revealing:
+                break;   // no clock while everyone looks at their card
             case Phase.Night:
                 _stepMinAt = now.AddSeconds(_options.NightStepSeconds);
                 _stepOverdueAt = now.AddSeconds(_options.NightStepOverdueSeconds);

@@ -69,6 +69,15 @@ public class HubTests(WebApplicationFactory<Program> factory) : IClassFixture<We
         await ana.WaitFor(v => v.Players.Count == 3);
         Assert.Null(await ana.Connection.InvokeAsync<string?>("StartGame"));
 
+        // Everyone looks at their card first; the night starts once all three are ready.
+        foreach (var c in new[] { ana, ben, cy })
+        {
+            var reveal = await c.WaitFor(v => v.Phase == RoomPhase.Reveal);
+            Assert.NotNull(reveal.StartingRole);
+            Assert.Null(reveal.Prompt);
+            Assert.Null(await c.Connection.InvokeAsync<string?>("Ready"));
+        }
+
         foreach (var c in new[] { ana, ben, cy })
         {
             var view = await c.WaitFor(v => v.Phase == RoomPhase.Night);

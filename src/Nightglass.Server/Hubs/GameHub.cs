@@ -162,6 +162,7 @@ public sealed class GameHub(RoomManager rooms, RoomNotifier notifier, ScreenRegi
     public Task<string?> Pause() => Host((room, me) => room.Pause(me));
     public Task<string?> Unpause() => Host((room, me) => room.Resume(me));
     public Task<string?> ForceStep() => Host((room, me) => room.ForceStep(me));
+    public Task<string?> Ready() => Host((room, me) => room.Ready(me));
     public Task<string?> StartVotingNow() => Host((room, me) => room.StartVotingNow(me));
 
     public async Task<string?> Kick(string playerId)

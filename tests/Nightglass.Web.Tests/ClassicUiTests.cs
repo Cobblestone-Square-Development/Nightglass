@@ -73,23 +73,29 @@ public class ClassicUiTests
     }
 }
 
-/// <summary>A new round shows only your card, a slider to see it and Continue; the i button explains the moment.</summary>
+/// <summary>A new round shows only your card, a slider to see it and Continue, until everyone is ready; the i button explains the moment.</summary>
 public class CardFirstUiTests
 {
     [Fact]
     public void A_round_starts_with_only_the_card_and_continue()
     {
         using var t = new Table(0, Werewolf, Villager, Werewolf, Seer, Villager, Villager);
-        t.Start();
-        t.Client.Sync();
-        var cut = t.Render<Pages.RoomPage>(p => p.Add(x => x.Code, "TEST"));
+        t.Start(ready: false);
+        var cut = t.Render();
 
+        Assert.Equal(RoomPhase.Reveal, t.View.Phase);
         Assert.NotEmpty(cut.FindAll(".slider"));
         Assert.Empty(cut.FindAll(".choice"));
         Assert.Empty(cut.FindAll(".hud-title"));
 
         cut.Find("button.deal-continue").Click();
-        Assert.NotEmpty(cut.FindAll(".choice"));
+        Assert.Equal(["Ready"], t.Client.Calls);
+        Assert.Equal(RoomPhase.Reveal, t.View.Phase);           // the others haven't looked yet
+        Assert.Empty(cut.FindAll("button.deal-continue"));
+
+        foreach (var id in t.Ids.Skip(1)) Assert.Null(t.Room.Ready(id));
+        t.Client.Sync();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".choice")));
         Assert.Equal("The Werewolves wake", cut.HudTitle());
     }
 

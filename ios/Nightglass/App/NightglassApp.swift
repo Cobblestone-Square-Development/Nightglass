@@ -54,8 +54,6 @@ struct GameScreen: View {
     @State private var contentHeight: CGFloat = 200
     @State private var open = false
     @State private var sheet: TraySheet?
-    /// The round this phone last carried on from the card screen.
-    @State private var cardSeenRound = -1
 
     var body: some View {
         GeometryReader { root in
@@ -119,9 +117,18 @@ struct GameScreen: View {
             ScrollView {
                 VStack(spacing: 16) {
                     if cardFirst {
-                        // A new round starts with only your card, and a button to carry on.
+                        // A new round starts with only your card; the night begins once everyone has tapped Continue.
                         if let role = view.startingRole { RoleCard(role: role) }
-                        Button("Continue") { cardSeenRound = view.round }.buttonStyle(PrimaryButton())
+                        if view.youAreReady == true {
+                            Text("\(view.readyCount ?? 0) / \(view.seatNames.count)")
+                                .foregroundStyle(Color.textDim).frame(maxWidth: .infinity)
+                            if view.youAreHost {
+                                Button("Start now") { Task { await client.send("ForceStep") } }
+                                    .font(.footnote.weight(.semibold)).tint(Color.textDim)
+                            }
+                        } else {
+                            Button("Continue") { Task { await client.send("Ready") } }.buttonStyle(PrimaryButton())
+                        }
                     } else {
                         actions
                     }
@@ -142,17 +149,19 @@ struct GameScreen: View {
         }
         .frame(maxWidth: .infinity)
         .background {
-            UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22)
-                .fill(Color.ink1.opacity(0.82))
-                .background(.ultraThinMaterial, in: UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22))
-                .overlay(UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22).stroke(Color.line))
+            // A slightly see-through bar over the table.
+            UnevenRoundedRectangle(topLeadingRadius: 18, topTrailingRadius: 18)
+                .fill(Color.ink1.opacity(0.5))
+                .background(.ultraThinMaterial, in: UnevenRoundedRectangle(topLeadingRadius: 18, topTrailingRadius: 18))
+                .overlay(UnevenRoundedRectangle(topLeadingRadius: 18, topTrailingRadius: 18).stroke(Color.line))
                 .ignoresSafeArea(edges: .bottom)
         }
     }
 
-    /// Tap or swipe to slide the tray up or down.
+    /// Tap or swipe to slide the bar up or down; the caret says which way it goes.
     private var handle: some View {
-        Capsule().fill(Color.textFaint).frame(width: 40, height: 5)
+        Image(systemName: "chevron.up").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.textDim)
+            .rotationEffect(.degrees(open ? 180 : 0))
             .frame(maxWidth: .infinity, minHeight: 26)
             .contentShape(Rectangle())
             .onTapGesture { open.toggle() }
@@ -169,6 +178,7 @@ struct GameScreen: View {
     private var actions: some View {
         switch view.phase {
         case .lobby: LobbyView(view: view)
+        case .reveal: EmptyView()
         case .night where view.yourSeat == nil, .day where view.yourSeat == nil, .voting where view.yourSeat == nil: EmptyView()
         case .night where view.classic != nil: ClassicNightView(view: view)
         case .day where view.classic != nil: ClassicDayView(view: view)
@@ -197,10 +207,9 @@ struct GameScreen: View {
         static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
     }
 
-    /// A new round shows only your card (and Continue) until you've seen it.
+    /// A dealt game starts with only your card (RoomPhase.Reveal) until everyone has tapped Continue.
     private var cardFirst: Bool {
-        view.yourSeat != nil && view.startingRole != nil
-            && (view.phase == .night || view.phase == .day || view.phase == .voting) && cardSeenRound != view.round
+        view.phase == .reveal && view.yourSeat != nil && view.startingRole != nil
     }
 
     private var myTurn: Bool {

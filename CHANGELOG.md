@@ -31,18 +31,27 @@ that section into the next version.
 
 ### Changed
 
+- **The tray is a slightly see-through bar** with a caret to slide it up; the table is a little closer on phones and
+  computers (the TV keeps the wide view); How to play folds into one row. No more hologram over the candle, and no
+  medallions on the carpet.
+
 - **On phones the whole screen is the 3D table**, web and iOS. Only what you need right now is written over it (the
   step, the night question, the clock, who died). The tray at the bottom holds only the choice in front of you;
   slide it up for your card, then **Roles** (every role in the game and what it does) and **Settings** (host
   controls, leaving). The table frames itself in the space between.
 - **On a computer the tray sits at the side** of the table, always open; the table frames itself beside it.
 - **The i button** (top right) explains what to do right now, and why: the screens themselves stay bare.
-- **A round starts with only your card**: slide to look, then Continue.
+- **A round starts with only your card** (a new Reveal phase): slide to look, then Continue. The night begins once
+  every player has; bots are ready on their own, and the host can start without anyone who's slow.
 - **Classic: everyone gets their own question** each night, and the Werewolves get none: they only choose who dies.
   Dawn shows every question with the player named in answer, never who answered.
 - **How to play** on the home screen (web and iOS): getting started, one night, classic, and every role.
 - **Figures change into their roles**: on your own phone, your figure becomes your role's model while it's your turn
   at night (nobody else's screen shows it), and at the end everyone's figure becomes the card they finished with.
+
+### Fixed
+
+- iOS: the SignalR client compiles (a type nested in a generic function).
 
 ## [1.2.0] - 2026-12-01
 

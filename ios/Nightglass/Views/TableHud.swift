@@ -8,7 +8,9 @@ struct TableHud: View {
     let view: PlayerView
 
     var body: some View {
-        let (title, sub) = lines
+        let hud = lines
+        let title = hud.0
+        let sub = hud.1
         VStack(spacing: 6) {
             if let title {
                 Text(title)

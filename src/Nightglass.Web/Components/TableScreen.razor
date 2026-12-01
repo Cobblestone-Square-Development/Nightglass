@@ -34,6 +34,16 @@
         </div>
         break;
 
+    case RoomPhase.Reveal:
+        <div class="table-night">
+            <PlayerRing Names="View.SeatNames" Class="dim-ring">
+                <div class="night-moon"></div>
+                <h1>Check your cards</h1>
+                <p class="dim">@View.ReadyCount of @View.SeatNames.Count ready</p>
+            </PlayerRing>
+        </div>
+        break;
+
     case RoomPhase.Night:
         <div class="table-night" style="--progress:@Progress">
             <PlayerRing Names="View.SeatNames" Class="dim-ring">
@@ -138,6 +148,7 @@
     private string PhaseLabel => View.Phase switch
     {
         RoomPhase.Lobby => "Gathering",
+        RoomPhase.Reveal => "The deal",
         RoomPhase.Night => "Night",
         RoomPhase.Day => "Day",
         RoomPhase.Voting => "Vote",

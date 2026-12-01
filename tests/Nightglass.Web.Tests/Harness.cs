@@ -78,6 +78,7 @@ public sealed class RoomClient(Room room, string playerId, NavigationManager nav
             HubMethods.LockVote => room.Act(me, s => new LockVote(s)),
             HubMethods.StartVotingNow => room.StartVotingNow(me),
             HubMethods.ForceStep => room.ForceStep(me),
+            HubMethods.Ready => room.Ready(me),
             HubMethods.Suspect => room.Act(me, s => new NameSuspect(s, (int)args[0]!)),
             HubMethods.SetMode => room.SetMode(me, (GameMode)args[0]!),
             HubMethods.StartGame => room.StartGame(me),
@@ -134,19 +135,19 @@ public sealed class Table : BunitContext
             new RoomClient(Room, playerId, sp.GetRequiredService<NavigationManager>(), sp.GetRequiredService<IJSRuntime>()));
     }
 
-    public void Start()
+    /// <param name="ready">Everyone taps Continue on the card screen, so the night starts (CardFirstUiTests covers that screen).</param>
+    public void Start(bool ready = true)
     {
         Assert.Null(Room.StartGame(Host));
+        if (ready)
+            foreach (var id in Ids) Assert.Null(Room.Ready(id));
         Client.Sync();
     }
 
     public IRenderedComponent<RoomPage> Render()
     {
         Client.Sync();
-        var cut = Render<RoomPage>(p => p.Add(x => x.Code, "TEST"));
-        // A round starts with only the card: carry on past it (CardFirstUiTests covers that screen).
-        if (cut.FindAll("button.deal-continue").Count > 0) cut.Find("button.deal-continue").Click();
-        return cut;
+        return Render<RoomPage>(p => p.Add(x => x.Code, "TEST"));
     }
 
     public IRenderedComponent<TablePage> RenderTable()

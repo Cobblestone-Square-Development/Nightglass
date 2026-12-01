@@ -100,14 +100,6 @@ function rugTexture() {
     ring(395, '#1f2540');
     ring(380, '#3a1c2a');
     ring(372, '#24203a');
-    // inner medallions
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      g.fillStyle = '#6a3a2a';
-      g.beginPath(); g.arc(cx + Math.cos(a) * 300, cy + Math.sin(a) * 300, 34, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#c8893f';
-      g.beginPath(); g.arc(cx + Math.cos(a) * 300, cy + Math.sin(a) * 300, 12, 0, Math.PI * 2); g.fill();
-    }
     // fibre noise
     seed = 21;
     for (let i = 0; i < 24000; i++) {

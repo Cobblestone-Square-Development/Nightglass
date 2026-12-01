@@ -47,7 +47,9 @@ else
     @* The tray: closed, only the choice in front of you; slide it up for your card, the roles and settings. *@
     <div class="table-tray @(_open ? "open" : "")" @ref="_tray">
         <button class="tray-handle" aria-label="@(_open ? "Close" : "Your card, roles and settings")" aria-expanded="@(_open ? "true" : "false")"
-                @onclick="ToggleTray" @onpointerdown="HandleDown" @onpointerup="HandleUp"><span></span></button>
+                @onclick="ToggleTray" @onpointerdown="HandleDown" @onpointerup="HandleUp">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" /></svg>
+        </button>
 
         <div class="tray-actions">
             @if (CardFirst)
@@ -55,7 +57,18 @@ else
                 @* A new round starts with only your card, and a button to carry on. *@
                 <div class="screen deal-card">
                     <RoleReveal Role="View.StartingRole!.Value" Hint="Slide to see your card" />
-                    <button class="btn btn-primary btn-block deal-continue" @onclick="() => _cardSeenRound = View.Round">Continue</button>
+                    @if (!View.YouAreReady)
+                    {
+                        <button class="btn btn-primary btn-block deal-continue" @onclick="() => Client.Do(HubMethods.Ready)">Continue</button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-block" disabled>@View.ReadyCount / @View.SeatNames.Count</button>
+                        @if (View.YouAreHost)
+                        {
+                            <button class="btn btn-ghost btn-small" @onclick="() => Client.Do(HubMethods.ForceStep)">Start now</button>
+                        }
+                    }
                 </div>
             }
             else
@@ -151,12 +164,8 @@ else
 
     private enum Sheet { None, Roles, Settings, Info }
 
-    /// <summary>The round this phone last carried on from the card screen.</summary>
-    private int _cardSeenRound = -1;
-
-    /// <summary>A new round shows only your card (and Continue) until you've seen it.</summary>
-    private bool CardFirst => View is { YourSeat: not null, StartingRole: not null } v
-        && v.Phase is RoomPhase.Night or RoomPhase.Day or RoomPhase.Voting && _cardSeenRound != v.Round;
+    /// <summary>A dealt game starts with only your card: the night begins once everyone has tapped Continue.</summary>
+    private bool CardFirst => View is { Phase: RoomPhase.Reveal, YourSeat: not null, StartingRole: not null };
     private Sheet _sheet;
     private bool _open;
     private (int Round, RoomPhase Phase)? _trayFor;

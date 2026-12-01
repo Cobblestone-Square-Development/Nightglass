@@ -28,7 +28,7 @@ enum Team: String, Codable {
 }
 
 enum RoomPhase: String, Codable {
-    case lobby = "Lobby", night = "Night", day = "Day", voting = "Voting", results = "Results", unknown
+    case lobby = "Lobby", reveal = "Reveal", night = "Night", day = "Day", voting = "Voting", results = "Results", unknown
     init(from decoder: Decoder) throws {
         self = RoomPhase(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
     }
@@ -335,4 +335,7 @@ struct PlayerView: Decodable {
     var result: ResultInfo?
     /// Set only in a classic Werewolf game.
     var classic: ClassicInfo?
+    /// During Reveal: how many players have seen their card, and whether you have.
+    var readyCount: Int?
+    var youAreReady: Bool?
 }

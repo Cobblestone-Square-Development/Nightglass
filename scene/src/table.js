@@ -231,6 +231,8 @@ export function mountTable(canvas, opts = {}) {
   let layoutKey = '';
   let view = null;
   let you = opts.you ?? null;
+  // Closer in on a phone or computer playing the game (the TV keeps the wide view of the room).
+  const zoom = opts.zoom ?? 1;
 
   function seatAngles(n) {
     const span = Math.min(300, Math.max(0, (n - 1) * 40));
@@ -355,7 +357,7 @@ export function mountTable(canvas, opts = {}) {
       if (s.fig) scene.remove(s.fig.g);
       const m = SkeletonUtils.clone(g.scene);
       m.traverse((o) => {
-        if (/^(Plinth|TeamRing)/.test(o.name)) o.visible = false;
+        if (/^(Plinth|TeamRing|Moon)/.test(o.name)) o.visible = false;
         if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
       });
       m.updateMatrixWorld(true);
@@ -461,7 +463,7 @@ export function mountTable(canvas, opts = {}) {
       c.g.visible = ph !== 'Lobby' && !view.classic;   // classic games have no center cards
       if (out && out.finalCenterRoles[k]) c.face.material = faceFor(out.finalCenterRoles[k]);
     });
-    setHolo(ph === 'Night' && view.step && !view.paused ? view.step.role : null);
+    // No hologram over the candle: the phones say who's awake (and your own figure changes on your phone).
     if (hud) hud(view);
   }
 
@@ -597,7 +599,7 @@ export function mountTable(canvas, opts = {}) {
     const wide = Math.max(0, n - 5);
     const tall = aspect < 1;
     const yy = yaw + (dragging ? 0 : 0.05 * Math.sin(clock * 0.17));
-    const dist = (tall ? 6.2 : 5.7) + wide * (tall ? 0.5 : 0.4);
+    const dist = ((tall ? 6.2 : 5.7) + wide * (tall ? 0.5 : 0.4)) * zoom;
     const hgt = (tall ? 3.6 : 2.7) + wide * 0.22 + pitch * 5;
     camPos.set(Math.sin(yy) * dist, hgt, Math.cos(yy) * dist);
     const ck = firstFrame ? 1 : 1 - Math.exp(-real * 2.5);
