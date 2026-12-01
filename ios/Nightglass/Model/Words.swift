@@ -120,7 +120,7 @@ enum Words {
         if p.kind == .pickpocketDecide { return "Take their card, or keep yours?" }
         switch p.actingAs {
         case .mimic: return "Choose a player. You'll become their role."
-        case .werewolf where p.blind: return "Remember your fellow wolves. Tap any center card to carry on (you won't see it)."
+        case .werewolf where p.blind: return "There's more than one Werewolf: you see your fellow wolves instead of a center card. Tap any center card to carry on."
         case .werewolf: return "You're the only Werewolf. You may look at one center card."
         case .spy: return "Remember the Werewolves: they think you're one of them. Tap any center card to carry on (you won't see it)."
         case .wolfShaman: return "Remember the Werewolves and the Spy, then tap Got it."

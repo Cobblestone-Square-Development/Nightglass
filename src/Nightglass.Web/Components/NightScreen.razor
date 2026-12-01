@@ -24,12 +24,17 @@
         @* Not your turn: the bar stays empty (the line over the table says so), except for what you just saw. *@
         @if (prompt.IsDecoy)
         {
-            @if (fresh.Count > 0)
+            @if (fresh.Count > 0 || _blindTapped)
             {
                 <div class="panel stack">
                     @foreach (var line in fresh)
                     {
                         <div class="reveal-line">@line</div>
+                    }
+                    @if (_blindTapped)
+                    {
+                        @* Paired Werewolves tap a center card without seeing it: say so, so nobody waits for a card. *@
+                        <p class="blind-note dim">No center card for you: there's more than one wolf.</p>
                     }
                 </div>
             }
@@ -114,6 +119,8 @@
     private int _lastSeq = -1;
     private bool _busy;
     private bool _decoyTapped;
+    /// <summary>This step, you tapped a center card blind (paired Werewolves don't see it).</summary>
+    private bool _blindTapped;
 
     protected override void OnParametersSet()
     {
@@ -123,7 +130,7 @@
         if (key != _key)
         {
             var newStep = _key.Split(':') is var old && old.Length > 1 && old[1] != View.Step?.Index.ToString();
-            if (newStep || _key == "") _seenSeq = _lastSeq;
+            if (newStep || _key == "") { _seenSeq = _lastSeq; _blindTapped = false; }
             _key = key;
             _selected.Clear();
             _decoyTapped = false;
@@ -156,6 +163,7 @@
             return;
         }
         var targets = _selected.ToArray();
+        if (prompt.Blind) _blindTapped = true;
         await (prompt.Kind switch
         {
             PromptKind.ChoosePlayers => Send(HubMethods.ChoosePlayers, targets),

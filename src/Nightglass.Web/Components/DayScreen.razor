@@ -14,9 +14,9 @@
         <HeldResults Lines="held" OnRead="Ui.ReadResults" />
     }
 
-    @if (View.YouAreHost)
+    @if (View.YourSeat is not null)
     {
-        <button class="btn btn-block" @onclick="() => Client.Do(HubMethods.StartVotingNow)">Vote now</button>
+        <VoteNow View="View" />
     }
 </div>
 

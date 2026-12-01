@@ -1,10 +1,9 @@
-@inject GameClient Client
-
-@* Day in a classic game: the news is written over the table; the night's questions are for talking over, out loud. *@
-@if (View.YouAreHost)
+@* Day in a classic game: the news is written over the table; the night's questions are for talking over, out loud.
+   Anyone still in can ask to vote now. *@
+@if (View.YourSeat is { } me && View.Classic!.Alive.Contains(me))
 {
     <div class="screen">
-        <button class="btn btn-block" @onclick="() => Client.Do(HubMethods.StartVotingNow)">Vote now</button>
+        <VoteNow View="View" />
     </div>
 }
 

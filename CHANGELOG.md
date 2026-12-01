@@ -52,6 +52,10 @@ that section into the next version.
   night, and at the end everyone's the card they finished with. `ROLE_FIGURES` in `scene/src/table.js`.
 - **Clearer turns in one night**: when another role is awake, the line over the table says "Not your turn / Tap
   around" and the bar is empty (except for what you just saw); on your turn it says what to do.
+- **Anyone can press Vote now** by day: it shows how many are ready ("3 / 5"), and the vote starts once everyone
+  still in has pressed it. The host can still start it straight away. Bots are always ready.
+- **Paired werewolves know why there's no card**: their line says they see each other instead of a center card, and
+  after the tap the bar says "No center card for you: there's more than one wolf." (A lone wolf still sees one.)
 - **Look all the way round the table**: drag to turn the view a full 360°. The table is closer on phones only.
 
 ### Fixed

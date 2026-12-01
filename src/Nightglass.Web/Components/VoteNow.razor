@@ -1,0 +1,21 @@
+@inject GameClient Client
+
+@* By day, anyone can ask to vote now; the vote starts once everyone still in has. The host can start it straight away. *@
+@if (!View.YouAreReady)
+{
+    <button class="btn btn-block vote-now" @onclick="() => Client.Do(HubMethods.Ready)">Vote now</button>
+}
+else
+{
+    <button class="btn btn-block" disabled>Vote now · @View.ReadyCount / @Players</button>
+    @if (View.YouAreHost)
+    {
+        <button class="btn btn-ghost btn-small" @onclick="() => Client.Do(HubMethods.StartVotingNow)">Start now</button>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+
+    private int Players => View.Classic?.Alive.Count ?? View.SeatNames.Count;
+}

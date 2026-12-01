@@ -115,7 +115,7 @@ public static class Text
         {
             RoleId.Mimic => "Choose a player. You'll become their role.",
             RoleId.Spy => "Remember the Werewolves: they think you're one of them. Tap any center card to carry on (you won't see it).",
-            RoleId.Werewolf when prompt.Blind => "Remember your fellow wolves. Tap any center card to carry on (you won't see it).",
+            RoleId.Werewolf when prompt.Blind => "There's more than one Werewolf: you see your fellow wolves instead of a center card. Tap any center card to carry on.",
             RoleId.Werewolf => "You're the only Werewolf. You may look at one center card.",
             RoleId.Henchman => "Remember the Werewolves, then tap Got it.",
             RoleId.Sibling => "Remember your Sibling, then tap Got it.",

@@ -70,6 +70,8 @@ public sealed class Room
     /// <summary>The cards are dealt and everyone is looking at theirs: the night waits until every seat is ready.</summary>
     private bool _revealing;
     private readonly HashSet<int> _ready = [];
+    /// <summary>By day: the seats that pressed Vote now. The vote starts once everyone still in has.</summary>
+    private readonly HashSet<int> _voteReady = [];
     private bool Revealing => _revealing && PhaseNow == Phase.Night;
     private bool StepComplete => _game?.IsStepComplete ?? _classic?.IsStepComplete ?? false;
 
@@ -453,19 +455,36 @@ public sealed class Room
 
     // ── Player actions ───────────────────────────────────────────────────
 
-    /// <summary>A player has seen their card. When every seat is ready, the night begins.</summary>
+    /// <summary>
+    /// A player is ready: on the card screen, they've seen their card (the night begins when every seat is ready); by
+    /// day, they want to vote now (the vote begins when everyone still in does).
+    /// </summary>
     public string? Ready(string playerId)
     {
         lock (_gate)
         {
-            if (!Revealing) return null;   // already under way: nothing to wait for
             var seat = Array.IndexOf(_seatPlayers, playerId);
-            if (seat < 0) return "You're not in this game.";
-            _ready.Add(seat);
-            if (AllReady) return BeginNight();
-            return Touched();
+            if (Revealing)
+            {
+                if (seat < 0) return "You're not in this game.";
+                _ready.Add(seat);
+                return AllReady ? BeginNight() : Touched();
+            }
+            if (PhaseNow == Phase.Day && !_paused)
+            {
+                if (seat < 0) return "You're not in this game.";
+                if (_classic is { } c && !c.IsAlive(seat)) return "You're out of the game.";
+                _voteReady.Add(seat);
+                return AllVoteReady ? Run(new StartVoting()) : Touched();
+            }
+            return null;   // nothing to wait for
         }
     }
+
+    /// <summary>Everyone still in wants to vote (seats left empty count as ready).</summary>
+    private bool AllVoteReady => Enumerable.Range(0, _seatPlayers.Length)
+        .Where(s => _classic?.IsAlive(s) ?? true)
+        .All(s => _voteReady.Contains(s) || Find(_seatPlayers[s]) is null);
 
     /// <summary>Every seat is ready (seats left empty count as ready).</summary>
     private bool AllReady => Enumerable.Range(0, _seatPlayers.Length).All(s => _ready.Contains(s) || Find(_seatPlayers[s]) is null);
@@ -538,6 +557,13 @@ public sealed class Room
                 case Phase.Day when now >= _deadline:
                     Run(new StartVoting());
                     changed = true;
+                    break;
+                case Phase.Day when now - _phaseStartedAt >= _options.BotDelay:
+                    // Bots are ready to vote as soon as the humans are.
+                    for (var seat = 0; seat < _seatPlayers.Length; seat++)
+                        if (Find(_seatPlayers[seat]) is { IsBot: true } && (_classic?.IsAlive(seat) ?? true) && _voteReady.Add(seat))
+                            changed = true;
+                    if (changed && AllVoteReady) Run(new StartVoting());
                     break;
                 case Phase.Voting when now >= _deadline:
                     Run(new CloseVoting());
@@ -659,7 +685,7 @@ public sealed class Room
             YourVoteLocked: inGame && game!.IsLocked(seat!.Value),
             Result: ResultNow(),
             ReadyCount: ReadyCount,
-            YouAreReady: seat is { } r && _ready.Contains(r));
+            YouAreReady: seat is { } r && IsReady(r));
     }
 
     private PlayerView BuildClassicPlayerView(Member me, ClassicGame game)
@@ -708,10 +734,13 @@ public sealed class Room
             Result: ResultNow(),
             Classic: classic,
             ReadyCount: ReadyCount,
-            YouAreReady: seat is { } rs && _ready.Contains(rs));
+            YouAreReady: seat is { } rs && IsReady(rs));
     }
 
-    private int ReadyCount => Revealing ? _ready.Count : 0;
+    /// <summary>On the card screen: who has seen their card. By day: who wants to vote now.</summary>
+    private int ReadyCount => Revealing ? _ready.Count : PhaseNow == Phase.Day ? _voteReady.Count : 0;
+
+    private bool IsReady(int seat) => Revealing ? _ready.Contains(seat) : PhaseNow == Phase.Day && _voteReady.Contains(seat);
 
     /// <summary>The public part of a classic game's state.</summary>
     private static ClassicInfo ClassicNow(ClassicGame game) => new(
@@ -838,6 +867,7 @@ public sealed class Room
                 _stepOverdueAt = now.AddSeconds(_options.NightStepOverdueSeconds);
                 break;
             case Phase.Day:
+                _voteReady.Clear();
                 _deadline = now.AddSeconds(DaySeconds(_game?.PlayerCount ?? _classic!.Living.Count));
                 break;
             case Phase.Voting:

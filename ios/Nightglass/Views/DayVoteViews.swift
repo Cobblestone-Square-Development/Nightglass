@@ -13,9 +13,7 @@ struct DayView: View {
                 // The last night step can end the moment after you act: keep what you saw up until you've read it.
                 HeldResults(lines: held) { client.readResults() }
             }
-            if view.youAreHost {
-                Button("Vote now") { Task { await client.send("StartVotingNow") } }.buttonStyle(QuietButton())
-            }
+            if view.yourSeat != nil { VoteNow(view: view) }
         }
     }
 }
@@ -104,6 +102,27 @@ struct ResultsView: View {
         case .player: return "→ \(view.seatNames[safe: v.seat] ?? "?")"
         case .noOne: return "→ no one"
         case .abstain: return "didn't vote"
+        }
+    }
+}
+
+/// By day, anyone can ask to vote now; the vote starts once everyone still in has. The host can start it straight away.
+struct VoteNow: View {
+    @EnvironmentObject private var client: GameClient
+    let view: PlayerView
+
+    var body: some View {
+        if view.youAreReady == true {
+            VStack(spacing: 8) {
+                Text("Vote now · \(view.readyCount ?? 0) / \(view.classic?.alive.count ?? view.seatNames.count)")
+                    .foregroundStyle(Color.textDim).frame(maxWidth: .infinity, minHeight: 48)
+                if view.youAreHost {
+                    Button("Start now") { Task { await client.send("StartVotingNow") } }
+                        .font(.footnote.weight(.semibold)).tint(Color.textDim)
+                }
+            }
+        } else {
+            Button("Vote now") { Task { await client.send("Ready") } }.buttonStyle(QuietButton())
         }
     }
 }

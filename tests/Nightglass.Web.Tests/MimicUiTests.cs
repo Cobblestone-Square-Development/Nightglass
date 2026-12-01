@@ -152,6 +152,26 @@ public class DayVoteResultsUiTests
     }
 
     [Fact]
+    public void Anyone_can_ask_to_vote_now_and_it_starts_when_everyone_has()
+    {
+        using var t = new Table(1, Seer, Werewolf, Villager, Villager, Villager, Meddler);
+        t.Start();
+        t.ToDay();
+        var cut = t.Render();
+
+        cut.Press("Vote now");
+        Assert.Equal(["Ready"], t.Client.Calls);
+        Assert.Equal(RoomPhase.Day, t.View.Phase);
+        Assert.Contains("1 / 3", cut.FindAll("button").Single(b => b.HasAttribute("disabled")).TextContent);
+        Assert.False(cut.HasButton("Start now"));                    // only the host can skip the wait
+
+        Assert.Null(t.Room.Ready(t.Ids[0]));
+        Assert.Null(t.Room.Ready(t.Ids[2]));
+        t.Client.Sync();
+        Assert.Equal(RoomPhase.Voting, t.View.Phase);
+    }
+
+    [Fact]
     public void Vote_offers_everyone_but_you_plus_no_one_and_locks()
     {
         using var t = new Table(0, Seer, Werewolf, Villager, Villager, Villager, Meddler);
@@ -159,6 +179,7 @@ public class DayVoteResultsUiTests
         t.ToDay();
         var cut = t.Render();
         cut.Press("Vote now");
+        cut.Press("Start now");
 
         Assert.Equal(["P1", "P2", "No one"], cut.FindAll(".choice").Select(c => c.TextContent.Trim()));
         Assert.True(cut.Button("Lock my vote").HasAttribute("disabled"));

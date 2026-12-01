@@ -13,6 +13,8 @@ struct NightView: View {
     @State private var lastSeq = -1
     @State private var busy = false
     @State private var decoyTapped = false
+    /// This step, you tapped a center card blind (paired Werewolves don't see it).
+    @State private var blindTapped = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -26,6 +28,10 @@ struct NightView: View {
                         Text(line).font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.moon)
                             .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                             .background(Color.village.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                    }
+                    if blindTapped {
+                        // Paired Werewolves tap a center card without seeing it: say so, so nobody waits for a card.
+                        Text("No center card for you: there's more than one wolf.").foregroundStyle(Color.textDim)
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 12) { promptBody(prompt) }
@@ -123,7 +129,7 @@ struct NightView: View {
         if k != key {
             let oldStep = key.split(separator: ":").dropFirst().first.map(String.init)
             let newStep = oldStep != nil && oldStep != String(view.step?.index ?? -1)
-            if newStep || key.isEmpty { seenSeq = lastSeq }
+            if newStep || key.isEmpty { seenSeq = lastSeq; blindTapped = false }
             key = k
             selected = []
             decoyTapped = false
@@ -147,6 +153,7 @@ struct NightView: View {
             selected = []
             return
         }
+        if p.blind { blindTapped = true }
         switch p.kind {
         case .choosePlayers: await act("ChoosePlayers", AnyEncodable(selected))
         case .chooseCenter: await act("ChooseCenter", AnyEncodable(selected))

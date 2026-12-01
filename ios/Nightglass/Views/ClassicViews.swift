@@ -61,9 +61,7 @@ struct ClassicDayView: View {
     var body: some View {
         // The news is written over the table; the night's questions are for talking over, out loud.
         VStack(alignment: .leading, spacing: 14) {
-            if view.youAreHost {
-                Button("Vote now") { Task { await client.send("StartVotingNow") } }.buttonStyle(QuietButton())
-            }
+            if view.alive { VoteNow(view: view) }
         }
     }
 }

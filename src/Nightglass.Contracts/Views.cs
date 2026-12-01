@@ -91,7 +91,8 @@ public sealed record PlayerView(
     ResultInfo? Result,
     /// <summary>Set while a classic game runs or has just ended (Settings.Mode says which game the lobby will start).</summary>
     ClassicInfo? Classic = null,
-    /// <summary>During Reveal: how many players have seen their card, and whether you have.</summary>
+    /// <summary>On the card screen (Reveal): how many have seen their card, and whether you have. By day: how many
+    /// want to vote now, and whether you do.</summary>
     int ReadyCount = 0,
     bool YouAreReady = false);
 
@@ -175,7 +176,8 @@ public static class HubMethods
     public const string Pause = nameof(Pause);
     public const string Unpause = nameof(Unpause);
     public const string ForceStep = nameof(ForceStep);
-    /// <summary>I've seen my card (Reveal): the night starts once everyone has.</summary>
+    /// <summary>I'm ready: I've seen my card (Reveal: the night starts once everyone has), or, by day, I want to vote
+    /// now (the vote starts once everyone still in does).</summary>
     public const string Ready = nameof(Ready);
     public const string StartVotingNow = nameof(StartVotingNow);
 }

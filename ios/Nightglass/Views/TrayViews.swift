@@ -206,7 +206,7 @@ struct InfoSheet: View {
                 return ["Who the Werewolves killed is written over the table.",
                         "Talk about your questions from the night: who you named, and why.",
                         "Talk it over and find the Werewolves. Roles stay hidden until the end.",
-                        "The vote starts when the clock runs out, or when the host starts it."]
+                        "The vote starts when the clock runs out, or once everyone has pressed Vote now. The host can start it straight away."]
             case .voting where c.voteRound == 2:
                 return ["The vote tied. Choose between the tied players, or No one.",
                         "If it ties again, nobody is voted out today."]
@@ -235,7 +235,7 @@ struct InfoSheet: View {
         case .day:
             return ["Talk it over: claim, bluff, accuse. Cards may have moved in the night, so you might not be what you were dealt.",
                     "Your team is the card you have now. Slide the bar up to check the card you were dealt; tap ? for what you saw.",
-                    "The vote starts when the clock runs out, or when the host starts it."]
+                    "The vote starts when the clock runs out, or once everyone has pressed Vote now. The host can start it straight away."]
         case .voting:
             return ["Pick a player, or No one, and lock it. You can't change a locked vote.",
                     "When time runs out, your current choice locks.",

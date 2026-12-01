@@ -26,6 +26,7 @@ public class NightUiTests
         cut.Press("Confirm");
         Assert.Equal(["ChooseCenter"], t.Client.Calls);
         Assert.Equal(["Your fellow wolf: P2."], cut.RevealLines()); // nothing new: the tap was blind
+        Assert.Contains("No center card for you", cut.Find(".blind-note").TextContent);
         Assert.Contains("Done", cut.Eyebrow());
     }
 

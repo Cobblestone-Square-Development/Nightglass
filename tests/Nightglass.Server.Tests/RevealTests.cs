@@ -76,4 +76,41 @@ public class RevealTests
         Assert.Null(_room.ForceStep(_ids[0]));
         Assert.Equal(RoomPhase.Night, _room.ViewFor(_ids[2]).Phase);
     }
+
+    private void ToDay()
+    {
+        foreach (var id in _ids) _room.Ready(id);
+        for (var i = 0; i < 40 && _room.ViewFor(_ids[0]).Phase == RoomPhase.Night; i++)
+        {
+            Advance(9);
+            if (_room.ViewFor(_ids[0]).Phase == RoomPhase.Night) _room.ForceStep(_ids[0]);
+        }
+        Assert.Equal(RoomPhase.Day, _room.ViewFor(_ids[0]).Phase);
+    }
+
+    [Fact]
+    public void Anyone_can_press_vote_now_and_the_vote_starts_when_everyone_has()
+    {
+        ToDay();
+        Assert.Null(_room.Ready(_ids[1]));
+        Assert.Null(_room.Ready(_ids[2]));
+        Assert.Equal(2, _room.ViewFor(_ids[0]).ReadyCount);
+        Assert.True(_room.ViewFor(_ids[1]).YouAreReady);
+        Assert.False(_room.ViewFor(_ids[0]).YouAreReady);
+        Assert.Equal(RoomPhase.Day, _room.ViewFor(_ids[0]).Phase);
+
+        Assert.Null(_room.Ready(_ids[0]));
+        Assert.Equal(RoomPhase.Voting, _room.ViewFor(_ids[0]).Phase);
+        Assert.Equal(0, _room.ViewFor(_ids[0]).ReadyCount);
+    }
+
+    [Fact]
+    public void The_host_can_still_start_the_vote_straight_away()
+    {
+        ToDay();
+        Assert.Null(_room.Ready(_ids[1]));
+        Assert.Equal("Only the host can do that.", _room.StartVotingNow(_ids[1]));
+        Assert.Null(_room.StartVotingNow(_ids[0]));
+        Assert.Equal(RoomPhase.Voting, _room.ViewFor(_ids[2]).Phase);
+    }
 }
