@@ -59,7 +59,7 @@ public class MimicUiTests
         Assert.Equal([$"You copied P1. You are now {Text.WithArticle(copied)}."], cut.RevealLines());
 
         var def = Roles.Get(copied);
-        if (def.WakeOrder is null)
+        if (Roles.StepOf(copied) is not { } stepRole)
         {
             // No night action: every later step is a decoy.
             while (t.View.Phase == RoomPhase.Night)
@@ -73,7 +73,12 @@ public class MimicUiTests
             return;
         }
 
-        t.SkipTo(copied);
+        t.SkipTo(stepRole);
+        // The night moved on before the Mimic tapped anything: what they copied is still up until they've read it.
+        Assert.Contains("What you saw", cut.Eyebrow());
+        Assert.Equal([$"You copied P1. You are now {Text.WithArticle(copied)}."], cut.RevealLines());
+        cut.Press("Got it");
+
         if (def.MovesCards)
         {
             // The original goes first; the Mimic sees a decoy until then.
@@ -105,6 +110,9 @@ public class MimicUiTests
             case Werewolf: Assert.Contains("Your fellow wolves: P1 and P2.", atWake); break;
             case Henchman: Assert.Contains("The Werewolves: P2.", atWake); break;
             case Sibling: Assert.Contains("Your Sibling: P1.", atWake); break;
+            case Spy: Assert.Contains("The Werewolves: P1 and P2. They think you're one of them.", atWake); break;
+            case WolfShaman: Assert.Contains("The Werewolves: P2. There's no Spy among the players.", atWake); break;
+            case ApprenticeJester: Assert.Contains("Nobody was dealt the Jester.", atWake[0]); break;
             default: Assert.True(cut.RevealLines().Length > atWake.Length, "Acting should show a result."); break;
         }
     }

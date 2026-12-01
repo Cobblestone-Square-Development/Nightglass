@@ -5,7 +5,8 @@ Ideas that came up during design and are deliberately out of v1. See
 
 ## Gameplay & rules
 - **Configurable center card count** (fixed at 3 in v1).
-- **Wave 2 roles**: Guardian, Spy, Wolf Shaman, Matchmaker, Protector, Hermit.
+- **Dropped wave 2 ideas**, if they come back: Guardian (ward a card from looks and moves), Hermit (wins
+  alive with no votes; needs a harder condition).
 - **Wave 3 roles**: Mimic, and seating-dependent roles (neighbour swaps,
   neighbour-based teams).
 - **Themes**: alternate settings beyond the classic village (role names,

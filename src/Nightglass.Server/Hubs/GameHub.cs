@@ -148,6 +148,7 @@ public sealed class GameHub(RoomManager rooms, RoomNotifier notifier, ScreenRegi
     // ── Host ─────────────────────────────────────────────────────────────
 
     public Task<string?> SetRoster(RoleId[]? roster) => Host((room, me) => room.SetRoster(me, roster));
+    public Task<string?> SetPreset(string presetId) => Host((room, me) => room.SetPreset(me, presetId));
     public Task<string?> SetDaySeconds(int? seconds) => Host((room, me) => room.SetDaySeconds(me, seconds));
     public Task<string?> MoveSeat(string playerId, int index) => Host((room, me) => room.MoveSeat(me, playerId, index));
     public Task<string?> AddBots(int count) => Host((room, me) => room.AddBots(me, Math.Clamp(count, 1, 12)));

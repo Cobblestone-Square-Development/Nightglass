@@ -37,6 +37,8 @@ public sealed class Room
 
     private string? _hostId;
     private List<RoleId>? _customRoster;
+    /// <summary>The preset family used while there's no custom roster; it follows the player count.</summary>
+    private string _presetId = Presets.DefaultId;
     private int? _daySecondsOverride;
 
     private Game? _game;
@@ -212,6 +214,19 @@ public sealed class Room
         {
             if ((HostCheck(hostId) ?? BetweenGames()) is { } error) return error;
             _customRoster = roster?.ToList();
+            return Touched();
+        }
+    }
+
+    /// <summary>Use a preset family (Classic, Moonrise, …): the roster then follows the player count.</summary>
+    public string? SetPreset(string hostId, string presetId)
+    {
+        lock (_gate)
+        {
+            if ((HostCheck(hostId) ?? BetweenGames()) is { } error) return error;
+            if (Presets.Family(presetId) is null) return "Unknown preset.";
+            _presetId = presetId;
+            _customRoster = null;
             return Touched();
         }
     }
@@ -528,6 +543,7 @@ public sealed class Room
             Players: Summaries(),
             Roster: roster,
             RosterIsAuto: _customRoster is null,
+            PresetId: _customRoster is null ? _presetId : null,
             NightOrder: game?.NightPlan ?? NightOrderOf(roster),
             SetupIssues: game is null || game.Phase == Phase.Ended ? SetupRules.Validate(_members.Count, CurrentRoster(_members.Count)) : [],
             Settings: Settings(),
@@ -599,7 +615,8 @@ public sealed class Room
             Review.Table(_game),
             Review.NightFrames(_game),
             Enumerable.Range(0, _game.PlayerCount).Select(s => Review.WhatTheyKnew(_game, s)).ToList(),
-            _game.Events.OfType<PlayerDied>().ToList());
+            _game.Events.OfType<PlayerDied>().ToList(),
+            _game.Events.OfType<PlayerSaved>().ToList());
     }
 
     // ── Internals ────────────────────────────────────────────────────────
@@ -661,10 +678,10 @@ public sealed class Room
     private int DaySeconds(int players) => _daySecondsOverride ?? _options.DefaultDaySeconds(players);
 
     private IReadOnlyList<RoleId> CurrentRoster(int players) =>
-        _customRoster ?? Presets.ForPlayers(players)?.Roster ?? [];
+        _customRoster ?? Presets.Family(_presetId)?.For(players)?.Roster ?? [];
 
     private static IReadOnlyList<RoleId> NightOrderOf(IReadOnlyList<RoleId> roster) =>
-        roster.Distinct().Select(Roles.Get).Where(r => r.WakeOrder is not null).OrderBy(r => r.WakeOrder).Select(r => r.Id).ToList();
+        Roles.NightPlan(roster);
 
     private string? HostCheck(string playerId) => playerId == _hostId ? null : "Only the host can do that.";
 

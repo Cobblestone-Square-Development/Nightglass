@@ -1,0 +1,14 @@
+@* What your own night action revealed, kept on screen after the night has moved on until you've read it. *@
+<div class="panel stack held-results">
+    <div class="eyebrow">What you saw</div>
+    @foreach (var line in Lines)
+    {
+        <div class="reveal-line">@line</div>
+    }
+    <button class="btn btn-primary btn-block" @onclick="OnRead">Got it</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<string> Lines { get; set; } = [];
+    [Parameter] public EventCallback OnRead { get; set; }
+}

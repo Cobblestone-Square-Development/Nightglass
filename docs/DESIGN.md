@@ -60,18 +60,24 @@ dies. (Rejected alternative: "nobody dies only if *everyone* votes No one". A
 single dissenting vote would then decide the kill, e.g. the Jester votes for
 themselves and wins.)
 
-### Win conditions (wave 1)
+### Win conditions
 
 Your **team is decided by your final card**, and your **night ability by your
-starting card**.
+starting card**. Daytime abilities (Hunter, Protector) also come from your final card.
 
 - **Village** wins if at least one Werewolf dies, or if no player holds a
-  Werewolf and nobody dies.
-- **Wolves** (Werewolf, Henchman) win if a player holds a Werewolf and no
-  Werewolf dies. If no player holds a Werewolf, the Henchman wins if someone
-  other than the Henchman dies.
+  Werewolf and nobody dies. (The Spy is Village; killing it is not killing a wolf.)
+- **Wolves** (Werewolf, plus the helpers Henchman and Wolf Shaman) win if a player holds a Werewolf and no
+  Werewolf dies. A helper dying is not a Werewolf dying. If no player holds a Werewolf, the helpers win if
+  someone not on the wolf team dies.
 - **Jester** wins only if they die. A Jester dying does *not* stop the wolves:
   they still win as long as no Werewolf dies (house rule).
+- **Apprentice Jester** wins if a player holding the Jester dies. If no player holds the Jester, the
+  Apprentice is the Jester and wins if they die.
+
+**Deaths** (wave 2): the vote kills everyone tied for most; then chains run until nothing changes: a dead
+Hunter's vote target dies, and whoever holds a card bound (Matchmaker) to a dead player's card dies. A Protector's vote target
+can't die from any of these; the save is announced at dawn.
 
 These rules will live in one place in the engine (`WinResolver`) with a test
 for every combination listed here.
@@ -107,16 +113,22 @@ hidden ally for the wolves (Henchman), a day-phase death chain (Hunter),
 a solo goal (Jester), and the Mimic, which forces the engine to separate
 "which role am I acting as" from "which card do I hold" from day one.
 
-### Wave 2 — first expansion
+### Wave 2 — first expansion (built)
+
+Agreed 2026-11-30. Wake order with wave 2: Mimic → Werewolves (+ Spy) → Wolf Shaman → Henchman →
+Apprentice Jester → Siblings → Matchmaker → Seer → Gravedigger → Pickpocket → Meddler → Sleepwalker →
+Night Watch.
 
 | Role | Team | Ability | Engine feature it adds |
 |---|---|---|---|
-| **Guardian** | Village | Wakes first. Wards one player's card: it can't be moved or looked at tonight. | Locks/immunity on cards |
-| **Spy** | Village | Wakes *with* the wolves and looks like a wolf to them, but is Village. | Misleading information |
-| **Wolf Shaman** | Wolves | After the wolf step, look at one player's card. | Per-team follow-up steps |
-| **Matchmaker** | Village | Bind two players: if one dies, so does the other. | Death links → chains |
-| **Protector** | Village | No night action. The player you vote for can't die. | Vote modifiers |
-| **Hermit** | Solo | Wins if they survive *and* nobody voted for them. | Vote-dependent solo win |
+| **Spy** | Village | Wakes *in* the Werewolf step and sees the wolves; they (and the Henchman) see the Spy as a Werewolf. A Werewolf with only the Spy beside it isn't alone, so gets no center peek. A Spy who wakes with nobody learns no Werewolves are among the players. | Roles that act in another role's step; misleading information |
+| **Wolf Shaman** | Wolves (helper) | Own step after the wolves: sees who woke as Werewolves with the Spy picked out. Nobody learns who it is. Wins like the Henchman. | Counter-information |
+| **Apprentice Jester** | Solo | Sees who was dealt the Jester (incl. a Mimic-Jester); they don't see it. Wins if the Jester wins; with no Jester among players, is the Jester. | Solo win tied to another role |
+| **Matchmaker** | Village | Binds the cards of any two players, its own included. Only the Matchmaker knows. At dawn, if one bound card's holder dies, so does the other's. The bond travels with the cards through later swaps (like every dawn effect, it follows the final cards). The replay draws a thread between bound cards. | Death links → chains |
+| **Protector** | Village | No night action. The player you vote for can't die (vote, Hunter or bond). | Vote modifiers |
+
+Considered and dropped: **Guardian** (wards a card from being looked at or moved; too invasive for every
+action) and **Hermit** (wins if alive with no votes; too easy at larger tables).
 
 ### Wave 3 — complex and seating-dependent
 
@@ -126,11 +138,18 @@ a solo goal (Jester), and the Mimic, which forces the engine to separate
 
 ### Setup help
 
-- Built-in **presets** per player count (e.g. "Classic 5", "Chaos 8").
+- Built-in **presets**, each a family with a roster for every player count (3–12). The host picks one with
+  the lobby tabs **Classic · Moonrise · Witching Hour · Custom**; a preset follows the player count as people
+  join and leave, and Custom starts from whatever is selected.
+  - **Classic** (default): the standard game, mostly wave 1.
+  - **Moonrise**: no plain Villagers; adds the Spy (7+), Protector (9+) and Matchmaker (11+).
+  - **Witching Hour**: a Spy in every game, both Jesters from 5, the Wolf Shaman (6+) and Matchmaker (7+),
+    and little information until large tables (the Seer only joins at 11).
+  Every preset roster passes validation with no warnings (a test enforces it).
 - Live validation: role count must equal players + 3. Warn about setups that
   give no possible wolves, more than half wolves, Siblings without their pair,
   etc.
-- The host's last roster is remembered in their browser.
+- The room keeps the host's preset or custom roster between rounds (not across server restarts).
 
 ---
 
@@ -331,4 +350,6 @@ Dockerfile
 4. ✅ **Table screen** _(built: `/table/{code}`: join QR served by the server at `/qr/{code}.svg`, seats ring, night step + sinking moon, day timer + roster + night order, live lock-in ticks without revealing votes, dawn reveal in beats: votes → tally → deaths incl. Hunter chain → verdict → final cards, with Skip; forwarded headers so QR links use the public https host behind a tunnel. **TVs**: `/tv` shows a 4-digit pairing code; the host enters it in the lobby ("Show on a TV") and the TV then follows whichever room that phone hosts, across reloads. No accounts: the phone holds a secret owner key, the TV stores only its hash; "Unpair all TVs" rotates the key. Table screens keep the display awake (Wake Lock), hide cursor/controls when idle, offer Fullscreen (or F), and the app is installable to the home screen; a device used as a TV opens straight to `/tv`.)_ + vote reveal and death-chain animations.
 5. ✅ **Review** _(built: results have three tabs. **Summary** (verdict, everyone's cards start → final, votes, center, your night, session scores) with **Share results as an image**: drawn on a canvas in the browser, nothing uploaded, handed to the share sheet or downloaded. **Replay**: the deal, every night action as a one-line on-screen caption (no audio) from everyone's point of view ("P0 (Mimic, as Seer) looked at P3's card: Werewolf."), then dawn; cards slide when swapped and glow when looked at; step, play/pause, tap the board to advance. **Who knew what**: pick any player and see exactly what their phone showed. The TV offers **Replay the night** (auto-play, TV-sized) once the dawn reveal finishes.)_
 6. ✅ **Polish** _(built: Docker image (multi-stage, non-root, ~80 MB RAM at runtime) + `docker-compose.yml` with a Cloudflare Tunnel to your own domain; `docs/DEPLOY.md` and a README. Verified by building the image and playing full games, the review and TV pairing against the container. Fixed a production-only bug: the published `index.html` kept its unfilled build placeholders, so the page never started; it now loads the plain `blazor.webassembly.js`. Security headers incl. a CSP (Blazor needs `'wasm-unsafe-eval'`). Optional `Site:PublicUrl` for the join QR. Small-phone (iPhone SE) pass: result tabs no longer wrap; on phones with 7+ players the replay shows role icons with a key instead of cramped names. Setup presets and validation were already in place from milestone 1.)_
-7. **Wave 2 roles**, then **wave 3**.
+7. ✅ **Wave 2 roles** _(built: Spy, Wolf Shaman, Apprentice Jester, Matchmaker, Protector, with rules
+   panels, icons, 3D models, replay captions, and the dawn reveal showing bond deaths and Protector saves)_.
+8. **Wave 3**.

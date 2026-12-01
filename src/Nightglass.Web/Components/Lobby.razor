@@ -86,16 +86,26 @@
 
         @if (View.YouAreHost)
         {
-            <div class="tabs">
-                <button class="@(View.RosterIsAuto ? "active" : "")" @onclick="UseAuto">Recommended</button>
-                <button class="@(!View.RosterIsAuto ? "active" : "")" @onclick="UseCustom">Custom</button>
+            <div class="tabs preset-tabs" role="tablist" aria-label="Roster">
+                @foreach (var family in Presets.Families)
+                {
+                    var id = family.Id;
+                    <button role="tab" aria-selected="@(View.PresetId == id ? "true" : "false")"
+                            class="@(View.PresetId == id ? "active" : "")" @onclick="() => UsePreset(id)">@family.Name</button>
+                }
+                <button role="tab" aria-selected="@(View.PresetId is null ? "true" : "false")"
+                        class="@(View.PresetId is null ? "active" : "")" @onclick="UseCustom">Custom</button>
             </div>
+        }
+        @if (View.PresetId is { } presetId && Presets.Family(presetId) is { } preset)
+        {
+            <p class="preset-blurb dim small"><strong>@preset.Name.</strong> @preset.Description</p>
         }
 
         @if (View.YouAreHost && !View.RosterIsAuto)
         {
             <div class="stack" style="gap:6px">
-                @foreach (var def in Roles.All)
+                @foreach (var def in Roles.All.OrderBy(r => Roles.SortKey(r.Id)).ThenBy(r => r.Id))
                 {
                     var count = View.Roster.Count(r => r == def.Id);
                     <div class="row @Text.TeamClass(def.Team)">
@@ -202,9 +212,10 @@
         _menuFor = null;
     }
 
-    private Task UseAuto() => Client.Do(HubMethods.SetRoster, new object?[] { null });
+    private Task UsePreset(string id) => Client.Do(HubMethods.SetPreset, id);
 
-    private Task UseCustom() => Client.Do(HubMethods.SetRoster, View.Roster.ToArray());
+    /// <summary>Custom starts from whatever is selected now.</summary>
+    private Task UseCustom() => View.PresetId is null ? Task.CompletedTask : Client.Do(HubMethods.SetRoster, View.Roster.ToArray());
 
     private Task Change(RoleId role, int delta)
     {

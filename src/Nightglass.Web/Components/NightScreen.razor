@@ -1,4 +1,5 @@
 @inject GameClient Client
+@inject UiState Ui
 
 @{
     var step = View.Step;
@@ -7,6 +8,7 @@
     var names = View.SeatNames;
     var fresh = View.Knowledge.Where(e => e.Sequence > _seenSeq && e is not RoleDealt)
         .Select(e => Text.Describe(e, names, me)).OfType<string>().ToList();
+    var held = HeldLines();
 }
 
 <div class="screen">
@@ -24,7 +26,11 @@
         }
     </div>
 
-    @if (View.Paused || prompt is null)
+    @if (held.Count > 0)
+    {
+        <HeldResults Lines="held" OnRead="Ui.ReadResults" />
+    }
+    else if (View.Paused || prompt is null)
     {
         <p class="center dim">The night holds its breath…</p>
     }
@@ -149,7 +155,14 @@
             _decoyTapped = false;
         }
         _lastSeq = maxSeq;
+        if (View.Step is { } step) Ui.Saw(View.Round, step.Index, maxSeq);
     }
+
+    /// <summary>What your action revealed in an earlier step, if the night moved on before you tapped "Got it".</summary>
+    private List<string> HeldLines() =>
+        Ui.Unread is { } u && u.Round == View.Round && u.StepIndex != View.Step?.Index
+            ? View.Knowledge.Where(u.Has).Select(e => Text.Describe(e, View.SeatNames, View.YourSeat)).OfType<string>().ToList()
+            : [];
 
     private void Toggle(int value, int max)
     {
@@ -185,6 +198,7 @@
             return;
         }
         _busy = true;
+        if (View.Step is { } step) Ui.Acted(View.Round, step.Index, _lastSeq);
         await Client.Do(method, args);
         _busy = false;
     }

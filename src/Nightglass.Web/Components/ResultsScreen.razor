@@ -15,7 +15,7 @@
             <div class="eyebrow">Dawn · round @View.Round</div>
             <h1>@(me is null ? "Game over" : won ? "You won" : "You lost")</h1>
             <p class="dim">
-                @Text.Winners(outcome.WinningTeams)
+                @Text.Winners(outcome)
             </p>
             <p>
                 @if (deaths.Count == 0)
@@ -27,6 +27,10 @@
                     <span>@Text.List(deaths.Select(d => d.Name)) died.</span>
                 }
             </p>
+            @foreach (var fate in Text.Fates(result.Deaths, result.Saves).Where(f => f is not PlayerDied { Cause: DeathCause.Vote }))
+            {
+                <p class="small dim fate">@Text.Fate(fate, names).</p>
+            }
         </div>
 
         <div class="tabs" role="tablist">

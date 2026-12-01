@@ -10,6 +10,7 @@ public class SimulationTests
     [
         Mimic, Werewolf, Werewolf, Henchman, Sibling, Sibling, Seer, Gravedigger, Pickpocket, Meddler,
         Sleepwalker, NightWatch, Hunter, Jester, Villager, Villager, Villager,
+        Spy, WolfShaman, ApprenticeJester, Matchmaker, Protector,
     ];
 
     /// <summary>A random valid setup: random player count, random subset of the role pool.</summary>
@@ -58,6 +59,10 @@ public class SimulationTests
         var expected = WinResolver.Resolve(o.FinalPlayerRoles, o.FinalCenterRoles, o.Dead);
         Assert.Equal(expected.Winners, o.Winners);
         Assert.Equal(o.Dead.Order(), game.Events.OfType<PlayerDied>().Select(d => d.Seat).Order());
+        // A saved player never dies, and nobody is saved twice.
+        var saved = game.Events.OfType<PlayerSaved>().Select(e => e.Seat).ToList();
+        Assert.Empty(saved.Intersect(o.Dead));
+        Assert.Equal(saved.Count, saved.Distinct().Count());
         Assert.Equal(o.Dead.Count, o.Dead.Distinct().Count());
     }
 

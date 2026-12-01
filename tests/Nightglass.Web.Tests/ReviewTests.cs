@@ -12,7 +12,7 @@ public class ReviewTests
     private static ResultInfo ResultOf(Game game) => new(
         game.Outcome!, Review.Table(game), Review.NightFrames(game),
         Enumerable.Range(0, game.PlayerCount).Select(s => Review.WhatTheyKnew(game, s)).ToList(),
-        game.Events.OfType<PlayerDied>().ToList());
+        game.Events.OfType<PlayerDied>().ToList(), game.Events.OfType<PlayerSaved>().ToList());
 
     /// <summary>P0 Seer, P1 Werewolf, P2 Meddler, P3 Villager. Seer looks at P1; Meddler swaps P1 and P3.</summary>
     private static (Table T, ResultInfo Result) SeerAndMeddlerGame()

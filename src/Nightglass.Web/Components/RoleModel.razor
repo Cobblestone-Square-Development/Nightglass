@@ -1,0 +1,55 @@
+@* The role's animated 3D model (wwwroot/js/rolemodels.js), with its line icon showing until the model is drawn,
+   or instead of it when the role has no model, WebGL isn't available or the model can't load. Size it with CSS. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<span class="role-model @Class" @ref="_host">
+    <RoleIcon Role="Role" />
+    @if (RoleModels.Has(Role))
+    {
+        <canvas class="role-model-canvas" aria-hidden="true"></canvas>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public RoleId Role { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    private ElementReference _host;
+    private IJSObjectReference? _module;
+    private RoleId? _shown;
+    private bool _disposed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_shown == Role) return;
+        _shown = Role;
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/rolemodels.js");
+            if (_module is null || _disposed) return;
+            if (RoleModels.Has(Role))
+                await _module.InvokeVoidAsync("mount", _host, RoleModels.Path(Role));
+            else
+                await _module.InvokeVoidAsync("unmount", _host);
+        }
+        catch (JSException)
+        {
+            // The icon stays. A model is decoration; never let it break the screen.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        if (_module is null) return;
+        try
+        {
+            await _module.InvokeVoidAsync("unmount", _host);
+            await _module.DisposeAsync();
+        }
+        catch (Exception e) when (e is JSDisconnectedException or JSException or ObjectDisposedException)
+        {
+        }
+    }
+}

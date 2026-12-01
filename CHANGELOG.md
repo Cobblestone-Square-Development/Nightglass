@@ -9,6 +9,26 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Added
+
+- **Animated 3D role models** for every role, on the TV's final cards and in the role panels. They hold still if your device asks for reduced motion, and the role's icon shows instead
+  where 3D isn't available. The models are built in Blender from scripts in `art/`.
+- **Five new roles (wave 2):** the **Spy** (Village) wakes with the Werewolves, who take it for one of their own;
+  the **Wolf Shaman** (wolf team) sees the Werewolves with the Spy picked out; the **Apprentice Jester** knows the
+  Jester and wins when they do; the **Matchmaker** (Village) secretly binds two players' cards, so if one card's holder
+  dies so does the other's (the bond moves with the cards); and whoever the **Protector** (Village) votes for can't die. The dawn reveal and results show who died
+  through a bond and who the Protector saved.
+- **Roster presets:** besides **Classic**, the host can pick **Moonrise** (every card does something, with the
+  Spy, Protector and Matchmaker) or **Witching Hour** (the most chaotic: a Spy every game, both Jesters, and
+  cards on the move), or build a **Custom** roster. Presets adjust to the number of players.
+
+### Fixed
+
+- **Night results no longer vanish:** what your own night action shows you (the Seer's look, a center card, a
+  swap, what the Mimic copied…) stays on your phone until you tap **Got it**, even if the night has already moved
+  on to the next step or day has broken. Before, acting near the end of a step could flash the result for a split
+  second.
+
 ## [1.1.0] - 2026-11-30
 
 ### Changed
