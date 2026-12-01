@@ -1,20 +1,17 @@
-@* The instructions, written over the 3D table: where we are, what to do right now, and the clock. The controls sit in
-   the tray at the bottom. The big title is the same on every phone; only the small line under it is personal. *@
+@inject UiState Ui
+
+@* Written over the 3D table: only what you need right now. The big title is the same on every phone. *@
 @{
-    var (eyebrow, title, sub) = Lines();
-    var clock = View.Phase is RoomPhase.Day or RoomPhase.Voting;
+    var (title, sub) = Lines();
+    var clock = View.Phase is RoomPhase.Day or RoomPhase.Voting && !View.Paused;
 }
 
 <div class="table-hud-inner" aria-live="polite">
-    @if (eyebrow is not null)
-    {
-        <div class="eyebrow">@eyebrow</div>
-    }
     @if (title is not null)
     {
         <h1 class="hud-title @(View.Phase == RoomPhase.Lobby ? "hud-code" : "")">@title</h1>
     }
-    @if (View.Phase == RoomPhase.Night && View.Classic is null && View.Step is { } step)
+    @if (View.Phase == RoomPhase.Night && View.Classic is null && View.Step is { } step && !View.Paused)
     {
         <div class="steps" aria-hidden="true">
             @for (var i = 0; i < step.Count; i++)
@@ -36,60 +33,46 @@
 @code {
     [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
 
-    private (string? Eyebrow, string? Title, string? Sub) Lines()
+    private (string? Title, string? Sub) Lines()
     {
         var names = View.SeatNames;
         var me = View.YourSeat;
-        if (View.Phase != RoomPhase.Lobby && View.Phase != RoomPhase.Results && me is null)
-            return ("Watching", "A game is under way", "You'll be dealt in next round.");
-        if (View.Paused && View.Phase != RoomPhase.Lobby)
-            return ("Paused", "The host paused the game", null);
+        if (View.Phase == RoomPhase.Lobby) return (View.RoomCode, null);
+        if (View.Phase != RoomPhase.Results && me is null) return ("Next round", null);
+        if (View.Paused) return ("Paused", null);
 
         if (View.Classic is { } c)
         {
-            var alive = me is { } m && c.Alive.Contains(m);
-            var outNote = alive ? null : "You're out. Watch quietly: no hints, no faces.";
+            var outNote = me is { } m && c.Alive.Contains(m) ? null : "You're out";
             var dawn = c.Dawns.LastOrDefault();
             return View.Phase switch
             {
-                RoomPhase.Night => ($"Night {c.Day} · the Werewolves hunt", c.Question,
-                    outNote ?? "Everyone answers in secret. At dawn the village sees the count, never who said what."),
-                RoomPhase.Day => ($"Day {c.Day} · talk it out",
-                    null,
-                    outNote ?? (dawn is null ? null : dawn.Killed is { } k ? $"{names[k]} was killed in the night." : "Nobody died in the night.")),
-                RoomPhase.Voting when c.VoteRound == 2 => ("Revote", $"{Text.List(c.Candidates.Select(s => names[s]))}: one of them?",
-                    outNote ?? "If it ties again, nobody is voted out today."),
-                RoomPhase.Voting => ($"Vote · day {c.Day}", "Who do you vote out?", outNote ?? "A tie goes to a revote between the tied."),
-                RoomPhase.Results when View.Result is { } r => ($"The end · day {c.Day}", Verdict(r.Outcome), Text.Winners(r.Outcome)),
-                _ => (null, null, null),
+                RoomPhase.Night => (c.Question, outNote),
+                RoomPhase.Day => (null, dawn is null ? null : dawn.Killed is { } k ? $"{names[k]} was killed" : "Nobody died"),
+                RoomPhase.Voting => (c.VoteRound == 2 ? "Revote" : "Vote", outNote),
+                RoomPhase.Results when View.Result is { } r => (Verdict(r.Outcome), Text.Winners(r.Outcome)),
+                _ => (null, null),
             };
         }
 
         switch (View.Phase)
         {
-            case RoomPhase.Lobby:
-                var n = View.Players.Count;
-                var host = View.Players.FirstOrDefault(p => p.IsHost)?.Name ?? "the host";
-                return ("Room code", View.RoomCode,
-                    $"{n} {(n == 1 ? "player" : "players")} at the table · " + (View.YouAreHost ? "deal when everyone's in" : $"waiting for {host} to deal"));
             case RoomPhase.Night when View.Step is { } step:
-                var prompt = View.Prompt;
-                string? line = prompt switch
+                var acted = Ui.Unread is { } u && u.Round == View.Round && u.StepIndex == step.Index;
+                string? line = View.Prompt switch
                 {
-                    null => "The night holds its breath…",
-                    { IsDecoy: true } => "Not your turn. Tap along anyway, so nobody can tell who's awake.",
-                    { ActingAs: { } acting } when acting != View.StartingRole => $"You wake as {Text.WithArticle(acting)} (Mimic). {Text.Instruction(prompt)}",
-                    _ => Text.Instruction(prompt),
+                    null => null,
+                    { IsDecoy: true } => acted ? "Done. Tap along." : "Tap along.",
+                    { ActingAs: { } acting } p when acting != View.StartingRole => $"You wake as {Text.WithArticle(acting)} (Mimic). {Text.Instruction(p)}",
+                    var p => Text.Instruction(p),
                 };
-                return ($"Night · {step.Index + 1} of {step.Count}", Text.StepTitle(step.Role), line);
-            case RoomPhase.Day:
-                return ("Day · talk it out", null, $"Then a {View.Settings.VoteSeconds}-second vote. Choose wisely.");
+                return (Text.StepTitle(step.Role), line);
             case RoomPhase.Voting:
-                return ("Vote", "Who do you kill?", "When time runs out, your current choice locks.");
+                return ("Vote", null);
             case RoomPhase.Results when View.Result is { } result:
-                return ($"Dawn · round {View.Round}", Verdict(result.Outcome), Text.Winners(result.Outcome));
+                return (Verdict(result.Outcome), Text.Winners(result.Outcome));
             default:
-                return (null, null, null);
+                return (null, null);
         }
     }
 

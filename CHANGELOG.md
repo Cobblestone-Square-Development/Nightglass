@@ -31,9 +31,12 @@ that section into the next version.
 
 ### Changed
 
-- **On phones the whole screen is the 3D table**, web and iOS: what to do right now (the step, the night question,
-  the clock, the news) is written over the table, and your controls sit in a tray that stays at the bottom. The
-  table frames itself in the space between.
+- **On phones the whole screen is the 3D table**, web and iOS. Only what you need right now is written over it (the
+  step, the night question, the clock, who died). The tray at the bottom holds only the choice in front of you;
+  slide it up for your card, then **Roles** (every role in the game and what it does) and **Settings** (host
+  controls, leaving). The table frames itself in the space between.
+- **Figures change into their roles**: on your own phone, your figure becomes your role's model while it's your turn
+  at night (nobody else's screen shows it), and at the end everyone's figure becomes the card they finished with.
 
 ## [1.2.0] - 2026-12-01
 

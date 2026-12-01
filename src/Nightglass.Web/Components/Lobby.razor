@@ -2,9 +2,27 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
+@if (!Details)
+{
+    @* Closed tray: invite and deal. Everything else is in the tray's upper part. *@
+    <div class="screen">
+        @foreach (var issue in View.SetupIssues.Where(i => i.Severity == IssueSeverity.Error))
+        {
+            <div class="banner error">@issue.Message</div>
+        }
+        <div class="lobby-actions">
+            <button class="btn" @onclick="Share">@(_shared ? "Link copied" : "Invite")</button>
+            @if (View.YouAreHost)
+            {
+                <button class="btn btn-primary" disabled="@HasErrors" @onclick="() => Client.Do(HubMethods.StartGame)">Deal</button>
+            }
+        </div>
+    </div>
+}
+else
+{
 <div class="screen">
     <div class="room-code">
-        <button class="btn btn-ghost btn-small" @onclick="Share">@(_shared ? "Link copied" : "Share invite link")</button>
         @if (View.YouAreHost)
         {
             <details class="tv-pair">
@@ -35,7 +53,7 @@
     <section class="stack">
         <div class="row">
             <h3>Players</h3>
-            <span class="faint small">@View.Players.Count · seated in this order</span>
+            <span class="faint small">@View.Players.Count</span>
         </div>
         <ul class="players">
             @for (var i = 0; i < View.Players.Count; i++)
@@ -87,11 +105,6 @@
                         @onclick="() => UseMode(GameMode.Classic)">Classic</button>
             </div>
         }
-        <p class="dim small">
-            @(Classic
-                ? "Classic Werewolf: Werewolves and Villagers over many nights and days. Each night the wolves kill and everyone names a suspect; each day the village votes someone out. Roles stay hidden until the end."
-                : "One night, one vote: special roles wake in turn, cards move, and one vote at dawn decides it.")
-        </p>
     </section>
 
     @if (Classic)
@@ -110,7 +123,7 @@
         <section class="stack">
             <div class="row">
                 <h3>Roles</h3>
-                <span class="faint small">@View.Roster.Count of @(View.Players.Count + SetupRules.CenterCards) · players + 3 in the center</span>
+                <span class="faint small">@View.Roster.Count / @(View.Players.Count + SetupRules.CenterCards)</span>
             </div>
 
             @if (View.YouAreHost)
@@ -179,34 +192,18 @@
         }
         else
         {
-            <p class="dim">@Text.Clock(View.Settings.DaySeconds * 1000L) of discussion, then a @View.Settings.VoteSeconds-second vote.</p>
+            <p class="dim">@Text.Clock(View.Settings.DaySeconds * 1000L)</p>
         }
     </section>
 
-    <div class="screen-bottom">
-        @if (View.YouAreHost)
-        {
-            <button class="btn btn-primary btn-block" disabled="@HasErrors"
-                    @onclick="() => Client.Do(HubMethods.StartGame)">
-                @(View.Round == 0 ? "Deal the cards" : "Deal again")
-            </button>
-        }
-        else
-        {
-            <p class="center dim">Waiting for @(View.Players.FirstOrDefault(p => p.IsHost)?.Name ?? "the host") to deal…</p>
-        }
-        <div class="row-buttons">
-            <button class="btn btn-ghost btn-small" @onclick="Leave">Leave room</button>
-            @if (View.YouAreHost)
-            {
-                <CloseRoom Small />
-            }
-        </div>
-    </div>
 </div>
+}
 
 @code {
     [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+
+    /// <summary>The tray's upper part (players, game, roles, day length) rather than the closed tray's actions.</summary>
+    [Parameter] public bool Details { get; set; }
 
     private string? _menuFor;
     private bool _shared;
@@ -267,9 +264,4 @@
         _shared = await JS.InvokeAsync<bool>("nightglass.share", Nav.ToAbsoluteUri($"/join/{View.RoomCode}").ToString(), "Join my Nightglass game");
     }
 
-    private async Task Leave()
-    {
-        await Client.Leave();
-        Nav.NavigateTo("/");
-    }
 }

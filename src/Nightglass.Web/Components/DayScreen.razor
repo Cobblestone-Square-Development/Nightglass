@@ -14,37 +14,9 @@
         <HeldResults Lines="held" OnRead="Ui.ReadResults" />
     }
 
-    @if (View.StartingRole is { } role)
-    {
-        <RoleReveal Role="role" Hint="Slide to see your night">
-            <div class="panel">
-                <div class="eyebrow" style="margin-bottom:8px">Your night</div>
-                <ul class="knowledge">
-                    @foreach (var line in View.Knowledge.Select(e => Text.Describe(e, View.SeatNames, View.YourSeat)).OfType<string>())
-                    {
-                        <li class="fresh">@line</li>
-                    }
-                </ul>
-                <p class="faint small" style="margin-top:10px">This is the card you were dealt. It may have moved since.</p>
-            </div>
-        </RoleReveal>
-    }
-
-    <section class="stack">
-        <h3>In this game</h3>
-        <RosterChips Roster="View.Roster" />
-    </section>
-
-    <section class="stack">
-        <h3>Night order</h3>
-        <NightOrderStrip Order="View.NightOrder" />
-    </section>
-
     @if (View.YouAreHost)
     {
-        <div class="screen-bottom">
-            <button class="btn btn-block" @onclick="() => Client.Do(HubMethods.StartVotingNow)">Everyone's ready: vote now</button>
-        </div>
+        <button class="btn btn-block" @onclick="() => Client.Do(HubMethods.StartVotingNow)">Vote now</button>
     }
 </div>
 

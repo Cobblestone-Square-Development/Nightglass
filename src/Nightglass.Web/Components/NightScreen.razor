@@ -23,11 +23,6 @@
     {
         <div class="panel stack">
             @* What to do is written over the table; the tray holds the choices. *@
-            @if (prompt.IsDecoy && fresh.Count > 0)
-            {
-                <div class="eyebrow">You're done for this step</div>
-                <p class="dim">Keep tapping along so nobody can tell.</p>
-            }
 
             @foreach (var line in fresh)
             {
@@ -90,18 +85,9 @@
 
     @if (View.YouAreHost && step is { Overdue: true })
     {
-        <div class="banner warn stack">
-            <span>Someone hasn't finished this step. Their phone may have locked.</span>
-            <button class="btn btn-small" @onclick="() => Client.Do(HubMethods.ForceStep)">Skip their turn</button>
-        </div>
+        <button class="btn btn-block" @onclick="() => Client.Do(HubMethods.ForceStep)">Skip their turn</button>
     }
 
-    @if (View.StartingRole is { } role)
-    {
-        <div class="screen-bottom">
-            <RoleReveal Role="role" Hint="Slide to check your card" />
-        </div>
-    }
 </div>
 
 @code {

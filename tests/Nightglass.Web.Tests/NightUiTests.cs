@@ -26,7 +26,7 @@ public class NightUiTests
         cut.Press("Confirm");
         Assert.Equal(["ChooseCenter"], t.Client.Calls);
         Assert.Equal(["Your fellow wolf: P2."], cut.RevealLines()); // nothing new: the tap was blind
-        Assert.Contains("done", cut.Eyebrow());
+        Assert.Contains("Done", cut.Eyebrow());
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public class NightUiTests
         t.Start();
         var cut = t.Render();
 
-        Assert.Contains("Not your turn", cut.Eyebrow());
+        Assert.Contains("Tap along", cut.Eyebrow());
         Assert.Equal(["1", "2", "3"], cut.Choices());
         Assert.Empty(cut.RevealLines());
         cut.Choose("1");
@@ -70,7 +70,7 @@ public class NightUiTests
         Assert.Equal(["The Werewolves: P0 and P2."], cut.RevealLines());
         cut.Press("Got it");
         Assert.Equal(["Acknowledge"], t.Client.Calls);
-        Assert.Contains("done", cut.Eyebrow());
+        Assert.Contains("Done", cut.Eyebrow());
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public class NightUiTests
         using var t = new Table(0, Seer, Werewolf, Villager, Villager, Villager, Meddler);
         t.Start();
         var cut = t.Render();
-        Assert.Equal("Night · 1 of 3", cut.Find(".table-hud .eyebrow").TextContent.Trim());
+        Assert.Equal(3, cut.FindAll(".table-hud .steps span").Count);
         Assert.Equal("The Werewolves wake", cut.HudTitle());
         Assert.Equal(3, cut.FindAll(".steps span").Count);
     }
@@ -229,7 +229,7 @@ public class NightUiTests
 
         cut.Press("Got it");
         Assert.Empty(cut.RevealLines());
-        Assert.Contains("Not your turn", cut.Eyebrow());
+        Assert.Contains("Tap along", cut.Eyebrow());
         Assert.Single(t.Client.Calls);
     }
 
@@ -261,7 +261,7 @@ public class NightUiTests
         cut.Choose("1");
         cut.Press("Confirm");
         t.SkipTo(Seer);
-        Assert.Contains("Not your turn", cut.Eyebrow());
+        Assert.Contains("Tap along", cut.Eyebrow());
         Assert.Empty(cut.RevealLines());
     }
 }

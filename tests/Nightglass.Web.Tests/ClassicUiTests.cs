@@ -30,7 +30,7 @@ public class ClassicUiTests
 
         cut.Choose("P2");
         Assert.Equal(["Suspect"], t.Client.Calls);
-        Assert.Contains("Answered", cut.Markup);
+        Assert.Equal(["P2"], cut.FindAll(".choice.selected").Select(c => c.TextContent.Trim()));
     }
 
     [Fact]
@@ -40,8 +40,8 @@ public class ClassicUiTests
         var cut = t.Render();
 
         Assert.Contains(cut.HudTitle(), ClassicQuestions.All);
-        Assert.Contains("Your answer", cut.Eyebrow());
-        Assert.Contains("Choose tonight's victim", cut.Eyebrow());
+        Assert.Equal(["P1", "P2", "P3", "P1", "P2", "P3"], cut.Choices());   // the answer, then the victim
+        Assert.Contains("Victim", cut.Eyebrow());
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public class ClassicUiTests
         var cut = t.Render();
 
         Assert.Equal(RoomPhase.Day, t.View.Phase);
-        Assert.Equal("P2 was killed in the night.", cut.Instruction());
+        Assert.Equal("P2 was killed", cut.Instruction());
         Assert.Contains(question, cut.Find(".table-tray").TextContent);
     }
 }

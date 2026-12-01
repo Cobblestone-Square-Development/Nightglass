@@ -1,7 +1,6 @@
-// Classic Werewolf: many nights and days. Each night the Werewolves pick a victim, and everyone alive
-// (wolves too) answers the night's question about the players, so every phone is busy and looks the same across
-// the table. The question and the news are written over the table (TableHud); these are the tray's controls.
-// Roles stay hidden when players die; everything is revealed at the end.
+// Classic Werewolf: many nights and days. Each night the Werewolves pick a victim, and everyone alive (wolves too)
+// answers the night's question about the players. The question, the clock and the news are written over the table
+// (TableHud); these are the tray's controls.
 
 import SwiftUI
 
@@ -18,35 +17,31 @@ struct ClassicNightView: View {
 
     var body: some View {
         let c = view.classic!
-        let wolves = c.fellowWolves
-        VStack(alignment: .leading, spacing: 18) {
-            // The question is written over the table; answer it here. Wolves also pick a victim, below.
+        VStack(alignment: .leading, spacing: 14) {
             if view.alive, !view.paused {
-                suspectPicker(c)
-                if let pack = wolves {
+                // The answer, then (wolves only) the victim; fellow wolves' picks show on the names.
+                LazyVGrid(columns: twoColumns, spacing: 10) {
+                    ForEach(c.alive.filter { $0 != view.yourSeat }, id: \.self) { seat in
+                        ChoiceButton(title: view.name(seat), selected: c.yourSuspect == seat) {
+                            Task { await client.send("Suspect", AnyEncodable(seat)) }
+                        }
+                    }
+                }
+                if let pack = c.fellowWolves {
                     victimPicker(c, pack: pack)
                 }
             }
-
             if view.youAreHost, view.step?.overdue == true {
-                Panel {
-                    Text("Someone hasn't answered, or the wolves can't agree.").font(.footnote).foregroundStyle(Color.textDim)
-                    Button("End the night") { Task { await client.send("ForceStep") } }.buttonStyle(QuietButton())
-                }
+                Button("End the night") { Task { await client.send("ForceStep") } }.buttonStyle(QuietButton())
             }
-
-            Spacer(minLength: 0)
-            if let role = view.startingRole, view.alive { RoleCard(role: role) }
         }
     }
 
     private func victimPicker(_ c: ClassicInfo, pack: [Int]) -> some View {
         let picks = c.wolfPicks ?? []
         let mine = picks.first { $0.seat == view.yourSeat }?.target
-        return Panel {
-            Eyebrow("Choose tonight's victim", color: .wolves)
-            Text(pack.isEmpty ? "The pack must agree. You hunt alone." : "The pack must agree. Your pack: \(Words.list(pack.map(view.name))).")
-                .font(.footnote).foregroundStyle(Color.textDim)
+        return VStack(alignment: .leading, spacing: 8) {
+            Eyebrow("Victim", color: .wolves)
             LazyVGrid(columns: twoColumns, spacing: 10) {
                 ForEach(c.alive.filter { $0 != view.yourSeat && !pack.contains($0) }, id: \.self) { seat in
                     let backers = picks.filter { $0.target == seat && $0.seat != view.yourSeat }.map { view.name($0.seat) }
@@ -58,50 +53,30 @@ struct ClassicNightView: View {
             }
         }
     }
-
-    private func suspectPicker(_ c: ClassicInfo) -> some View {
-        Panel {
-            Eyebrow("Your answer")
-            LazyVGrid(columns: twoColumns, spacing: 10) {
-                ForEach(c.alive.filter { $0 != view.yourSeat }, id: \.self) { seat in
-                    ChoiceButton(title: view.name(seat), selected: c.yourSuspect == seat) {
-                        Task { await client.send("Suspect", AnyEncodable(seat)) }
-                    }
-                }
-            }
-            if c.yourSuspect != nil {
-                Text("Answered. You can change it until dawn.").font(.footnote).foregroundStyle(Color.textFaint)
-                    .frame(maxWidth: .infinity)
-            }
-        }
-    }
 }
 
-/// Who died in the night, and the night's suspicions as an anonymous tally.
+/// The night question and how many named each player (anonymous). Who died is written over the table.
 struct DawnNews: View {
     let dawn: ClassicDawn
     let names: [String]
 
     var body: some View {
         let top = max(1, dawn.suspicion.map(\.count).max() ?? 1)
-        Panel {
-            Eyebrow("Dawn · day \(dawn.day)")
-            Text(dawn.killed.map { "\(names[safe: $0] ?? "Someone") was killed in the night." } ?? "Nobody died in the night.")
-                .font(.serif(20)).foregroundStyle(Color.moon)
-            if !dawn.suspicion.isEmpty {
-                Text(dawn.question ?? "The night's answers").font(.footnote).foregroundStyle(Color.textFaint)
-                ForEach(dawn.suspicion, id: \.self) { s in
-                    HStack(spacing: 10) {
-                        Text(names[safe: s.seat] ?? "?").frame(width: 90, alignment: .leading)
-                        GeometryReader { g in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(Color.line)
-                                Capsule().fill(Color.village).frame(width: g.size.width * CGFloat(s.count) / CGFloat(top))
-                            }
+        VStack(alignment: .leading, spacing: 8) {
+            if let q = dawn.question, !q.isEmpty {
+                Text(q).font(.serif(17)).foregroundStyle(Color.textDim)
+            }
+            ForEach(dawn.suspicion, id: \.self) { s in
+                HStack(spacing: 10) {
+                    Text(names[safe: s.seat] ?? "?").frame(width: 90, alignment: .leading)
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.line)
+                            Capsule().fill(Color.village).frame(width: g.size.width * CGFloat(s.count) / CGFloat(top))
                         }
-                        .frame(height: 8)
-                        Text("\(s.count)").font(.footnote).foregroundStyle(Color.textFaint).frame(width: 22, alignment: .trailing)
                     }
+                    .frame(height: 8)
+                    Text("\(s.count)").font(.footnote).foregroundStyle(Color.textFaint).frame(width: 22, alignment: .trailing)
                 }
             }
         }
@@ -113,31 +88,12 @@ struct ClassicDayView: View {
     let view: PlayerView
 
     var body: some View {
-        let c = view.classic!
-        VStack(alignment: .leading, spacing: 18) {
-            if let dawn = c.dawns.last { DawnNews(dawn: dawn, names: view.seatNames) }
-
-            VStack(alignment: .leading, spacing: 6) {
-                Eyebrow("Still in the game", color: .textDim)
-                Text(Words.list(c.alive.map { $0 == view.yourSeat ? "you" : view.name($0) }))
-                if !c.deaths.isEmpty {
-                    Text("Out: " + Words.list(c.deaths.map { "\(view.name($0.seat)) (\($0.byVote ? "voted out, day \($0.day)" : "night \($0.day)"))" }))
-                        .font(.footnote).foregroundStyle(Color.textFaint)
-                }
+        VStack(alignment: .leading, spacing: 14) {
+            if let dawn = view.classic?.dawns.last, !dawn.suspicion.isEmpty {
+                DawnNews(dawn: dawn, names: view.seatNames)
             }
-
-            if let role = view.startingRole, view.alive {
-                RoleCard(role: role) {
-                    if let pack = c.fellowWolves, !pack.isEmpty {
-                        Panel { Text("Your pack: \(Words.list(pack.map(view.name)))").foregroundStyle(Color.moon) }
-                    }
-                }
-            }
-
-            Spacer(minLength: 0)
             if view.youAreHost {
-                Button("Everyone's ready: vote now") { Task { await client.send("StartVotingNow") } }
-                    .buttonStyle(QuietButton())
+                Button("Vote now") { Task { await client.send("StartVotingNow") } }.buttonStyle(QuietButton())
             }
         }
     }
@@ -149,7 +105,7 @@ struct ClassicVoteView: View {
 
     var body: some View {
         let c = view.classic!
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             if view.alive {
                 LazyVGrid(columns: twoColumns, spacing: 10) {
                     ForEach(c.candidates.filter { $0 != view.yourSeat }, id: \.self) { seat in
@@ -163,7 +119,6 @@ struct ClassicVoteView: View {
                 }
             }
 
-            Spacer(minLength: 0)
             HStack(spacing: 5) {
                 ForEach(0..<c.alive.count, id: \.self) { i in
                     Capsule().fill(i < view.lockedCount ? Color.village : Color.line).frame(height: 6)
@@ -173,7 +128,7 @@ struct ClassicVoteView: View {
 
             if view.alive {
                 if view.yourVoteLocked {
-                    Text("Locked in. Waiting for the others…").foregroundStyle(Color.textDim).frame(maxWidth: .infinity)
+                    Text("Locked in").foregroundStyle(Color.textDim).frame(maxWidth: .infinity)
                 } else {
                     Button("Lock my vote") { Task { await client.send("LockVote") } }
                         .buttonStyle(PrimaryButton())
@@ -187,38 +142,34 @@ struct ClassicVoteView: View {
 struct ClassicResultsView: View {
     @EnvironmentObject private var client: GameClient
     let view: PlayerView
+    /// Everyone's card (tray slid up) rather than the closed tray's host actions.
+    var details = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            if let result = view.result, let c = view.classic {
-                Panel {
-                    Eyebrow("Everyone's card", color: .textDim)
-                    ForEach(result.table) { row in
-                        let death = c.deaths.first { $0.seat == row.seat }
-                        HStack(spacing: 10) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 6) {
-                                    Text(row.name + (row.seat == view.yourSeat ? " (you)" : ""))
-                                        .font(.system(size: 16, weight: .semibold))
-                                        .foregroundStyle(death == nil ? Color.text : Color.textFaint)
-                                    if row.won { Image(systemName: "crown.fill").font(.caption).foregroundStyle(Color.village) }
-                                }
-                                Text(row.final.name).font(.footnote).foregroundStyle(Color.team(row.final.team))
-                            }
-                            Spacer()
-                            Text(death.map { $0.byVote ? "voted out, day \($0.day)" : "killed, night \($0.day)" } ?? "survived")
+        if !details {
+            if view.youAreHost {
+                VStack(spacing: 10) {
+                    Button("Deal again") { Task { await client.send("StartGame") } }.buttonStyle(PrimaryButton())
+                    Button("Change the game or players") { Task { await client.send("ReturnToLobby") } }.buttonStyle(QuietButton())
+                }
+            }
+        } else if let result = view.result, let c = view.classic {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(result.table) { row in
+                    let death = c.deaths.first { $0.seat == row.seat }
+                    HStack(spacing: 10) {
+                        Text(row.final.name).font(.footnote.weight(.semibold)).foregroundStyle(Color.team(row.final.team))
+                            .frame(width: 80, alignment: .leading)
+                        Text(row.name + (row.seat == view.yourSeat ? " (you)" : ""))
+                            .foregroundStyle(death == nil ? Color.text : Color.textFaint)
+                        Spacer()
+                        if let death {
+                            Text(death.byVote ? "voted out, day \(death.day)" : "killed, night \(death.day)")
                                 .font(.footnote).foregroundStyle(Color.textFaint)
                         }
                     }
                 }
             }
-
-            Spacer(minLength: 0)
-            if view.youAreHost {
-                Button("Deal again") { Task { await client.send("StartGame") } }.buttonStyle(PrimaryButton())
-                Button("Change the game or players") { Task { await client.send("ReturnToLobby") } }.buttonStyle(QuietButton())
-            }
-            Button("Leave room") { Task { await client.leave() } }.buttonStyle(QuietButton())
         }
     }
 }

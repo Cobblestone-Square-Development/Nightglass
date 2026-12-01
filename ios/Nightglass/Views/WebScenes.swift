@@ -120,6 +120,10 @@ struct TableScene: View {
     let seat: Int?
     var insetTop: CGFloat = 0
     var insetBottom: CGFloat = 0
+    /// Your role and whether it's your turn: your figure changes into your role while you act at night. Only this
+    /// phone's own table hears it.
+    var myRole: RoleId? = nil
+    var myTurn = false
 
     var body: some View {
         WebPage(url: url, script: script)
@@ -128,8 +132,10 @@ struct TableScene: View {
     }
 
     private var script: String {
-        "window.nightglassScene && (nightglassScene.setYou(\(seat.map(String.init) ?? "null")), "
-            + "nightglassScene.setInsets(\(Int(insetTop.rounded())), \(Int(insetBottom.rounded()))))"
+        let role = myRole.map { "'\($0.rawValue)'" } ?? "null"
+        return "window.nightglassScene && (nightglassScene.setYou(\(seat.map(String.init) ?? "null")), "
+            + "nightglassScene.setInsets(\(Int(insetTop.rounded())), \(Int(insetBottom.rounded()))), "
+            + "nightglassScene.setMe(\(role), \(myTurn)))"
     }
 
     private var url: URL? {

@@ -1,27 +1,47 @@
-// Waiting for players. The host picks the game (one night or classic) and starts it; custom rosters are set up in the web app.
+// The lobby. Closed tray: invite and deal. Slid up: players, one night or classic, the roles (custom rosters are
+// set up in the web app).
 
 import SwiftUI
 
 struct LobbyView: View {
     @EnvironmentObject private var client: GameClient
     let view: PlayerView
+    /// The tray slid up (setup) rather than the closed tray (invite and deal).
+    var details = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            // The room code is written large over the table.
-            ShareLink(item: joinText) { Label("Share invite", systemImage: "square.and.arrow.up").font(.footnote.weight(.semibold)) }
-                .tint(Color.textDim)
-                .frame(maxWidth: .infinity)
+        if details { setup } else { actions }
+    }
 
+    /// The closed tray: invite and deal.
+    private var actions: some View {
+        VStack(spacing: 10) {
+            ForEach(view.setupIssues.filter { $0.severity == .error }, id: \.self) { issue in
+                Text(issue.message).font(.footnote).foregroundStyle(Color.wolves)
+            }
+            HStack(spacing: 10) {
+                ShareLink(item: joinText) { Text("Invite").frame(maxWidth: .infinity) }
+                    .buttonStyle(QuietButton())
+                if view.youAreHost {
+                    Button("Deal") { Task { await client.send("StartGame") } }
+                        .buttonStyle(PrimaryButton())
+                        .disabled(view.setupIssues.contains { $0.severity == .error })
+                }
+            }
+        }
+    }
+
+    /// The tray slid up: players, the game, the roles.
+    private var setup: some View {
+        VStack(alignment: .leading, spacing: 18) {
             Panel {
-                Eyebrow("\(view.players.count) \(view.players.count == 1 ? "player" : "players")", color: .textDim)
+                Eyebrow("\(view.players.count)", color: .textDim)
                 ForEach(view.players) { p in
                     HStack {
                         Text(p.name).font(.system(size: 17, weight: .semibold)).foregroundStyle(p.connected ? Color.text : Color.textFaint)
                         if p.id == view.youId { tag("you", .village) }
                         if p.isHost { tag("host", .textDim) }
                         if p.isBot { tag("bot", .textDim) }
-                        if !p.connected { tag("away", .textFaint) }
                         Spacer()
                         if view.youAreHost, p.id != view.youId {
                             Menu {
@@ -32,25 +52,19 @@ struct LobbyView: View {
                     }
                 }
                 if view.youAreHost, view.botsAllowed {
-                    Button("+ Add a bot") { Task { await client.send("AddBots", AnyEncodable(1)) } }
+                    Button("+ Bot") { Task { await client.send("AddBots", AnyEncodable(1)) } }
                         .font(.footnote.weight(.semibold)).tint(Color.textDim)
                 }
             }
 
-            VStack(alignment: .leading, spacing: 8) {
-                if view.youAreHost {
-                    Picker("Game", selection: Binding(get: { view.settings.mode }, set: { mode in
-                        Task { await client.send("SetMode", AnyEncodable(mode.rawValue)) }
-                    })) {
-                        Text("One night").tag(GameMode.oneNight)
-                        Text("Classic").tag(GameMode.classic)
-                    }
-                    .pickerStyle(.segmented)
+            if view.youAreHost {
+                Picker("Game", selection: Binding(get: { view.settings.mode }, set: { mode in
+                    Task { await client.send("SetMode", AnyEncodable(mode.rawValue)) }
+                })) {
+                    Text("One night").tag(GameMode.oneNight)
+                    Text("Classic").tag(GameMode.classic)
                 }
-                Text(classic
-                     ? "Werewolves and Villagers over many nights and days. Roles stay hidden until the end."
-                     : "Special roles wake in turn, cards move, one vote at dawn.")
-                    .font(.footnote).foregroundStyle(Color.textDim)
+                .pickerStyle(.segmented)
             }
 
             VStack(alignment: .leading, spacing: 8) {
@@ -71,22 +85,9 @@ struct LobbyView: View {
                 RoleChips(roles: view.roster)
             }
 
-            ForEach(view.setupIssues, id: \.self) { issue in
-                Text(issue.message).font(.footnote)
-                    .foregroundStyle(issue.severity == .error ? Color.wolves : Color.textDim)
+            ForEach(view.setupIssues.filter { $0.severity != .error }, id: \.self) { issue in
+                Text(issue.message).font(.footnote).foregroundStyle(Color.textDim)
             }
-
-            Spacer(minLength: 0)
-
-            if view.youAreHost {
-                Button(classic ? "Start the game" : "Start the night") { Task { await client.send("StartGame") } }
-                    .buttonStyle(PrimaryButton())
-                    .disabled(view.setupIssues.contains { $0.severity == .error })
-            } else {
-                Text("Waiting for the host to start…").frame(maxWidth: .infinity).foregroundStyle(Color.textDim)
-            }
-            Button("Leave room") { Task { await client.leave() } }
-                .buttonStyle(QuietButton())
         }
     }
 

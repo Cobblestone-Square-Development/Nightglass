@@ -10,6 +10,19 @@
     var won = me is { } m && outcome.Winners.Contains(m);
     var deaths = result.Table.Where(r => r.Died).ToList();
 
+    @if (!Details)
+    {
+        @* Closed tray: the host deals again. The review is in the tray's upper part. *@
+        @if (View.YouAreHost)
+        {
+            <div class="screen">
+                <button class="btn btn-primary btn-block" @onclick="() => Client.Do(HubMethods.StartGame)">Deal again</button>
+                <button class="btn btn-block" @onclick="() => Client.Do(HubMethods.ReturnToLobby)">Change roles or players</button>
+            </div>
+        }
+    }
+    else
+    {
     <div class="screen">
         <div class="verdict @(won ? "win" : "lose")">
             <p>
@@ -103,7 +116,7 @@
             </section>
         }
 
-        <button class="btn btn-ghost btn-block share-results" @onclick="() => Share(result)">@(_shareStatus ?? "Share results as an image")</button>
+        <button class="btn btn-ghost btn-block share-results" @onclick="() => Share(result)">@(_shareStatus ?? "Share as an image")</button>
 
         @if (View.Players.Any(p => p.Played > 0))
         {
@@ -120,23 +133,15 @@
 
         }
 
-        <div class="screen-bottom">
-            @if (View.YouAreHost)
-            {
-                <button class="btn btn-primary btn-block" @onclick="() => Client.Do(HubMethods.StartGame)">Deal again</button>
-                <button class="btn btn-block" @onclick="() => Client.Do(HubMethods.ReturnToLobby)">Change roles or players</button>
-            }
-            else
-            {
-                <p class="center dim">Waiting for the host to deal again…</p>
-            }
-            <button class="btn btn-ghost btn-small" @onclick="Leave">Leave room</button>
-        </div>
     </div>
+    }
 }
 
 @code {
     [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+
+    /// <summary>The review (the tray's upper part) rather than the closed tray's host actions.</summary>
+    [Parameter] public bool Details { get; set; }
 
     private enum Tab { Summary, Replay, Knew }
     private Tab _tab;
@@ -173,9 +178,4 @@
         _ => "didn't vote",
     };
 
-    private async Task Leave()
-    {
-        await Client.Leave();
-        Nav.NavigateTo("/");
-    }
 }

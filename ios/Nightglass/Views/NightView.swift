@@ -20,20 +20,12 @@ struct NightView: View {
             if !held.isEmpty {
                 HeldResults(lines: held) { client.readResults() }
             } else if !view.paused, let prompt = view.prompt {
-                Panel { promptBody(prompt) }
+                VStack(alignment: .leading, spacing: 12) { promptBody(prompt) }
             }
 
             if view.youAreHost, view.step?.overdue == true {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Someone hasn't finished this step. Their phone may have locked.").foregroundStyle(Color.text)
-                    Button("Skip their turn") { Task { await client.send("ForceStep") } }.buttonStyle(QuietButton())
-                }
-                .padding(14)
-                .background(Color.wolves.opacity(0.15), in: RoundedRectangle(cornerRadius: 14))
+                Button("Skip their turn") { Task { await client.send("ForceStep") } }.buttonStyle(QuietButton())
             }
-
-            Spacer(minLength: 0)
-            if let role = view.startingRole { RoleCard(role: role, hint: "Hold to check your card") }
         }
         .onAppear(perform: track)
         .onChange(of: stateKey) { _, _ in track() }
@@ -48,10 +40,6 @@ struct NightView: View {
     @ViewBuilder
     private func promptBody(_ p: Prompt) -> some View {
         // What to do is written over the table (TableHud); the tray holds the choices.
-        if p.isDecoy, !fresh.isEmpty {
-            Eyebrow("You're done for this step")
-            Text("Keep tapping along so nobody can tell.").foregroundStyle(Color.textDim)
-        }
 
         ForEach(fresh, id: \.self) { line in
             Text(line).font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.moon)

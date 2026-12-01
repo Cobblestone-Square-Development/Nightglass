@@ -239,7 +239,10 @@ export function mountTable(canvas, opts = {}) {
   const seatR = (n) => 2.2 + Math.max(0, n - 6) * 0.12;
 
   function clearSeats() {
-    for (const s of seats) { scene.remove(s.root); scene.remove(s.card.g); s.label.remove(); scene.remove(s.lantern); scene.remove(s.ring); }
+    for (const s of seats) {
+      scene.remove(s.root); scene.remove(s.card.g); s.label.remove(); scene.remove(s.lantern); scene.remove(s.ring); scene.remove(s.poof);
+      if (s.fig) scene.remove(s.fig.g);
+    }
     for (const c of centers) scene.remove(c.g);
     seats = []; centers = [];
   }
@@ -291,8 +294,12 @@ export function mountTable(canvas, opts = {}) {
       lantern.scale.setScalar(0.35); scene.add(lantern);
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.42, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.0, 1.3, 0.5), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
       ring.rotation.x = -Math.PI / 2; ring.position.set(root.position.x, 0.02, root.position.z); scene.add(ring);
-      seats.push({ root, B: standin ? boneMap(root) : null, mats, label, card, angle: ang, i, lantern, ring,
-        w: { sleep: 0, table: 0, dead: 0, win: 0, lock: 0, present: 1 } });
+      // A burst of light while this player changes into their role's figure.
+      const poof = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprite, color: new THREE.Color(2.4, 1.6, 0.8), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+      poof.position.set(root.position.x, 1.0, root.position.z); poof.scale.setScalar(2.2); scene.add(poof);
+      seats.push({ root, B: standin ? boneMap(root) : null, mats, label, card, angle: ang, i, lantern, ring, poof,
+        fig: null, roleWant: null,
+        w: { sleep: 0, table: 0, dead: 0, win: 0, lock: 0, present: 1, role: 0 } });
     });
     [[-0.42, 0.42, 0.3], [0.0, 0.56, -0.08], [0.42, 0.42, -0.35]].forEach(([x, z, yaw], k) => {
       const c = makeCard(); c.base.set(x, cardY, z); c.yaw = yaw; c.delay = (n + k) * 0.12; centers.push(c);
@@ -319,6 +326,51 @@ export function mountTable(canvas, opts = {}) {
         holo.mixer = new THREE.AnimationMixer(m);
         g.animations.forEach((clip) => holo.mixer.clipAction(clip).play());
       }
+    }).catch(() => {});
+  }
+
+  // ---------- Role figures ----------
+  // A player's stand-in changes into their role's model: on their own phone while it's their turn at night (the phone
+  // tells its own copy of the scene, see setMe; nothing private ever reaches the server's table view), and for
+  // everyone at the end, as the cards they finished with.
+  let me = { role: null, awake: false };
+  const loadRole = (role) => {
+    const url = base + 'models/' + role.toLowerCase() + '.glb';
+    if (!holo.cache.has(url)) holo.cache.set(url, loader.loadAsync(url));
+    return holo.cache.get(url);
+  };
+  function roleTarget(i) {
+    const out = view.result && view.result.outcome;
+    if (view.phase === 'Results' && out) return out.finalPlayerRoles[i] || null;
+    if (view.phase === 'Night' && !view.paused && me.awake && me.role && you === i) return me.role;
+    return null;
+  }
+  const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+  function setRoleFigure(s, role) {
+    if (s.roleWant === role) return;
+    s.roleWant = role;
+    if (!role) return;   // shrinks away in frame(), then goes
+    loadRole(role).then((g) => {
+      if (s.roleWant !== role || !seats.includes(s)) return;
+      if (s.fig) scene.remove(s.fig.g);
+      const m = SkeletonUtils.clone(g.scene);
+      m.traverse((o) => {
+        if (/^(Plinth|TeamRing)/.test(o.name)) o.visible = false;
+        if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
+      });
+      m.updateMatrixWorld(true);
+      const box = new THREE.Box3();
+      m.traverse((o) => { if (o.isMesh && shown(o)) box.expandByObject(o); });
+      const h = box.isEmpty() ? 1 : Math.max(0.2, box.max.y - box.min.y);
+      if (!box.isEmpty()) m.position.y = -box.min.y;          // stand on the floor
+      const grp = new THREE.Group(); grp.add(m);
+      scene.add(grp);
+      let mixer = null;
+      if (g.animations && g.animations.length) {
+        mixer = new THREE.AnimationMixer(m);
+        g.animations.forEach((clip) => mixer.clipAction(clip).play());
+      }
+      s.fig = { g: grp, mixer, role, scale: Math.min(1.3, 1.6 / h) };
     }).catch(() => {});
   }
 
@@ -400,6 +452,7 @@ export function mountTable(canvas, opts = {}) {
       s.card.flipTo = ph === 'Results' && out ? 1 : 0;
       s.card.g.visible = ph !== 'Lobby';
       if (out) s.card.face.material = faceFor(out.finalPlayerRoles[i]);
+      setRoleFigure(s, roleTarget(i));
     });
     centers.forEach((c, k) => {
       c.flipTo = ph === 'Results' && out ? 1 : 0;
@@ -414,6 +467,7 @@ export function mountTable(canvas, opts = {}) {
   let alive = true, raf = 0, prev = performance.now(), fpsN = 0, fpsT = -1;
   const camPos = V(), camLook = V(), lookCur = V(0, 1.4, -1.2), headP = V(), proj = V();
   let nightW = 0, firstFrame = true;
+  const spinQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), tmpV = new THREE.Vector3();
   function frame(now) {
     if (!alive) return;
     raf = requestAnimationFrame(frame);
@@ -468,6 +522,22 @@ export function mountTable(canvas, opts = {}) {
       } else {
         headP.copy(s.root.position).setY(1.9);
       }
+      // Changing into the role's figure: the stand-in shrinks away as the figure spins up in a burst of light.
+      const want = s.roleWant && s.fig && s.fig.role === s.roleWant ? 1 : 0;
+      t.role += (want - t.role) * Math.min(1, real * 2.2);
+      const rw = sm(t.role);
+      s.root.scale.setScalar(Math.max(0.001, 1 - rw));
+      s.root.visible = rw < 0.995;
+      s.poof.material.opacity = 1.1 * Math.sin(Math.PI * Math.min(1, Math.max(0, t.role)));
+      if (s.fig) {
+        s.fig.g.visible = rw > 0.005;
+        s.fig.g.position.copy(s.root.position);
+        s.fig.g.quaternion.copy(s.root.quaternion).multiply(spinQ.setFromAxisAngle(UP, (1 - rw) * Math.PI * 2));
+        s.fig.g.scale.setScalar(s.fig.scale * Math.max(0.001, rw));
+        if (s.fig.mixer) s.fig.mixer.update(dt);
+        if (!s.roleWant && t.role < 0.003) { scene.remove(s.fig.g); s.fig = null; }
+      }
+      headP.lerp(tmpV.set(s.root.position.x, 1.75, s.root.position.z), rw);
       s.lantern.position.copy(headP).add(V(0, 0.55, 0));
       // name label
       proj.copy(headP).add(V(0, 0.42, 0)).project(camera);
@@ -547,6 +617,8 @@ export function mountTable(canvas, opts = {}) {
   return {
     setTable(v) { view = v; apply(); },
     setYou(seat) { you = seat; apply(); },
+    /** Your role and whether it's your turn: only from your own phone, never from the server's public view. */
+    setMe(m) { me = { role: (m && m.role) || null, awake: !!(m && m.awake) }; apply(); },
     setInsets(top, bottom) { inset.top = Math.max(0, +top || 0); inset.bottom = Math.max(0, +bottom || 0); },
     dispose() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); renderer.dispose(); labels.remove(); },
   };

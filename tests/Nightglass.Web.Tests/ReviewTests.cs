@@ -110,6 +110,7 @@ public class ReviewTests
         var (t, _) = SeerAndMeddlerGame();
         using var __ = t;
         var cut = t.Render();
+        cut.OpenTray();
         cut.FindAll(".tabs button").Single(b => b.TextContent == "Replay").Click();
 
         Assert.Equal("Everyone gets a card. Three go to the center.", cut.Find(".replay-line").TextContent.Trim());
@@ -128,6 +129,7 @@ public class ReviewTests
         var (t, _) = SeerAndMeddlerGame();
         using var __ = t;
         var cut = t.Render();
+        cut.OpenTray();
         cut.FindAll(".tabs button").Single(b => b.TextContent == "Who knew what").Click();
 
         Assert.Equal(["You were dealt the Seer.", "P1's card: Werewolf."], Lines());

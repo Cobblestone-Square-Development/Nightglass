@@ -101,7 +101,7 @@ public class MimicUiTests
         cut.WaitForAssertion(() => Assert.Contains($"You wake as {Text.WithArticle(copied)} (Mimic)", cut.Eyebrow()));
         var atWake = cut.RevealLines();
         ActThroughUi(cut);
-        cut.WaitForAssertion(() => Assert.Contains("done", cut.Eyebrow()));
+        cut.WaitForAssertion(() => Assert.Contains("Done", cut.Eyebrow()));
         cut.AssertNoDuplicateLines();
 
         // Info roles learn on waking; everyone else learns (or is told what they did) after acting.
@@ -131,6 +131,8 @@ public class DayVoteResultsUiTests
         t.ToDay();
         var cut = t.Render();
 
+        Assert.Empty(cut.FindAll(".role-card"));    // the card is in the tray's upper part
+        cut.OpenTray();
         Assert.Empty(cut.Find(".role-card .front").TextContent.Trim());
         Assert.Empty(cut.FindAll(".knowledge li"));
 
@@ -153,7 +155,7 @@ public class DayVoteResultsUiTests
         t.Start();
         t.ToDay();
         var cut = t.Render();
-        cut.Press("Everyone's ready: vote now");
+        cut.Press("Vote now");
 
         Assert.Equal(["P1", "P2", "No one"], cut.FindAll(".choice").Select(c => c.TextContent.Trim()));
         Assert.True(cut.Button("Lock my vote").HasAttribute("disabled"));
@@ -180,7 +182,8 @@ public class DayVoteResultsUiTests
 
         var cut = t.Render();
         Assert.Equal("You won", cut.HudTitle());
-        Assert.Equal("The werewolves win.", cut.FindAll(".verdict p")[0].TextContent.Trim());
+        Assert.Equal("The werewolves win.", cut.Instruction());
+        cut.OpenTray();
         Assert.Equal(3, cut.FindAll(".result-row").Count);
         var mine = cut.FindAll(".result-row")[0];
         Assert.Contains("Pickpocket", mine.TextContent);

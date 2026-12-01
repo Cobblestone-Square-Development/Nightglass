@@ -29,64 +29,79 @@ else
     <iframe class="table-scene" src="@SceneUrl" title="The table" aria-hidden="true" tabindex="-1" @ref="_scene"></iframe>
 
     <header class="topbar">
-        <span class="dot @DotClass" title="@Client.State"></span>
-        @if (View.Phase != RoomPhase.Lobby)
-        {
-            @* In the lobby the code is written large over the table. *@
-            <span class="code">@View.RoomCode</span>
-        }
         @if (Client.State != LinkState.Online)
         {
+            <span class="dot @DotClass" title="@Client.State"></span>
             <span class="faint">reconnecting…</span>
-        }
-        <span class="spacer"></span>
-        @if (View.YouAreHost && View.Phase != RoomPhase.Lobby)
-        {
-            <button class="btn btn-ghost btn-small" @onclick="() => _hostSheet = true">Host</button>
         }
     </header>
 
     <div class="table-hud" @ref="_hud"><TableHud View="View" /></div>
 
-    <div class="table-tray" @ref="_tray">
-    @switch (View.Phase)
-    {
-        case RoomPhase.Lobby:
-            <Lobby View="View" />
-            break;
-        case RoomPhase.Night or RoomPhase.Day or RoomPhase.Voting when View.YourSeat is null:
-            <p class="center dim">Grab a drink. You're in next round.</p>
-            break;
-        case RoomPhase.Night when View.Classic is not null:
-            <ClassicNight View="View" />
-            break;
-        case RoomPhase.Day when View.Classic is not null:
-            <ClassicDay View="View" />
-            break;
-        case RoomPhase.Voting when View.Classic is not null:
-            <ClassicVote View="View" />
-            break;
-        case RoomPhase.Results when View.Classic is not null:
-            <ClassicResults View="View" />
-            break;
-        case RoomPhase.Night:
-            <NightScreen View="View" />
-            break;
-        case RoomPhase.Day:
-            <DayScreen View="View" />
-            break;
-        case RoomPhase.Voting:
-            <VoteScreen View="View" />
-            break;
-        case RoomPhase.Results:
-            <ResultsScreen View="View" />
-            break;
-    }
+    @* The tray: closed, only the choice in front of you; slide it up for your card, the roles and settings. *@
+    <div class="table-tray @(_open ? "open" : "")" @ref="_tray">
+        <button class="tray-handle" aria-label="@(_open ? "Close" : "Your card, roles and settings")" aria-expanded="@(_open ? "true" : "false")"
+                @onclick="ToggleTray" @onpointerdown="HandleDown" @onpointerup="HandleUp"><span></span></button>
+
+        <div class="tray-actions">
+            @switch (View.Phase)
+            {
+                case RoomPhase.Lobby:
+                    <Lobby View="View" />
+                    break;
+                case RoomPhase.Night or RoomPhase.Day or RoomPhase.Voting when View.YourSeat is null:
+                    break;
+                case RoomPhase.Night when View.Classic is not null:
+                    <ClassicNight View="View" />
+                    break;
+                case RoomPhase.Day when View.Classic is not null:
+                    <ClassicDay View="View" />
+                    break;
+                case RoomPhase.Voting when View.Classic is not null:
+                    <ClassicVote View="View" />
+                    break;
+                case RoomPhase.Results when View.Classic is not null:
+                    <ClassicResults View="View" />
+                    break;
+                case RoomPhase.Night:
+                    <NightScreen View="View" />
+                    break;
+                case RoomPhase.Day:
+                    <DayScreen View="View" />
+                    break;
+                case RoomPhase.Voting:
+                    <VoteScreen View="View" />
+                    break;
+                case RoomPhase.Results:
+                    <ResultsScreen View="View" />
+                    break;
+            }
+        </div>
+
+        @if (_open)
+        {
+            <div class="tray-more">
+                <TrayDetails View="View" />
+                <div class="tray-icons">
+                    <button class="tray-icon" aria-label="Roles" title="Roles" @onclick="() => _sheet = Sheet.Roles">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="11" height="15" rx="2" /><path d="M9 21h9a2 2 0 0 0 2-2V7" /></svg>
+                    </button>
+                    <button class="tray-icon" aria-label="Settings" title="Settings" @onclick="() => _sheet = Sheet.Settings">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" /></svg>
+                    </button>
+                </div>
+            </div>
+        }
     </div>
 
-    @if (_hostSheet)
+    @switch (_sheet)
     {
-        <HostSheet View="View" OnClose="() => _hostSheet = false" />
+        case Sheet.Roles:
+            <RolesSheet View="View" OnClose="() => _sheet = Sheet.None" />
+            break;
+        case Sheet.Settings:
+            <SettingsSheet View="View" OnClose="() => _sheet = Sheet.None" />
+            break;
     }
 }
 
@@ -101,9 +116,51 @@ else
     private string SceneUrl => $"/scene/table.html?embed=1&room={Uri.EscapeDataString(Code.ToUpperInvariant())}";
     private ElementReference _scene, _hud, _tray;
 
+    /// <summary>
+    /// Your role and whether it's your turn, for this phone's own table only: your figure changes into your role
+    /// while you act at night. (At the end everyone's does, from the public results.)
+    /// </summary>
+    private static object MeFor(PlayerView v)
+    {
+        var acting = v.Phase == RoomPhase.Night && !v.Paused && v.Prompt is { IsDecoy: false };
+        var role = v.Prompt is { IsDecoy: false, ActingAs: { } a } ? a : v.StartingRole;
+        return new { role = role?.ToString(), awake = acting };
+    }
+
     [Parameter] public string Code { get; set; } = "";
 
-    private bool _hostSheet;
+    private enum Sheet { None, Roles, Settings }
+    private Sheet _sheet;
+    private bool _open;
+    private (int Round, RoomPhase Phase)? _trayFor;
+    private double _downY;
+    private bool _swiped;
+
+    private void ToggleTray()
+    {
+        if (_swiped) { _swiped = false; return; }   // the swipe already moved it
+        _open = !_open;
+    }
+
+    private void HandleDown(PointerEventArgs e) { _downY = e.ClientY; _swiped = false; }
+
+    private void HandleUp(PointerEventArgs e)
+    {
+        var dy = e.ClientY - _downY;
+        if (Math.Abs(dy) < 24) return;               // a tap: the click toggles
+        _open = dy < 0;
+        _swiped = true;
+    }
+
+    protected override void OnParametersSet() => CloseTrayOnNewPhase();
+
+    /// <summary>Every phase starts with the tray closed, showing only what to pick.</summary>
+    private void CloseTrayOnNewPhase()
+    {
+        if (View is not { } v || _trayFor == (v.Round, v.Phase)) return;
+        _trayFor = (v.Round, v.Phase);
+        _open = false;
+    }
     private string? _toast;
     private CancellationTokenSource? _toastTimer;
     private bool? _dayMode;
@@ -128,7 +185,7 @@ else
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (View is { } v && Client.ClosedReason is null && Client.KickedReason is null)
-            await JS.InvokeVoidAsync("nightglass.table", _scene, _hud, _tray, v.YourSeat);
+            await JS.InvokeVoidAsync("nightglass.table", _scene, _hud, _tray, v.YourSeat, MeFor(v));
         else
             await JS.InvokeVoidAsync("nightglass.table", null, null, null, null);
         var day = View?.Phase is RoomPhase.Day or RoomPhase.Voting or RoomPhase.Results;
@@ -139,7 +196,7 @@ else
         }
     }
 
-    private void Refresh() => InvokeAsync(StateHasChanged);
+    private void Refresh() => InvokeAsync(() => { CloseTrayOnNewPhase(); StateHasChanged(); });
 
     private void ShowError(string message)
     {

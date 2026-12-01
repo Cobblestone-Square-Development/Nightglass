@@ -49,7 +49,7 @@ public class Wave2UiTests
         Assert.Equal(["The Werewolves: P0. The Spy: P1."], cut.RevealLines());
         cut.Press("Got it");
         Assert.Equal(["Acknowledge"], t.Client.Calls);
-        Assert.Contains("done", cut.Eyebrow());
+        Assert.Contains("Done", cut.Eyebrow());
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public class Wave2UiTests
         var cut = t.Render();
         Assert.Equal(["The Jester: P1."], cut.RevealLines());
         cut.Press("Got it");
-        Assert.Contains("done", cut.Eyebrow());
+        Assert.Contains("Done", cut.Eyebrow());
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public class Wave2UiTests
         t.Start();
         t.SkipTo(Matchmaker);
         var cut = t.Render();
-        Assert.Contains("Not your turn", cut.Eyebrow());
+        Assert.Contains("Tap along", cut.Eyebrow());
         Assert.Equal(["P0", "P1", "You"], cut.Choices());
     }
 
@@ -215,6 +215,7 @@ public class Wave2UiTests
         Assert.Null(t.Room.StartVotingNow(t.Host));
         t.Advance(20);
         var cut = t.Render();
+        cut.OpenTray();
         cut.FindAll(".tabs button").Single(b => b.TextContent == "Replay").Click();
 
         string Line() => cut.Find(".replay-line").TextContent.Trim();

@@ -7,40 +7,16 @@ struct DayView: View {
     let view: PlayerView
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(spacing: 14) {
             let held = client.heldLines(view, onlyAfterStep: false)
             if !held.isEmpty {
                 // The last night step can end the moment after you act: keep what you saw up until you've read it.
                 HeldResults(lines: held) { client.readResults() }
             }
-
-            if let role = view.startingRole {
-                RoleCard(role: role, hint: "Hold to see your night") {
-                    Panel {
-                        Eyebrow("Your night", color: .textDim)
-                        ForEach(lines, id: \.self) { Text($0).foregroundStyle(Color.moon) }
-                        Text("This is the card you were dealt. It may have moved since.").font(.footnote).foregroundStyle(Color.textFaint)
-                    }
-                }
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                Eyebrow("In this game", color: .textDim)
-                RoleChips(roles: view.roster)
-                Eyebrow("Night order", color: .textDim).padding(.top, 6)
-                RoleChips(roles: view.nightOrder)
-            }
-
-            Spacer(minLength: 0)
             if view.youAreHost {
-                Button("Everyone's ready: vote now") { Task { await client.send("StartVotingNow") } }
-                    .buttonStyle(QuietButton())
+                Button("Vote now") { Task { await client.send("StartVotingNow") } }.buttonStyle(QuietButton())
             }
         }
-    }
-
-    private var lines: [String] {
-        view.knowledge.compactMap { Words.describe($0.event, names: view.seatNames, me: view.yourSeat) }
     }
 }
 
@@ -63,8 +39,6 @@ struct VoteView: View {
                 Task { await client.send("SelectVote", AnyEncodable(VoteChoice.noOne)) }
             }
 
-            Spacer(minLength: 0)
-
             HStack(spacing: 5) {
                 ForEach(view.seatNames.indices, id: \.self) { i in
                     Capsule().fill(i < view.lockedCount ? Color.village : Color.line).frame(height: 6)
@@ -73,7 +47,7 @@ struct VoteView: View {
             .accessibilityLabel("\(view.lockedCount) of \(view.seatNames.count) locked")
 
             if view.yourVoteLocked {
-                Text("Locked in. Waiting for the others…").foregroundStyle(Color.textDim).frame(maxWidth: .infinity)
+                Text("Locked in").foregroundStyle(Color.textDim).frame(maxWidth: .infinity)
             } else {
                 Button("Lock my vote") { Task { await client.send("LockVote") } }
                     .buttonStyle(PrimaryButton())
@@ -86,17 +60,22 @@ struct VoteView: View {
 struct ResultsView: View {
     @EnvironmentObject private var client: GameClient
     let view: PlayerView
+    /// The review (tray slid up) rather than the closed tray's host actions.
+    var details = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            if let result = view.result {
-                VStack(spacing: 6) {
-                    let fates = Words.fates(result, names: view.seatNames)
-                    Text(fates.isEmpty ? "Nobody died." : fates.joined(separator: ". ") + ".")
-                        .multilineTextAlignment(.center).foregroundStyle(Color.text)
+        if !details {
+            if view.youAreHost {
+                VStack(spacing: 10) {
+                    Button("Deal again") { Task { await client.send("StartGame") } }.buttonStyle(PrimaryButton())
+                    Button("Change roles or players") { Task { await client.send("ReturnToLobby") } }.buttonStyle(QuietButton())
                 }
-                .frame(maxWidth: .infinity)
-
+            }
+        } else if let result = view.result {
+            VStack(alignment: .leading, spacing: 14) {
+                let fates = Words.fates(result, names: view.seatNames)
+                Text(fates.isEmpty ? "Nobody died." : fates.joined(separator: ". ") + ".")
+                    .foregroundStyle(Color.text)
                 Panel {
                     ForEach(result.table) { row in
                         HStack(spacing: 10) {
@@ -117,12 +96,6 @@ struct ResultsView: View {
                     }
                 }
             }
-
-            Spacer(minLength: 0)
-            if view.youAreHost {
-                Button("Play again") { Task { await client.send("ReturnToLobby") } }.buttonStyle(PrimaryButton())
-            }
-            Button("Leave room") { Task { await client.leave() } }.buttonStyle(QuietButton())
         }
     }
 

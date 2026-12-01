@@ -44,32 +44,28 @@ struct RootView: View {
     }
 }
 
-/// The whole screen is the table. Instructions are written over the top of it; your controls sit in a tray that
-/// stays at the bottom. The scene frames the table in the space between them.
+/// The whole screen is the table. What you need right now is written over the top of it; the tray at the bottom
+/// holds only the choice in front of you. Slide the tray up for your card, the roles and settings.
 struct GameScreen: View {
     @EnvironmentObject private var client: GameClient
     let view: PlayerView
     @State private var hudBottom: CGFloat = 0
     @State private var trayHeight: CGFloat = 0
-    @State private var contentHeight: CGFloat = 320
+    @State private var contentHeight: CGFloat = 200
+    @State private var open = false
+    @State private var sheet: TraySheet?
 
     var body: some View {
         GeometryReader { root in
             ZStack(alignment: .top) {
                 TableScene(code: view.roomCode, seat: view.phase == .lobby ? lobbyIndex : view.yourSeat,
-                           insetTop: hudBottom, insetBottom: trayHeight + root.safeAreaInsets.bottom)
+                           insetTop: hudBottom, insetBottom: trayHeight + root.safeAreaInsets.bottom,
+                           myRole: myRole, myTurn: myTurn)
                     .ignoresSafeArea()
 
                 VStack(spacing: 0) {
                     VStack(spacing: 8) {
-                        HStack {
-                            if view.phase != .lobby {
-                                Text(view.roomCode).font(.serif(15)).tracking(4).foregroundStyle(Color.textDim)
-                            }
-                            Spacer()
-                            LinkBadge(state: client.link)
-                        }
-                        .frame(minHeight: 22)
+                        LinkBadge(state: client.link).frame(maxWidth: .infinity, alignment: .leading)
                         TableHud(view: view)
                     }
                     .padding(.horizontal, 20)
@@ -81,30 +77,47 @@ struct GameScreen: View {
 
                     Spacer(minLength: 12)
 
-                    tray(maxHeight: root.size.height * 0.52)
+                    tray(maxHeight: root.size.height * (open ? 0.86 : 0.46))
                         .background(GeometryReader { g in Color.clear.preference(key: TrayHeight.self, value: g.size.height) })
                 }
             }
         }
+        // While the tray is slid up over the table, keep framing the table as for the closed tray.
         .onPreferenceChange(HudBottom.self) { hudBottom = $0 }
-        .onPreferenceChange(TrayHeight.self) { trayHeight = $0 }
-        .overlay {
-            if view.paused {
-                Text("Paused").font(.serif(28)).padding(.horizontal, 24).padding(.vertical, 12)
-                    .background(.ultraThinMaterial, in: Capsule())
+        .onPreferenceChange(TrayHeight.self) { if !open { trayHeight = $0 } }
+        // Every phase starts with the tray closed, showing only what to pick.
+        .onChange(of: "\(view.round):\(view.phase.rawValue)") { _, _ in open = false }
+        .sheet(item: $sheet) { which in
+            switch which {
+            case .roles: RolesSheet(view: view)
+            case .settings: SettingsSheet(view: view).environmentObject(client)
             }
         }
+        .animation(.easeInOut(duration: 0.3), value: open)
     }
 
-    /// The controls: as tall as they need, up to about half the screen, then they scroll.
     private func tray(maxHeight: CGFloat) -> some View {
-        ScrollView {
-            controls.background(GeometryReader { g in Color.clear.preference(key: ContentHeight.self, value: g.size.height) })
+        VStack(spacing: 0) {
+            handle
+            ScrollView {
+                VStack(spacing: 16) {
+                    actions
+                    if open {
+                        Divider().overlay(Color.line)
+                        TrayDetails(view: view) { sheet = $0 }
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 14)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
+                .background(GeometryReader { g in Color.clear.preference(key: ContentHeight.self, value: g.size.height) })
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: min(contentHeight, maxHeight - 26))
+            .onPreferenceChange(ContentHeight.self) { contentHeight = $0 }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(height: min(max(contentHeight, 80), maxHeight))
         .frame(maxWidth: .infinity)
-        .onPreferenceChange(ContentHeight.self) { contentHeight = $0 }
         .background {
             UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22)
                 .fill(Color.ink1.opacity(0.82))
@@ -114,26 +127,36 @@ struct GameScreen: View {
         }
     }
 
-    private var controls: some View {
-                Group {
-                    switch view.phase {
-                    case .lobby: LobbyView(view: view)
-                    case .night where view.classic != nil: ClassicNightView(view: view)
-                    case .day where view.classic != nil: ClassicDayView(view: view)
-                    case .voting where view.classic != nil: ClassicVoteView(view: view)
-                    case .results where view.classic != nil: ClassicResultsView(view: view)
-                    case .night: NightView(view: view)
-                    case .day: DayView(view: view)
-                    case .voting: VoteView(view: view)
-                    case .results: ResultsView(view: view)
-                    case .unknown: Text("Update the app to keep playing.").foregroundStyle(Color.textDim)
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 18)
-                .padding(.bottom, 16)
-                .frame(maxWidth: 560)
-                .frame(maxWidth: .infinity)
+    /// Tap or swipe to slide the tray up or down.
+    private var handle: some View {
+        Capsule().fill(Color.textFaint).frame(width: 40, height: 5)
+            .frame(maxWidth: .infinity, minHeight: 26)
+            .contentShape(Rectangle())
+            .onTapGesture { open.toggle() }
+            .gesture(DragGesture(minimumDistance: 12).onEnded { g in
+                if g.translation.height < -24 { open = true } else if g.translation.height > 24 { open = false }
+            })
+            .accessibilityElement()
+            .accessibilityLabel(open ? "Close" : "Your card, roles and settings")
+            .accessibilityAddTraits(.isButton)
+    }
+
+    /// The choice in front of you, and nothing else.
+    @ViewBuilder
+    private var actions: some View {
+        switch view.phase {
+        case .lobby: LobbyView(view: view)
+        case .night where view.yourSeat == nil, .day where view.yourSeat == nil, .voting where view.yourSeat == nil: EmptyView()
+        case .night where view.classic != nil: ClassicNightView(view: view)
+        case .day where view.classic != nil: ClassicDayView(view: view)
+        case .voting where view.classic != nil: ClassicVoteView(view: view)
+        case .results where view.classic != nil: ClassicResultsView(view: view)
+        case .night: NightView(view: view)
+        case .day: DayView(view: view)
+        case .voting: VoteView(view: view)
+        case .results: ResultsView(view: view)
+        case .unknown: EmptyView()
+        }
     }
 
     private struct HudBottom: PreferenceKey {
@@ -149,6 +172,15 @@ struct GameScreen: View {
     private struct ContentHeight: PreferenceKey {
         static let defaultValue: CGFloat = 0
         static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+    }
+
+    private var myTurn: Bool {
+        view.phase == .night && !view.paused && view.prompt.map { !$0.isDecoy } == true
+    }
+
+    private var myRole: RoleId? {
+        if let p = view.prompt, !p.isDecoy, let acting = p.actingAs { return acting }
+        return view.startingRole
     }
 
     /// In the lobby, seats aren't fixed yet; the table lists players in join order.

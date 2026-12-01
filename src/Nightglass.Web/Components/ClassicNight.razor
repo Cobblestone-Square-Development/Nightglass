@@ -1,7 +1,7 @@
 @inject GameClient Client
 
 @* A classic night. The question is written over the table and everyone alive answers it here. The Werewolves also
-   agree on a victim, below the answer, so from across the table every phone looks much the same. *@
+   agree on a victim, below the answer; their fellow wolves' picks show on the names. *@
 @{
     var c = View.Classic!;
     var me = View.YourSeat;
@@ -16,7 +16,6 @@
     @if (alive && !View.Paused)
     {
         <div class="panel stack">
-            <div class="eyebrow">Your answer</div>
             <div class="choices">
                 @foreach (var seat in c.Alive.Where(s => s != me))
                 {
@@ -24,17 +23,12 @@
                     <button class="choice @(c.YourSuspect == s ? "selected" : "")" @onclick="() => Client.Do(HubMethods.Suspect, s)">@names[s]</button>
                 }
             </div>
-            @if (c.YourSuspect is not null)
-            {
-                <p class="center faint small">Answered. You can change it until dawn.</p>
-            }
         </div>
 
         @if (wolf)
         {
             <div class="panel stack">
-                <div class="eyebrow">Choose tonight's victim</div>
-                <p class="dim small">The pack must agree. @(c.FellowWolves!.Count == 0 ? "You hunt alone." : $"Your pack: {Text.List(c.FellowWolves.Select(s => names[s]))}.")</p>
+                <div class="eyebrow">Victim</div>
                 <div class="choices">
                     @foreach (var seat in c.Alive.Where(s => s != me && !c.FellowWolves.Contains(s)))
                     {
@@ -51,18 +45,9 @@
 
     @if (View.YouAreHost && View.Step is { Overdue: true })
     {
-        <div class="banner warn stack">
-            <span>Someone hasn't answered, or the wolves can't agree.</span>
-            <button class="btn btn-small" @onclick="() => Client.Do(HubMethods.ForceStep)">End the night</button>
-        </div>
+        <button class="btn btn-block" @onclick="() => Client.Do(HubMethods.ForceStep)">End the night</button>
     }
 
-    @if (View.StartingRole is { } role && alive)
-    {
-        <div class="screen-bottom">
-            <RoleReveal Role="role" Hint="Slide to check your card" />
-        </div>
-    }
 </div>
 
 @code {

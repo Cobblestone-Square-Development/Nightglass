@@ -14,13 +14,15 @@ window.nightglass = {
 
   // The room page: the 3D table fills the screen behind the instructions (top) and the tray (bottom). Tell the scene
   // which seat is "you" and how much of the screen they cover, so it frames the table in the space between.
-  table(scene, hud, tray, you) {
-    const t = (this._table ??= { scene: null, ro: null, you: undefined, last: "" });
+  table(scene, hud, tray, you, me) {
+    const t = (this._table ??= { scene: null, ro: null, you: undefined, me: "", last: "" });
     const on = !!(scene && hud && tray);
     document.body.classList.toggle("on-table", on);
-    if (!on) { t.ro?.disconnect(); t.ro = null; t.scene = null; t.last = ""; t.you = undefined; return; }
+    if (!on) { t.ro?.disconnect(); t.ro = null; t.scene = null; t.last = ""; t.you = undefined; t.me = ""; return; }
     const send = (msg) => { try { scene.contentWindow?.postMessage(msg, location.origin); } catch { /* not loaded */ } };
     const insets = (force) => {
+      // While the tray is slid up over the table, keep framing the table as for the closed tray.
+      if (tray.classList.contains("open") && t.last) return;
       const top = Math.round(hud.getBoundingClientRect().bottom);
       const bottom = Math.round(window.innerHeight - tray.getBoundingClientRect().top);
       const key = `${top}:${bottom}`;
@@ -33,10 +35,17 @@ window.nightglass = {
       t.scene = scene;
       t.ro = new ResizeObserver(() => insets(false));
       t.ro.observe(hud); t.ro.observe(tray); t.ro.observe(document.body);
-      scene.addEventListener("load", () => { insets(true); send({ type: "nightglass:you", seat: t.you ?? null }); });
+      scene.addEventListener("load", () => {
+        insets(true);
+        send({ type: "nightglass:you", seat: t.you ?? null });
+        if (t.me) send({ type: "nightglass:me", ...JSON.parse(t.me) });
+      });
     }
     insets(false);
     if (you !== t.you) { t.you = you; send({ type: "nightglass:you", seat: you ?? null }); }
+    // Your role and whether it's your turn: only ever sent to this phone's own table.
+    const meKey = JSON.stringify(me ?? null);
+    if (meKey !== t.me) { t.me = meKey; if (me) send({ type: "nightglass:me", ...me }); }
   },
 
   // Warm the sky at dawn.

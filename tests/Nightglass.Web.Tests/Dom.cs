@@ -18,6 +18,19 @@ public static class Dom
     public static string Eyebrow(this IRenderedComponent<RoomPage> cut) =>
         string.Join(" | ", cut.FindAll(".table-hud .hud-sub, .panel .eyebrow").Select(e => e.TextContent.Trim()));
 
+    /// <summary>Slide the tray up: your card, what you know, the lobby setup or the review, and the icons.</summary>
+    public static void OpenTray(this IRenderedComponent<RoomPage> cut)
+    {
+        if (cut.FindAll(".table-tray.open").Count == 0) cut.Find(".tray-handle").Click();
+    }
+
+    /// <summary>Open the Settings sheet (under the card, in the slid-up tray).</summary>
+    public static void OpenSettings(this IRenderedComponent<RoomPage> cut)
+    {
+        cut.OpenTray();
+        cut.Find("button.tray-icon[aria-label=\"Settings\"]").Click();
+    }
+
     /// <summary>The big title written over the table.</summary>
     public static string HudTitle(this IRenderedComponent<RoomPage> cut) =>
         cut.FindAll(".table-hud .hud-title").Select(e => e.TextContent.Trim()).SingleOrDefault() ?? "";
