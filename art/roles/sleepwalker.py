@@ -15,8 +15,8 @@ def letter_z(name, material, loc):
     return z
 
 
-def build():
-    team = kit.plinth(TEAM)
+def build(team):
+    """Build the model on the plinth; `team` is the team-colour material."""
     linen = kit.mat("Pillow", "#d8d4ea", rough=0.9)
     skin = kit.mat("Skin", "#e8c9a0", rough=0.6)
     cap = kit.mat("Nightcap", "#5b6ea8", rough=0.85)
@@ -60,4 +60,3 @@ def build():
             obj.rotation_euler.y += math.radians(-15) * math.sin(2 * math.pi * p)
 
         kit.animate(z, drift, step=1)
-    return team

@@ -140,7 +140,7 @@
         {
             <select class="input" value="@(View.Settings.DaySecondsIsDefault ? "default" : View.Settings.DaySeconds.ToString())"
                     @onchange="SetDay">
-                <option value="default">Recommended (@Text.Clock(DefaultSeconds * 1000L))</option>
+                <option value="default">Recommended (@Text.Clock(View.Settings.DefaultDaySeconds * 1000L))</option>
                 @foreach (var minutes in new[] { 5, 6, 7, 8, 10, 12, 15, 20 })
                 {
                     <option value="@(minutes * 60)">@minutes minutes</option>
@@ -183,7 +183,7 @@
     private string _tvCode = "";
     private string? _tvStatus;
 
-    private string Host => new Uri(Nav.BaseUri).Authority;
+    private string Host => Nav.Authority();
 
     private async Task Pair()
     {
@@ -199,12 +199,9 @@
         if (await Client.UnpairScreens()) _tvStatus = "All TVs unpaired.";
     }
 
-    private string TableUrl => $"{new Uri(Nav.BaseUri).Authority}/table/{View.RoomCode}";
+    private string TableUrl => $"{Host}/table/{View.RoomCode}";
 
     private bool HasErrors => View.SetupIssues.Any(i => i.Severity == IssueSeverity.Error);
-
-    // Mirrors RoomOptions.DefaultDaySeconds on the server.
-    private int DefaultSeconds => Math.Max(300, 300 + 30 * Math.Max(0, View.Players.Count - 5));
 
     private async Task Then(Task<bool> action)
     {

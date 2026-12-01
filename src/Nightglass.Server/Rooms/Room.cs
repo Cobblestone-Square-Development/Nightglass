@@ -45,16 +45,17 @@ public sealed class Room
     private string?[] _seatPlayers = [];
     private int _round;
     private bool _scored;
+    private ResultInfo? _result; // built once per finished game; see ResultNow
 
-    // Timers. All absolute; while paused they're converted to "remaining" and restored on resume.
+    // Timers. All absolute; on resume they all shift forward by however long the game was paused.
     private string _timedKey = "";
     private DateTimeOffset _phaseStartedAt;
     private DateTimeOffset? _deadline;     // day / vote
     private DateTimeOffset? _stepMinAt;    // night: earliest auto-advance
     private DateTimeOffset? _stepOverdueAt;
     private bool _overdueAnnounced;
-    private bool _paused;
-    private TimeSpan? _pausedDeadline, _pausedStepMin, _pausedOverdue, _pausedPhaseStart;
+    private DateTimeOffset? _pausedAt;
+    private bool Paused => _pausedAt is not null;
 
     /// <summary>Tests swap this to deal known cards.</summary>
     internal Func<GameSetup, ulong, Game> GameFactory { get; set; } = Game.Create;
@@ -184,6 +185,7 @@ public sealed class Room
             var closure = new Closure(_members.SelectMany(m => m.Connections).Distinct().ToList(), _tables.ToList());
             Closed = true;
             _game = null;
+            _result = null;
             foreach (var m in _members) m.Connections.Clear();
             _tables.Clear();
             return closure;
@@ -332,7 +334,8 @@ public sealed class Room
             _seatPlayers = players.Select(p => (string?)p.Id).ToArray();
             _round++;
             _scored = false;
-            _paused = false;
+            _result = null;
+            _pausedAt = null;
             _timedKey = "";
             SyncTimers();
             return Touched();
@@ -346,8 +349,9 @@ public sealed class Room
         {
             if (HostCheck(hostId) is { } error) return error;
             _game = null;
+            _result = null;
             _seatPlayers = [];
-            _paused = false;
+            _pausedAt = null;
             _deadline = _stepMinAt = _stepOverdueAt = null;
             foreach (var m in _members) m.Waiting = false;
             return Touched();
@@ -360,13 +364,8 @@ public sealed class Room
         {
             if (HostCheck(hostId) is { } error) return error;
             if (!GameInProgress) return "Nothing to pause.";
-            if (_paused) return null;
-            var now = Now;
-            _pausedDeadline = _deadline - now;
-            _pausedStepMin = _stepMinAt - now;
-            _pausedOverdue = _stepOverdueAt - now;
-            _pausedPhaseStart = now - _phaseStartedAt;
-            _paused = true;
+            if (Paused) return null;
+            _pausedAt = Now;
             return Touched();
         }
     }
@@ -376,13 +375,13 @@ public sealed class Room
         lock (_gate)
         {
             if (HostCheck(hostId) is { } error) return error;
-            if (!_paused) return null;
-            var now = Now;
-            _deadline = now + _pausedDeadline;
-            _stepMinAt = now + _pausedStepMin;
-            _stepOverdueAt = now + _pausedOverdue;
-            _phaseStartedAt = now - (_pausedPhaseStart ?? TimeSpan.Zero);
-            _paused = false;
+            if (_pausedAt is not { } pausedAt) return null;
+            var paused = Now - pausedAt;
+            _deadline += paused;
+            _stepMinAt += paused;
+            _stepOverdueAt += paused;
+            _phaseStartedAt += paused;
+            _pausedAt = null;
             return Touched();
         }
     }
@@ -394,7 +393,7 @@ public sealed class Room
         {
             if (HostCheck(hostId) is { } error) return error;
             if (_game?.Phase != Phase.Night) return "It is not night.";
-            if (_paused) return "The game is paused.";
+            if (Paused) return "The game is paused.";
             if (Now < _stepMinAt) return "Wait for the step's minimum time.";
             return Run(new ForceAdvanceNight());
         }
@@ -418,7 +417,7 @@ public sealed class Room
         lock (_gate)
         {
             if (_game is null) return "No game is running.";
-            if (_paused) return "The game is paused.";
+            if (Paused) return "The game is paused.";
             var seat = Array.IndexOf(_seatPlayers, playerId);
             if (seat < 0) return "You're not in this game.";
             return Run(make(seat));
@@ -444,7 +443,7 @@ public sealed class Room
                 changed = true;
             }
 
-            if (_game is null || _paused || _game.Phase == Phase.Ended) return changed;
+            if (_game is null || Paused || _game.Phase == Phase.Ended) return changed;
 
             changed |= TickBots(now);
 
@@ -493,85 +492,120 @@ public sealed class Room
 
     // ── Views ────────────────────────────────────────────────────────────
 
+    /// <summary>Each view with every connection it goes to, so it's serialized once however many connections share it.</summary>
     public sealed record Snapshot(
-        IReadOnlyList<(string Connection, PlayerView View)> Players,
-        IReadOnlyList<(string Connection, TableView View)> Tables);
+        IReadOnlyList<(IReadOnlyList<string> Connections, PlayerView View)> Players,
+        (IReadOnlyList<string> Connections, TableView View)? Table);
 
     /// <summary>Build every connected client's view under the lock, to be sent outside it.</summary>
     public Snapshot TakeSnapshot()
     {
         lock (_gate)
         {
-            var players = new List<(string, PlayerView)>();
-            foreach (var m in _members)
-            {
-                if (m.Connections.Count == 0) continue;
-                var view = BuildPlayerView(m);
-                players.AddRange(m.Connections.Select(c => (c, view)));
-            }
-            var table = _tables.Count > 0 ? BuildTableView() : null;
-            return new Snapshot(players, _tables.Select(c => (c, table!)).ToList());
+            var shared = SharedNow();
+            var players = _members.Where(m => m.Connections.Count > 0)
+                .Select(m => ((IReadOnlyList<string>)m.Connections.ToList(), BuildPlayerView(m, shared)))
+                .ToList();
+            var table = _tables.Count > 0 ? (_tables.ToList(), BuildTableView(shared)) : default((IReadOnlyList<string>, TableView)?);
+            return new Snapshot(players, table);
+        }
+    }
+
+    /// <summary>Just this player's view, for a change only they can see (such as picking who to vote for).</summary>
+    public Snapshot SnapshotFor(string playerId)
+    {
+        lock (_gate)
+        {
+            if (Find(playerId) is not { Connections.Count: > 0 } m) return new Snapshot([], null);
+            return new Snapshot([(m.Connections.ToList(), BuildPlayerView(m, SharedNow()))], null);
         }
     }
 
     public PlayerView ViewFor(string playerId)
     {
-        lock (_gate) return BuildPlayerView(Find(playerId) ?? throw new KeyNotFoundException(playerId));
+        lock (_gate) return BuildPlayerView(Find(playerId) ?? throw new KeyNotFoundException(playerId), SharedNow());
     }
 
     public TableView TableViewNow()
     {
-        lock (_gate) return BuildTableView();
+        lock (_gate) return BuildTableView(SharedNow());
     }
 
-    private PlayerView BuildPlayerView(Member me)
+    /// <summary>The parts of the views that are the same for every client, built once per snapshot.</summary>
+    private sealed record Shared(
+        RoomPhase Phase,
+        long ServerNowMs,
+        IReadOnlyList<PlayerSummary> Players,
+        IReadOnlyList<RoleId> Roster,
+        IReadOnlyList<RoleId> NightOrder,
+        IReadOnlyList<SetupIssue> SetupIssues,
+        RoomSettings Settings,
+        Countdown? Countdown,
+        IReadOnlyList<string> SeatNames,
+        StepInfo? Step,
+        int LockedCount,
+        ResultInfo? Result);
+
+    private Shared SharedNow()
     {
         var game = _game;
-        var seat = Array.IndexOf(_seatPlayers, me.Id) is var s and >= 0 ? s : (int?)null;
-        var inGame = game is not null && seat is not null;
         var roster = game?.Setup.Roster ?? CurrentRoster(_members.Count);
+        return new Shared(
+            RoomPhaseNow,
+            Now.ToUnixTimeMilliseconds(),
+            Summaries(),
+            roster,
+            game?.NightPlan ?? Roles.NightPlan(roster),
+            game is null || game.Phase == Phase.Ended ? SetupRules.Validate(_members.Count, CurrentRoster(_members.Count)) : [],
+            Settings(),
+            CountdownNow(),
+            game?.Setup.Players ?? [],
+            StepNow(),
+            game is { Phase: Phase.Voting or Phase.Ended } ? game.LockedCount : 0,
+            ResultNow());
+    }
+
+    private PlayerView BuildPlayerView(Member me, Shared shared)
+    {
+        var game = _game;
+        var seat = SeatOf(me.Id);
+        var inGame = game is not null && seat is not null;
 
         return new PlayerView(
             RoomCode: Code,
             YouId: me.Id,
             YouAreHost: me.Id == _hostId,
             BotsAllowed: _options.AllowBots,
-            Phase: RoomPhaseNow,
-            Paused: _paused,
+            Phase: shared.Phase,
+            Paused: Paused,
             Round: _round,
-            ServerNowMs: Now.ToUnixTimeMilliseconds(),
-            Players: Summaries(),
-            Roster: roster,
+            ServerNowMs: shared.ServerNowMs,
+            Players: shared.Players,
+            Roster: shared.Roster,
             RosterIsAuto: _customRoster is null,
             PresetId: _customRoster is null ? _presetId : null,
-            NightOrder: game?.NightPlan ?? NightOrderOf(roster),
-            SetupIssues: game is null || game.Phase == Phase.Ended ? SetupRules.Validate(_members.Count, CurrentRoster(_members.Count)) : [],
-            Settings: Settings(),
-            Countdown: CountdownNow(),
-            SeatNames: game?.Setup.Players ?? [],
+            NightOrder: shared.NightOrder,
+            SetupIssues: shared.SetupIssues,
+            Settings: shared.Settings,
+            Countdown: shared.Countdown,
+            SeatNames: shared.SeatNames,
             YourSeat: seat,
             StartingRole: inGame ? game!.StartingRole(seat!.Value) : null,
-            Step: StepNow(),
-            Prompt: inGame && !_paused ? game!.GetPrompt(seat!.Value) : null,
-            Knowledge: inGame
-                ? game!.Events.Where(e => e.Visibility.Kind == VisibilityKind.Private && e.Visibility.Seats.Contains(seat!.Value)).ToList()
-                : [],
-            LockedCount: game is { Phase: Phase.Voting or Phase.Ended } ? game.LockedCount : 0,
+            Step: shared.Step,
+            Prompt: inGame && !Paused ? game!.GetPrompt(seat!.Value) : null,
+            Knowledge: inGame ? game!.PrivateEvents(seat!.Value) : [],
+            LockedCount: shared.LockedCount,
             YourVote: inGame && game!.Phase is Phase.Voting or Phase.Ended ? game.SelectedVote(seat!.Value) : null,
             YourVoteLocked: inGame && game!.IsLocked(seat!.Value),
-            Result: ResultNow());
+            Result: shared.Result);
     }
 
-    private TableView BuildTableView()
-    {
-        var roster = _game?.Setup.Roster ?? CurrentRoster(_members.Count);
-        return new TableView(
-            Code, RoomPhaseNow, _paused, _round, Now.ToUnixTimeMilliseconds(), Summaries(), roster,
-            _game?.NightPlan ?? NightOrderOf(roster), CountdownNow(), _game?.Setup.Players ?? [], StepNow(),
-            _game is { Phase: Phase.Voting or Phase.Ended } ? _game.LockedCount : 0,
+    private TableView BuildTableView(Shared shared) =>
+        new(
+            Code, shared.Phase, Paused, _round, shared.ServerNowMs, shared.Players, shared.Roster,
+            shared.NightOrder, shared.Countdown, shared.SeatNames, shared.Step, shared.LockedCount,
             _game is { Phase: Phase.Voting } ? Enumerable.Range(0, _game.PlayerCount).Where(_game.IsLocked).ToList() : [],
-            ResultNow());
-    }
+            shared.Result);
 
     private RoomPhase RoomPhaseNow => _game?.Phase switch
     {
@@ -585,20 +619,20 @@ public sealed class Room
     private List<PlayerSummary> Summaries() =>
         _members.Select(m => new PlayerSummary(
             m.Id, m.Name, m.Id == _hostId, m.IsBot, m.Connected,
-            Array.IndexOf(_seatPlayers, m.Id) is var s and >= 0 ? s : null,
+            SeatOf(m.Id),
             m.Waiting, m.Wins, m.Played)).ToList();
 
     private RoomSettings Settings()
     {
         var players = _game?.PlayerCount ?? _members.Count;
-        return new RoomSettings(DaySeconds(players), _daySecondsOverride is null, _options.VoteSeconds, _options.NightStepSeconds);
+        return new RoomSettings(DaySeconds(players), _daySecondsOverride is null, _options.VoteSeconds, _options.DefaultDaySeconds(players));
     }
 
     private Countdown? CountdownNow()
     {
         if (_game?.Phase is not (Phase.Day or Phase.Voting)) return null;
-        return _paused
-            ? new Countdown(null, (long?)_pausedDeadline?.TotalMilliseconds)
+        return Paused
+            ? new Countdown(null, (long?)(_deadline - _pausedAt)?.TotalMilliseconds)
             : new Countdown(_deadline?.ToUnixTimeMilliseconds(), null);
     }
 
@@ -607,17 +641,9 @@ public sealed class Room
             ? new StepInfo(_game.StepIndex, _game.NightPlan.Count, role, _overdueAnnounced && !_game.IsStepComplete)
             : null;
 
-    private ResultInfo? ResultNow()
-    {
-        if (_game is not { Phase: Phase.Ended, Outcome: { } outcome }) return null;
-        return new ResultInfo(
-            outcome,
-            Review.Table(_game),
-            Review.NightFrames(_game),
-            Enumerable.Range(0, _game.PlayerCount).Select(s => Review.WhatTheyKnew(_game, s)).ToList(),
-            _game.Events.OfType<PlayerDied>().ToList(),
-            _game.Events.OfType<PlayerSaved>().ToList());
-    }
+    /// <summary>The review never changes once the game has ended, so it's built once and reused for every view.</summary>
+    private ResultInfo? ResultNow() =>
+        _game is { Phase: Phase.Ended } ? _result ??= ResultInfo.From(_game) : null;
 
     // ── Internals ────────────────────────────────────────────────────────
 
@@ -656,7 +682,8 @@ public sealed class Room
         if (key == _timedKey) return;
         _timedKey = key;
 
-        var now = Now;
+        // A timer started while paused (the host calling the vote early) starts counting once the game resumes.
+        var now = _pausedAt ?? Now;
         _phaseStartedAt = now;
         _overdueAnnounced = false;
         _deadline = _stepMinAt = _stepOverdueAt = null;
@@ -680,8 +707,7 @@ public sealed class Room
     private IReadOnlyList<RoleId> CurrentRoster(int players) =>
         _customRoster ?? Presets.Family(_presetId)?.For(players)?.Roster ?? [];
 
-    private static IReadOnlyList<RoleId> NightOrderOf(IReadOnlyList<RoleId> roster) =>
-        Roles.NightPlan(roster);
+    private int? SeatOf(string id) => Array.IndexOf(_seatPlayers, id) is var s and >= 0 ? s : null;
 
     private string? HostCheck(string playerId) => playerId == _hostId ? null : "Only the host can do that.";
 

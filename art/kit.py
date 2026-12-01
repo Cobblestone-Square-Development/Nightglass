@@ -136,6 +136,17 @@ def plinth(team_colour):
     return team
 
 
+def crescent(name, radius, depth, loc, material, bite, offset, verts=32, parent=None, cut_depth=None):
+    """A crescent moon facing the camera: a disc of `radius` with a disc of radius `bite` cut out of it, its centre
+    moved by `offset` (x, z) from the disc's. The cutter is `cut_depth` thick (default: 4x the disc)."""
+    face_camera = (math.radians(90), 0, 0)
+    disc = cyl(name, radius, depth, loc, material, verts=verts, rot=face_camera, parent=parent)
+    x, y, z = loc
+    hole = cyl(f"{name}Cut", bite, cut_depth or depth * 4, (x + offset[0], y, z + offset[1]), None, verts=verts, rot=face_camera,
+               parent=parent)
+    return cut(disc, hole)
+
+
 def animate(obj, fn, step=2):
     """Key obj's location, rotation and scale from fn(obj, t) for t in [0, 1], every `step` frames.
     fn must give the same pose at t=0 and t=1 so the loop is seamless."""
@@ -157,6 +168,16 @@ def animate(obj, fn, step=2):
 def wave(t, cycles=1, phase=0.0):
     """sin over the loop: whole cycles only, so it loops."""
     return math.sin(2 * math.pi * (cycles * t + phase))
+
+
+def ease(t):
+    """0 -> 1 -> 0 over the loop, easing in and out."""
+    return 0.5 - 0.5 * math.cos(2 * math.pi * t)
+
+
+def turn(t, turns=1):
+    """An angle for `turns` whole turns over the loop (negative turns go the other way)."""
+    return turns * 2 * math.pi * t
 
 
 def export(path):

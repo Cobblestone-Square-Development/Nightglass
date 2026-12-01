@@ -7,8 +7,8 @@ import kit
 TEAM = kit.VILLAGE
 
 
-def build():
-    team = kit.plinth(TEAM)
+def build(team):
+    """Build the model on the plinth; `team` is the team-colour material."""
     wall = kit.mat("Wall", "#d9ccae", rough=0.9)
     timber = kit.mat("Timber", "#5a3e2b", rough=0.8)
     thatch = kit.mat("Thatch", "#7a5634", rough=0.95)
@@ -45,4 +45,3 @@ def build():
             obj.rotation_euler.z = p * math.pi
 
         kit.animate(puff, rise, step=1)
-    return team

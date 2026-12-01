@@ -75,7 +75,12 @@ window.nightglass = {
     const css = getComputedStyle(document.documentElement);
     const serif = css.getPropertyValue("--serif").trim() || "Georgia, serif";
     const sans = css.getPropertyValue("--sans").trim() || "system-ui, sans-serif";
-    const colour = { village: "#e8a94f", wolves: "#d9475a", solo: "#a678e8" };
+    // Colours come from the stylesheet (app.css :root) so the image always matches the app.
+    const cssColour = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+    const colour = {
+      village: cssColour("--village", "#e8a94f"), wolves: cssColour("--wolves", "#d9475a"), solo: cssColour("--solo", "#a678e8"),
+    };
+    const moon = cssColour("--moon", "#f3ecd6"), ink = cssColour("--ink-1", "#0b0d17");
     const W = 1080, pad = 72, rowH = 96;
     const H = 360 + card.rows.length * rowH + 200;
     const canvas = document.createElement("canvas");
@@ -83,9 +88,9 @@ window.nightglass = {
     const g = canvas.getContext("2d");
 
     const bg = g.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#151a2e"); bg.addColorStop(1, "#0b0d17");
+    bg.addColorStop(0, "#151a2e"); bg.addColorStop(1, ink);
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    g.fillStyle = "#f3ecd6";
+    g.fillStyle = moon;
     g.shadowColor = "rgba(243,236,214,0.5)"; g.shadowBlur = 40;
     g.beginPath(); g.arc(W - pad - 40, pad + 40, 40, 0, Math.PI * 2); g.fill();
     g.shadowBlur = 0;
@@ -95,7 +100,7 @@ window.nightglass = {
       return g.measureText(str).width;
     };
     text(card.title.toUpperCase(), pad, pad + 20, `500 26px ${sans}`, "#8c8fa6");
-    text(card.verdict, pad, pad + 110, `600 72px ${serif}`, "#f3ecd6");
+    text(card.verdict, pad, pad + 110, `600 72px ${serif}`, moon);
     text(card.deaths, pad, pad + 165, `400 34px ${sans}`, "#c9c6d6");
 
     const top = 300;
@@ -107,14 +112,14 @@ window.nightglass = {
       g.fillStyle = r.won ? "rgba(243,236,214,0.07)" : "rgba(255,255,255,0.025)";
       g.beginPath(); g.roundRect(pad - 20, y, W - 2 * pad + 40, rowH - 14, 18); g.fill();
       const mid = y + (rowH - 14) / 2 + 12;
-      const nameW = text((r.died ? "☠ " : "") + r.name, pad, mid, `600 34px ${sans}`, r.died ? "#9a9cb0" : "#f3ecd6");
-      if (r.won) text("★", pad + nameW + 14, mid, `600 28px ${sans}`, "#f3ecd6");
+      const nameW = text((r.died ? "☠ " : "") + r.name, pad, mid, `600 34px ${sans}`, r.died ? "#9a9cb0" : moon);
+      if (r.won) text("★", pad + nameW + 14, mid, `600 28px ${sans}`, moon);
       let x = 380;
       if (r.starting.name !== r.final.name) {
         x += text(r.starting.name, x, mid, `400 30px ${serif}`, "#8c8fa6") + 14;
         x += text("→", x, mid, `400 28px ${sans}`, "#6d7088") + 14;
       }
-      text(r.final.name, x, mid, `600 34px ${serif}`, colour[r.final.team] ?? "#f3ecd6");
+      text(r.final.name, x, mid, `600 34px ${serif}`, colour[r.final.team] ?? moon);
       text(r.vote, W - pad, mid, `400 28px ${sans}`, "#c9c6d6", "right");
     });
 
@@ -123,7 +128,7 @@ window.nightglass = {
     let x = pad;
     card.center.forEach((c, i) => {
       if (i) x += text("·", x, cy + 50, `400 34px ${serif}`, "#6d7088") + 18;
-      x += text(c.name, x, cy + 50, `600 34px ${serif}`, colour[c.team] ?? "#f3ecd6") + 18;
+      x += text(c.name, x, cy + 50, `600 34px ${serif}`, colour[c.team] ?? moon) + 18;
     });
     text(card.date, pad, H - 50, `400 24px ${sans}`, "#6d7088");
     text("Nightglass", W - pad, H - 50, `600 30px ${serif}`, "#8c8fa6", "right");

@@ -9,6 +9,18 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Calling the vote while paused** now gives the full vote time once the game resumes, instead of whatever was left of the day.
+- **The night replay** no longer jumps back to the start when someone reconnects during the results.
+- **The lobby's recommended day length** now matches the server's setting.
+- **The results screen** lists the dead in the order they died, the same as the replay and the share image.
+
+### Changed
+
+- **Faster with big tables:** the server builds the end-of-game review once rather than once per phone, and sends each update once to all of a player's phones. Picking a vote only updates your own phones.
+- **3D role models** stop animating when none are on screen, so an idle TV or phone isn't kept busy.
+
 ## [1.2.0] - 2026-12-01
 
 ### Added

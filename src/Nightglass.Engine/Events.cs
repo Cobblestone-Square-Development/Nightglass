@@ -14,8 +14,10 @@ public sealed record Visibility(VisibilityKind Kind, IReadOnlyList<int> Seats)
     public static readonly Visibility Hidden = new(VisibilityKind.Hidden, []);
     public static Visibility To(params int[] seats) => new(VisibilityKind.Private, seats);
 
-    public bool IsVisibleTo(int seat) =>
-        Kind == VisibilityKind.Public || (Kind == VisibilityKind.Private && Seats.Contains(seat));
+    public bool IsVisibleTo(int seat) => Kind == VisibilityKind.Public || IsPrivateTo(seat);
+
+    /// <summary>Shown only to this seat (and any others listed): what that player's phone was told.</summary>
+    public bool IsPrivateTo(int seat) => Kind == VisibilityKind.Private && Seats.Contains(seat);
 }
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]

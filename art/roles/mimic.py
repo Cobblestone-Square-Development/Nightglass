@@ -20,8 +20,8 @@ def mask(name, material, parent):
     return face
 
 
-def build():
-    team = kit.plinth(TEAM)
+def build(team):
+    """Build the model on the plinth; `team` is the team-colour material."""
     porcelain = kit.mat("Porcelain", "#efe9dc", rough=0.3)
     ghost = kit.mat("Ghost", "#cdbdff", rough=0.2, emit=kit.SOLO, strength=0.8, alpha=0.35)
     brass = kit.mat("Brass", "#b8914f", rough=0.35, metal=0.85)
@@ -37,7 +37,7 @@ def build():
     mask("Copy", ghost, copy)
 
     def drift(obj, t):
-        out = 0.5 - 0.5 * math.cos(2 * math.pi * t)          # 0 -> 1 -> 0
+        out = kit.ease(t)          # 0 -> 1 -> 0
         obj.location.x += 0.3 * out
         obj.location.y += 0.08 * out
         obj.location.z += 0.05 * math.sin(math.pi * out)
@@ -46,9 +46,8 @@ def build():
     kit.animate(copy, drift)
 
     def watch(obj, t):
-        out = 0.5 - 0.5 * math.cos(2 * math.pi * t)
+        out = kit.ease(t)
         obj.rotation_euler.z += math.radians(18) * out
         obj.location.z += 0.015 * kit.wave(t, 2)
 
     kit.animate(real, watch)
-    return team

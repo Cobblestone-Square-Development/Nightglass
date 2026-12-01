@@ -8,8 +8,8 @@ import kit
 TEAM = kit.WOLVES
 
 
-def build():
-    team = kit.plinth(TEAM)
+def build(team):
+    """Build the model on the plinth; `team` is the team-colour material."""
     wood = kit.mat("Staff", "#4b3324", rough=0.9)
     bone = kit.mat("Bone", "#e7dfcc", rough=0.6)
     moon = kit.mat("Moon", "#f3ecd6", rough=0.4, emit="#f3ecd6", strength=1.5)
@@ -26,10 +26,8 @@ def build():
     for i, z in enumerate((0.35, 0.62)):
         kit.torus(f"Wrap{i}", 0.05, 0.014, (0, 0, z), team, segs=12, ring=4, parent=staff)
 
-    # Crescent: a disc with an offset disc cut out of it.
-    crescent = kit.cyl("Crescent", 0.17, 0.04, (0, 0, 1.12), moon, verts=24, rot=(math.radians(90), 0, 0), parent=staff)
-    hole = kit.cyl("CrescentCut", 0.15, 0.1, (0.08, 0, 1.17), None, verts=24, rot=(math.radians(90), 0, 0), parent=staff)
-    kit.cut(crescent, hole)
+    kit.crescent("Crescent", 0.17, 0.04, (0, 0, 1.12), moon, bite=0.15, offset=(0.08, 0.05), verts=24, parent=staff,
+                cut_depth=0.1)
     kit.ico("Skull", 0.085, (0, 0, 0.98), bone, subdiv=1, scale=(1, 0.9, 0.8), parent=staff)
     for s in (-1, 1):
         kit.ico(f"Socket{s}", 0.02, (0.03 * s, -0.07, 0.99), kit.mat("Socket", "#120f18"), subdiv=1, parent=staff)
@@ -59,8 +57,7 @@ def build():
         kit.animate(knot, flutter)
 
     def circle(obj, t):
-        obj.rotation_euler.z += 2 * math.pi * t
+        obj.rotation_euler.z += kit.turn(t)
         obj.location.z += 0.05 * kit.wave(t, 2)
 
     kit.animate(orbit, circle, step=1)
-    return team

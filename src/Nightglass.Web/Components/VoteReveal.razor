@@ -83,14 +83,9 @@
             <div class="role small">@string.Join(" · ", Result.Outcome.FinalCenterRoles.Select(Text.Name))</div>
         </div>
     </div>
-}
-
-@if (_stage >= CardsStage)
-{
     @After
 }
-
-@if (_stage < CardsStage)
+else
 {
     <button class="btn btn-ghost btn-small skip" @onclick="SkipAll">Skip</button>
 }
@@ -111,18 +106,29 @@
     private IReadOnlyList<ReviewRow> Rows => Result.Table;
     private int TallyStage => Rows.Count + 1;
     private int DeathStage => TallyStage + 1;
-    private IReadOnlyList<GameEvent> Fates => Text.Fates(Result.Deaths, Result.Saves);
+    private IReadOnlyList<GameEvent> Fates { get; set; } = [];
     private int VerdictStage => DeathStage + Fates.Count + (Result.Deaths.Count == 0 ? 1 : 0);
     private int CardsStage => VerdictStage + 1;
 
-    private List<(string Label, int Count)> Tally =>
-        Rows.Where(r => r.Vote.Kind != VoteKind.Abstain)
+    private List<(string Label, int Count)> Tally { get; set; } = [];
+    private int MaxVotes { get; set; }
+    private ResultInfo? _derivedFor;
+
+    // Read many times per render (and every reveal beat), so work them out once per result.
+    private void Derive()
+    {
+        if (ReferenceEquals(_derivedFor, Result)) return;
+        _derivedFor = Result;
+        Fates = Text.Fates(Result.Deaths, Result.Saves);
+        Tally = Rows.Where(r => r.Vote.Kind != VoteKind.Abstain)
             .GroupBy(r => r.Vote)
             .Select(g => (VoteTarget(g.Key), g.Count()))
             .OrderByDescending(t => t.Item2)
             .ToList();
+        MaxVotes = Tally.Count == 0 ? 0 : Tally.Max(t => t.Count);
+    }
 
-    private int MaxVotes => Tally.Count == 0 ? 0 : Tally.Max(t => t.Count);
+    protected override void OnParametersSet() => Derive();
 
     private string VoteTarget(VoteChoice vote) => vote.Kind switch
     {
@@ -133,6 +139,7 @@
 
     protected override void OnInitialized()
     {
+        Derive();
         if (BeatMs <= 0 || StartRevealed)
         {
             _stage = CardsStage;

@@ -39,14 +39,7 @@
                 <div class="night-moon"></div>
                 @if (View.Step is { } step)
                 {
-                    <div class="eyebrow">Night · @(step.Index + 1) of @step.Count</div>
-                    <h1>@Text.StepTitle(step.Role)</h1>
-                    <div class="steps big">
-                        @for (var i = 0; i < step.Count; i++)
-                        {
-                            <span class="@(i < step.Index ? "done" : i == step.Index ? "now" : "")"></span>
-                        }
-                    </div>
+                    <NightProgress Step="step" Large />
                     @if (step.Overdue)
                     {
                         <p class="dim">Waiting on someone… (the host can skip)</p>
@@ -92,7 +85,7 @@
         break;
 
     case RoomPhase.Results when View.Result is { } result && _replayRound == View.Round:
-        <NightReplay Result="result" Names="View.SeatNames" Autoplay Large />
+        <NightReplay Result="result" Names="View.SeatNames" Round="View.Round" Autoplay Large />
         <div class="table-replay-actions">
             <button class="btn btn-ghost btn-small" @onclick="BackToResults">Back to the results</button>
         </div>
@@ -127,11 +120,11 @@
     private string? LockedClass(int seat) => View.LockedSeats.Contains(seat) ? "locked" : null;
     private RenderFragment? LockedBadge(int seat) => View.LockedSeats.Contains(seat) ? Locked : null;
 
-    private string JoinHost => new Uri(Nav.BaseUri).Authority;
+    private string JoinHost => Nav.Authority();
 
     /// <summary>0 at dusk, 1 at the last step: the moon sinks as the night goes on.</summary>
     private string Progress => View.Step is { } s && s.Count > 1
-        ? (s.Index / (double)(s.Count - 1)).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)
+        ? Css.Num(s.Index / (double)(s.Count - 1))
         : "0";
 
     private string PhaseLabel => View.Phase switch

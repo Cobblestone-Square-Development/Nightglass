@@ -9,10 +9,7 @@ namespace Nightglass.Web.Tests;
 /// <summary>Milestone 5: the night replay, "who knew what", the share image and the TV replay.</summary>
 public class ReviewTests
 {
-    private static ResultInfo ResultOf(Game game) => new(
-        game.Outcome!, Review.Table(game), Review.NightFrames(game),
-        Enumerable.Range(0, game.PlayerCount).Select(s => Review.WhatTheyKnew(game, s)).ToList(),
-        game.Events.OfType<PlayerDied>().ToList(), game.Events.OfType<PlayerSaved>().ToList());
+    private static ResultInfo ResultOf(Game game) => ResultInfo.From(game);
 
     /// <summary>P0 Seer, P1 Werewolf, P2 Meddler, P3 Villager. Seer looks at P1; Meddler swaps P1 and P3.</summary>
     private static (Table T, ResultInfo Result) SeerAndMeddlerGame()

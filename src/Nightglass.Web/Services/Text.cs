@@ -1,3 +1,4 @@
+using Nightglass.Contracts;
 using Nightglass.Engine;
 
 namespace Nightglass.Web.Services;
@@ -7,21 +8,12 @@ public static class Text
 {
     public static string Name(RoleId role) => Roles.Get(role).Name;
 
-    public static string WithArticle(RoleId role) => role switch
-    {
-        RoleId.Sibling => "a Sibling",
-        RoleId.Werewolf => "a Werewolf",
-        RoleId.Villager => "a Villager",
-        _ => $"the {Name(role)}",
-    };
+    /// <summary>"a Werewolf" (there can be several), "the Seer" (there's only one).</summary>
+    public static string WithArticle(RoleId role) =>
+        Roles.Get(role).Plural is null ? $"the {Name(role)}" : $"a {Name(role)}";
 
     /// <summary>"the Werewolves", "the Seer": everyone who wakes in a role's step.</summary>
-    public static string Group(RoleId role) => role switch
-    {
-        RoleId.Werewolf => "the Werewolves",
-        RoleId.Sibling => "the Siblings",
-        _ => $"the {Name(role)}",
-    };
+    public static string Group(RoleId role) => $"the {Roles.Get(role).Plural ?? Name(role)}";
 
         public static string TeamName(Team team) => team switch
     {
@@ -57,6 +49,10 @@ public static class Text
         PlayerSaved s => $"{names[s.Seat]} is saved by the Protector, {names[s.Protector]}",
         _ => "",
     };
+
+    /// <summary>"Nobody died." / "Sam and Jo died.", in the order they died.</summary>
+    public static string Deaths(ResultInfo result, IReadOnlyList<string> names) =>
+        result.Deaths.Count == 0 ? "Nobody died." : List(result.Deaths.Select(d => names[d.Seat])) + " died.";
 
     /// <summary>Deaths and saves together, in the order they happened.</summary>
     public static IReadOnlyList<GameEvent> Fates(IReadOnlyList<PlayerDied> deaths, IReadOnlyList<PlayerSaved> saves) =>
@@ -99,12 +95,12 @@ public static class Text
         : slot.Index == me ? "Your card"
         : $"{names[slot.Index]}'s card";
 
-    public static string StepTitle(RoleId role) => role switch
-    {
-        RoleId.Werewolf => "The Werewolves wake",
-        RoleId.Sibling => "The Siblings wake",
-        _ => $"The {Name(role)} wakes",
-    };
+    /// <summary>"The Werewolves wake", "The Seer wakes".</summary>
+    public static string StepTitle(RoleId role) =>
+        Roles.Get(role).Plural is { } plural ? $"The {plural} wake" : $"The {Name(role)} wakes";
+
+    /// <summary>The button on an acknowledge-only prompt.</summary>
+    public static string Acknowledge(Prompt prompt) => prompt.ActingAs == RoleId.Sleepwalker ? "Sleepwalk" : "Got it";
 
     /// <summary>What the phone tells the acting player to do.</summary>
     public static string Instruction(Prompt prompt) => prompt.Kind switch
@@ -132,6 +128,10 @@ public static class Text
     };
 
     /// <summary>One line of "your night", in the second person. Null for events with nothing to say.</summary>
+    /// <summary>The readable lines for these events, skipping any that have nothing to say.</summary>
+    public static List<string> DescribeAll(IEnumerable<GameEvent> events, IReadOnlyList<string> names, int? me) =>
+        events.Select(e => Describe(e, names, me)).OfType<string>().ToList();
+
     public static string? Describe(GameEvent e, IReadOnlyList<string> names, int? me)
     {
         string N(int seat) => seat == me ? "you" : names[seat];

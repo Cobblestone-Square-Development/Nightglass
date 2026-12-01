@@ -7,8 +7,8 @@ import kit
 TEAM = kit.WOLVES
 
 
-def build():
-    team = kit.plinth(TEAM)
+def build(team):
+    """Build the model on the plinth; `team` is the team-colour material."""
     bark = kit.mat("Bark", "#4e3526", rough=0.95)
     wood = kit.mat("Heartwood", "#b08560", rough=0.8)
     steel = kit.mat("Steel", "#c3c8d4", rough=0.25, metal=0.9)
@@ -62,4 +62,3 @@ def build():
         obj.scale = (s, s, s)
 
     kit.animate(spark, run, step=1)
-    return team

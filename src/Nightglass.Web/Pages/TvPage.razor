@@ -48,7 +48,7 @@ else
 @code {
     private string? _error;
 
-    private string Host => new Uri(Nav.BaseUri).Authority;
+    private string Host => Nav.Authority();
 
     protected override async Task OnInitializedAsync()
     {

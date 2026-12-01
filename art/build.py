@@ -56,7 +56,7 @@ def main():
     for name in args.roles.split(","):
         role = importlib.import_module(f"roles.{name}")
         kit.reset()
-        role.build()
+        role.build(kit.plinth(role.TEAM))
         out = os.path.join(MODELS, f"{name}.glb")
         kit.export(out)
         print(f"MODEL {out} {os.path.getsize(out) // 1024} KB")

@@ -2,9 +2,7 @@
 @inject UiState Ui
 
 @{
-    var held = Ui.Unread is { } u && u.Round == View.Round
-        ? View.Knowledge.Where(u.Has).Select(e => Text.Describe(e, View.SeatNames, View.YourSeat)).OfType<string>().ToList()
-        : [];
+    var held = Ui.HeldLines(View);
 }
 
 <div class="screen">
@@ -26,7 +24,7 @@
             <div class="panel">
                 <div class="eyebrow" style="margin-bottom:8px">Your night</div>
                 <ul class="knowledge">
-                    @foreach (var line in View.Knowledge.Select(e => Text.Describe(e, View.SeatNames, View.YourSeat)).OfType<string>())
+                    @foreach (var line in Text.DescribeAll(View.Knowledge, View.SeatNames, View.YourSeat))
                     {
                         <li class="fresh">@line</li>
                     }

@@ -15,16 +15,21 @@ public sealed class RoomNotifier(IHubContext<GameHub, IGameClient> hub, RoomMana
         {
             if (rooms.Get(move.From) is { } from) { from.Disconnect(move.Connection); touched.Add(from); }
             if (rooms.Get(move.To) is { } to) { to.WatchTable(move.Connection); touched.Add(to); }
-            await hub.Clients.Client(move.Connection).Screen(move.View);
         }
-        foreach (var room in touched) await PushAsync(room);
+        // Each TV learns its new room before that room's view arrives.
+        await Task.WhenAll(moves.Select(m => hub.Clients.Client(m.Connection).Screen(m.View)));
+        await Task.WhenAll(touched.Select(PushAsync));
     }
 
-    public async Task PushAsync(Room room)
+    public Task PushAsync(Room room) => SendAsync(room, room.TakeSnapshot());
+
+    /// <summary>Push only this player's view, for a change nobody else can see.</summary>
+    public Task PushToAsync(Room room, string playerId) => SendAsync(room, room.SnapshotFor(playerId));
+
+    private async Task SendAsync(Room room, Room.Snapshot snapshot)
     {
-        var snapshot = room.TakeSnapshot();
-        var sends = snapshot.Players.Select(p => hub.Clients.Client(p.Connection).View(p.View))
-            .Concat(snapshot.Tables.Select(t => hub.Clients.Client(t.Connection).Table(t.View)));
+        var sends = snapshot.Players.Select(p => hub.Clients.Clients(p.Connections).View(p.View));
+        if (snapshot.Table is var (tables, table)) sends = sends.Append(hub.Clients.Clients(tables).Table(table));
         try
         {
             await Task.WhenAll(sends);
@@ -72,9 +77,8 @@ public sealed class RoomTicker(RoomManager rooms, RoomNotifier notifier, TimePro
         var lastSweep = time.GetUtcNow();
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            foreach (var room in rooms.All)
-                if (room.Tick())
-                    await notifier.PushAsync(room);
+            // Push changed rooms together, so one room's slow clients don't hold up every other room's timers.
+            await Task.WhenAll(rooms.All.Where(room => room.Tick()).ToList().Select(notifier.PushAsync));
 
             if (time.GetUtcNow() - lastSweep > TimeSpan.FromMinutes(1))
             {

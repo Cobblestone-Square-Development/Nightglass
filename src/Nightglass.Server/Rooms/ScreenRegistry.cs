@@ -143,11 +143,6 @@ public sealed class ScreenRegistry(TimeProvider time)
             return _screens.Remove(connection, out var screen) ? screen.RoomCode : null;
     }
 
-    public bool IsScreen(string connection)
-    {
-        lock (_lock) return _screens.ContainsKey(connection);
-    }
-
     private void IssueCode(Screen screen)
     {
         var now = time.GetUtcNow();

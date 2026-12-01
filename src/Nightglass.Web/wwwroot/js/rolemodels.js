@@ -12,6 +12,7 @@ const MAX_DPR = 2;
 const STILL_AT = 1.0;                 // seconds into the loop to show when motion is reduced
 
 const instances = new Map();          // host element -> instance
+const byCanvas = new Map();           // canvas -> instance, for the resize observer
 const models = new Map();             // url -> Promise<gltf>
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let renderer;                         // undefined: not tried yet; null: no WebGL
@@ -24,6 +25,15 @@ const visibility = new IntersectionObserver(entries => {
     for (const entry of entries) {
         const inst = instances.get(entry.target);
         if (inst) { inst.visible = entry.isIntersecting; inst.dirty = true; }
+    }
+    start();
+});
+
+// Canvas sizes are cached here rather than read every frame (which forces layout), and a resize redraws.
+const sizes = new ResizeObserver(entries => {
+    for (const entry of entries) {
+        const inst = byCanvas.get(entry.target);
+        if (inst) { inst.cssW = entry.contentRect.width; inst.cssH = entry.contentRect.height; inst.dirty = true; }
     }
     start();
 });
@@ -93,10 +103,15 @@ export async function mount(host, url) {
     if (!host.isConnected || instances.has(host)) return false;   // removed or remounted while loading
 
     const team = getComputedStyle(host).getPropertyValue('--team').trim() || '#e8e6df';
-    const inst = { host, canvas, ctx: canvas.getContext('2d'), ...stage(gltf, team), visible: false, dirty: true };
+    const inst = {
+        host, canvas, ctx: canvas.getContext('2d'), ...stage(gltf, team),
+        visible: false, dirty: true, cssW: canvas.clientWidth, cssH: canvas.clientHeight,
+    };
     inst.mixer.setTime(STILL_AT);
     instances.set(host, inst);
+    byCanvas.set(canvas, inst);
     visibility.observe(host);
+    sizes.observe(canvas);
     start();
     return true;
 }
@@ -105,7 +120,9 @@ export function unmount(host) {
     const inst = instances.get(host);
     if (!inst) return;
     instances.delete(host);
+    byCanvas.delete(inst.canvas);
     visibility.unobserve(host);
+    sizes.unobserve(inst.canvas);
     host.classList.remove('has-model');
     inst.mixer.stopAllAction();
 }
@@ -117,9 +134,19 @@ function start() {
     }
 }
 
+/** Whether there's anything to draw: a visible model that's animating, or one that needs redrawing. */
+function busy() {
+    const still = reducedMotion.matches;
+    for (const inst of instances.values())
+        if (inst.visible && inst.cssW && inst.cssH && (!still || inst.dirty)) return true;
+    return false;
+}
+
+// The loop stops when nothing is on screen (or nothing moves, with reduced motion), so an idle page isn't woken
+// 60 times a second. Anything that changes that (scrolling into view, a resize, a new model) calls start().
 function frame(now) {
     raf = 0;
-    if (!instances.size) return;
+    if (!busy()) return;
     raf = requestAnimationFrame(frame);
     if (last && now - last < FRAME_MS) return;
     last = now;
@@ -131,8 +158,8 @@ function frame(now) {
 
     for (const inst of instances.values()) {
         if (!inst.visible) continue;
-        const w = Math.round(inst.canvas.clientWidth * dpr);
-        const h = Math.round(inst.canvas.clientHeight * dpr);
+        const w = Math.round(inst.cssW * dpr);
+        const h = Math.round(inst.cssH * dpr);
         if (!w || !h) continue;
         if (inst.canvas.width !== w || inst.canvas.height !== h) {
             inst.canvas.width = w;
@@ -170,4 +197,7 @@ function draw(inst, w, h) {
     inst.host.classList.add('has-model');
 }
 
-reducedMotion.addEventListener('change', () => instances.forEach(i => { i.dirty = true; }));
+reducedMotion.addEventListener('change', () => {
+    instances.forEach(i => { i.dirty = true; });
+    start();
+});

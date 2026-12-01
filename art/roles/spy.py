@@ -7,8 +7,8 @@ import kit
 TEAM = kit.VILLAGE
 
 
-def build():
-    team = kit.plinth(TEAM)
+def build(team):
+    """Build the model on the plinth; `team` is the team-colour material."""
     cloak = kit.mat("Cloak", "#2b3045", rough=0.85)
     shadow = kit.mat("Shadow", "#08090f", rough=0.9)
     eyes = kit.mat("Eyes", "#ffd28a", rough=0.3, emit="#ffb347", strength=3.0)
@@ -39,7 +39,7 @@ def build():
 
     def raise_mask(obj, t):
         # Lowered at the edges of the loop; raised and moved in front of the face in the middle.
-        u = 0.5 - 0.5 * math.cos(2 * math.pi * t)
+        u = kit.ease(t)
         u = min(1.0, u * 1.4)
         obj.location.x += -0.2 * u
         obj.location.z += 0.02 * u
@@ -50,4 +50,3 @@ def build():
         obj.rotation_euler.z += math.radians(10) * kit.wave(t, 1, 0.25)
 
     kit.animate(head, tilt)
-    return team

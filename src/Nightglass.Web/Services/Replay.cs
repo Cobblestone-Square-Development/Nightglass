@@ -49,10 +49,7 @@ public static class Replay
             bonds = frame.Bonds;
         }
 
-        var deaths = result.Deaths.Count == 0
-            ? "Nobody died."
-            : Text.List(result.Deaths.Select(d => names[d.Seat])) + " died.";
-        steps.Add(new ReplayStep("Dawn", $"These are the final cards. {deaths} {Text.Winners(result.Outcome)}",
+        steps.Add(new ReplayStep("Dawn", $"These are the final cards. {Text.Deaths(result, names)} {Text.Winners(result.Outcome)}",
             players, center, none, none, null, bonds));
         return steps;
     }
