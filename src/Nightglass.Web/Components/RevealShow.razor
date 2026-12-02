@@ -1,12 +1,12 @@
 @implements IDisposable
 
 @* The build-up after a vote, over the whole screen: one beat at a time (the vote is over → the tally → each card
-   turned over → who won), then back to the table. Tap to move on a beat; Skip ends it. *@
+   turned over → who won), then back to the table. Short lines move on by themselves; the tally, a turned card and
+   who won stay until someone taps ›. ‹ goes back a beat; » skips to the table. *@
 @if (_index < Beats.Count)
 {
     var beat = Beats[_index];
-    <div class="reveal-show" role="dialog" aria-live="assertive" @onclick="Advance">
-        <button class="reveal-skip" @onclick="Finish" @onclick:stopPropagation>Skip</button>
+    <div class="reveal-show" role="dialog" aria-live="assertive">
         <div class="reveal-beat @(beat.Kind == BeatKind.Win ? $"reveal-win {beat.Team}" : "")" @key="_index">
             @switch (beat.Kind)
             {
@@ -57,6 +57,11 @@
                     break;
             }
         </div>
+        <nav class="reveal-nav" aria-label="Results">
+            <button class="reveal-arrow" aria-label="Back" disabled="@(_index == 0)" @onclick="Back">‹</button>
+            <button class="reveal-arrow reveal-next" aria-label="@(_index == Beats.Count - 1 ? "Back to the table" : "Next")" @onclick="Advance">›</button>
+            <button class="reveal-arrow" aria-label="Skip to the table" @onclick="Finish">»</button>
+        </nav>
     </div>
 }
 
@@ -80,30 +85,33 @@
         Start();
     }
 
-    private void Start()
+    private void Start(bool flipped = false)
     {
-        _flipped = false;
+        _flipped = flipped;
         _timer?.Dispose();
+        _timer = null;
         if (_index >= Beats.Count) return;
         var beat = Beats[_index];
-        if (beat.Kind == BeatKind.Card)
-            _timer = new Timer(_ => InvokeAsync(() => { _flipped = true; StateHasChanged(); Schedule(beat.Ms - FlipMs); }), null, FlipMs, Timeout.Infinite);
-        else
-            Schedule(beat.Ms);
+        // Short lines move on by themselves; a card turns over by itself, then waits like the tally and the winners.
+        if (beat.Kind == BeatKind.Title)
+            _timer = new Timer(_ => InvokeAsync(async () => { await Next(); StateHasChanged(); }), null, beat.Ms, Timeout.Infinite);
+        else if (beat.Kind == BeatKind.Card && !flipped)
+            _timer = new Timer(_ => InvokeAsync(() => { _flipped = true; StateHasChanged(); }), null, FlipMs, Timeout.Infinite);
     }
 
-    private void Schedule(int ms)
+    private void Back()
     {
-        _timer?.Dispose();
-        _timer = new Timer(_ => InvokeAsync(async () => { await Next(); StateHasChanged(); }), null, Math.Max(400, ms), Timeout.Infinite);
+        if (_index == 0) return;
+        _index--;
+        Start(flipped: true);
     }
 
     private async Task Advance()
     {
         if (_index < Beats.Count && Beats[_index].Kind == BeatKind.Card && !_flipped)
         {
+            _timer?.Dispose();
             _flipped = true;
-            Schedule(Beats[_index].Ms - FlipMs);
             return;
         }
         await Next();

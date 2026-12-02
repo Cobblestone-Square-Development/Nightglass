@@ -10,11 +10,11 @@ public sealed record TallyRow(string Label, int Count, string Voters, bool Top);
 
 /// <summary>
 /// One beat of the build-up after a vote: a line ("The vote is over"), the tally, a card turned over ("Cleo was…"
-/// then the role), or who won. <paramref name="Ms"/> is how long it stays up before the next one.
+/// then the role), or who won. A line moves on by itself after <paramref name="Ms"/>; the others wait for ›.
 /// </summary>
 public sealed record RevealBeat(
     BeatKind Kind, string Title, string? Sub = null, IReadOnlyList<TallyRow>? Tally = null, RoleId? Role = null,
-    string? Team = null, int Ms = 2400);
+    string? Team = null, int Ms = 3000);
 
 /// <summary>Builds the beats shown after a vote, before handing back to the table.</summary>
 public static class Reveal

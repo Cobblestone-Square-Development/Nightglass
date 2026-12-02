@@ -1,5 +1,6 @@
 // The build-up after a vote, over the whole screen: one beat at a time (the vote is over → the tally → each card
-// turned over → who won), then back to the table. Tap to move on a beat; Skip ends it.
+// turned over → who won), then back to the table. Short lines move on by themselves; the tally, a turned card and
+// who won stay until someone taps ›. ‹ goes back a beat; » skips to the table.
 // Mirrors RevealShow.razor and Services/Reveal.cs in the web app.
 
 import SwiftUI
@@ -19,7 +20,7 @@ enum RevealBeat: Hashable {
 
     var seconds: Double {
         switch self {
-        case .title: return 2.4
+        case .title: return 3.0
         case .tally: return 3.6
         case .card: return 3.8
         case .win: return 3.2
@@ -145,15 +146,28 @@ struct RevealView: View {
                     .padding(28)
             }
         }
-        .overlay(alignment: .topTrailing) {
-            Button("Skip") { finish() }.font(.subheadline).foregroundStyle(Color.textFaint).padding(20)
+        .overlay(alignment: .bottom) {
+            HStack(spacing: 18) {
+                arrow("chevron.left", label: "Back", big: false) { back() }.disabled(index == 0).opacity(index == 0 ? 0.3 : 1)
+                arrow("chevron.right", label: index == beats.count - 1 ? "Back to the table" : "Next", big: true) { advance() }
+                arrow("chevron.right.2", label: "Skip to the table", big: false) { finish() }
+            }
+            .padding(.bottom, 24)
         }
-        .contentShape(Rectangle())
-        .onTapGesture { advance() }
         .onAppear { start() }
         .onDisappear { timer?.cancel() }
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Tap to continue")
+    }
+
+    private func arrow(_ symbol: String, label: String, big: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: big ? 24 : 18, weight: .bold))
+                .frame(width: big ? 68 : 56, height: big ? 68 : 56)
+                .foregroundStyle(big ? Color.ink1 : Color.text)
+                .background(big ? Color.moon : Color.ink2, in: Circle())
+                .overlay(Circle().stroke(big ? Color.clear : Color.line))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     @ViewBuilder
@@ -191,21 +205,27 @@ struct RevealView: View {
         }
     }
 
-    private func start() {
-        flipped = false
+    /// Short lines move on by themselves; a card turns over by itself, then waits like the tally and the winners.
+    private func start(flipped startFlipped: Bool = false) {
+        flipped = startFlipped
         timer?.cancel()
+        timer = nil
         guard index < beats.count else { return }
         let b = beats[index]
-        timer = Task { @MainActor in
-            if case .card = b {
+        switch b {
+        case .title:
+            timer = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(b.seconds))
+                if !Task.isCancelled { next() }
+            }
+        case .card where !startFlipped:
+            timer = Task { @MainActor in
                 try? await Task.sleep(for: .seconds(flipDelay))
                 if Task.isCancelled { return }
                 withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.9)) { flipped = true }
-                try? await Task.sleep(for: .seconds(b.seconds - flipDelay))
-            } else {
-                try? await Task.sleep(for: .seconds(b.seconds))
             }
-            if !Task.isCancelled { next() }
+        default:
+            break
         }
     }
 
@@ -213,14 +233,16 @@ struct RevealView: View {
         if index < beats.count, case .card = beats[index], !flipped {
             timer?.cancel()
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.9)) { flipped = true }
-            let rest = beats[index].seconds - flipDelay
-            timer = Task { @MainActor in
-                try? await Task.sleep(for: .seconds(rest))
-                if !Task.isCancelled { next() }
-            }
             return
         }
         next()
+    }
+
+    private func back() {
+        guard index > 0 else { return }
+        timer?.cancel()
+        withAnimation(.easeOut(duration: 0.3)) { index -= 1 }
+        start(flipped: true)
     }
 
     private func next() {

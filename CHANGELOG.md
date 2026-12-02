@@ -31,6 +31,9 @@ that section into the next version.
 
 ### Changed
 
+- **Classic night questions have a Submit button**: tap a name, then Submit. Then "Waiting for other players".
+- **The result build-up goes at your pace**: ‹ back, › next, » skip to the table. Short lines move on by themselves;
+  the tally, each turned card and who won stay up until someone taps ›.
 - **The result builds up after the vote** (web and iOS): "The vote is over", then who the players voted to kill
   with the tally (who voted for whom), then each dead player's card turned over ("Cleo was…" → Werewolf, with what
   they were dealt if it changed), any Hunter or Matchmaker deaths and Protector saves, then who won. Then back to

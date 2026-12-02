@@ -28,9 +28,14 @@ public class ClassicUiTests
         Assert.Equal(["P0", "P2", "P3"], cut.Choices());
         Assert.DoesNotContain("victim", cut.Eyebrow());
 
+        Assert.True(cut.Button("Submit").HasAttribute("disabled"));
         cut.Choose("P2");
+        Assert.Empty(t.Client.Calls);                        // a tap only picks
+        cut.Button("Submit").Click();
         Assert.Equal(["Suspect"], t.Client.Calls);
+        cut.Render();
         Assert.Equal(["P2"], cut.FindAll(".choice.selected").Select(c => c.TextContent.Trim()));
+        Assert.True(cut.HasButton("Waiting for other players"));
     }
 
     [Fact]

@@ -33,15 +33,25 @@
     }
     else if (alive && !View.Paused)
     {
-        @* Everyone else answers their own question, written over the table. *@
+        @* Everyone else answers their own question, written over the table: a tap picks a name, Submit sends it. *@
+        var answered = c.YourSuspect is not null;
         <div class="panel stack">
             <div class="choices">
                 @foreach (var seat in c.Alive.Where(s => s != me))
                 {
                     var s = seat;
-                    <button class="choice @(c.YourSuspect == s ? "selected" : "")" @onclick="() => Client.Do(HubMethods.Suspect, s)">@names[s]</button>
+                    var shown = c.YourSuspect ?? _answer;
+                    <button class="choice @(shown == s ? "selected" : "")" disabled="@answered" @onclick="() => _answer = s">@names[s]</button>
                 }
             </div>
+            @if (answered)
+            {
+                <button class="btn btn-block" disabled>Waiting for other players</button>
+            }
+            else
+            {
+                <button class="btn btn-primary btn-block" disabled="@(_answer is null)" @onclick="Submit">Submit</button>
+            }
         </div>
     }
 
@@ -55,12 +65,17 @@
 @code {
     [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
 
-    private int? _pick;
+    private int? _pick, _answer;
     private int _night;
+
+    private async Task Submit()
+    {
+        if (_answer is { } s && !await Client.Do(HubMethods.Suspect, s)) _answer = null;
+    }
 
     protected override void OnParametersSet()
     {
-        if (View.Classic!.Day != _night) { _night = View.Classic.Day; _pick = null; }
+        if (View.Classic!.Day != _night) { _night = View.Classic.Day; _pick = null; _answer = null; }
     }
 
     private async Task Kill(int seat)

@@ -16,6 +16,8 @@ struct ClassicNightView: View {
     let view: PlayerView
     /// The choosing Werewolf's tap, before they confirm it.
     @State private var pick: Int?
+    /// Your answer to tonight's question, before you submit it.
+    @State private var answer: Int?
 
     var body: some View {
         let c = view.classic!
@@ -25,13 +27,24 @@ struct ClassicNightView: View {
                     // One Werewolf chooses (the title says who): a tap picks, the red button confirms, and it's final.
                     victimPicker(c, pack: pack)
                 } else {
-                    // Everyone else answers their own question, written over the table.
+                    // Everyone else answers their own question, written over the table: tap a name, then Submit.
+                    let answered = c.yourSuspect != nil
                     LazyVGrid(columns: twoColumns, spacing: 10) {
                         ForEach(c.alive.filter { $0 != view.yourSeat }, id: \.self) { seat in
-                            ChoiceButton(title: view.name(seat), selected: c.yourSuspect == seat) {
-                                Task { await client.send("Suspect", AnyEncodable(seat)) }
+                            ChoiceButton(title: view.name(seat), selected: (c.yourSuspect ?? answer) == seat, disabled: answered) {
+                                answer = seat
                             }
                         }
+                    }
+                    if answered {
+                        Button("Waiting for other players") {}.buttonStyle(QuietButton()).disabled(true)
+                    } else {
+                        Button("Submit") {
+                            guard let a = answer else { return }
+                            Task { if !(await client.send("Suspect", AnyEncodable(a))) { answer = nil } }
+                        }
+                        .buttonStyle(PrimaryButton())
+                        .disabled(answer == nil)
                     }
                 }
             }
@@ -60,7 +73,7 @@ struct ClassicNightView: View {
                 .buttonStyle(KillButton())
             }
         }
-        .onChange(of: c.day) { _, _ in pick = nil }
+        .onChange(of: c.day) { _, _ in pick = nil; answer = nil }
     }
 }
 
