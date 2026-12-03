@@ -33,7 +33,7 @@ that section into the next version.
 
 ### Changed
 
-- **Role figures are back at the table:** your figure becomes your role on your own phone while it's your turn at night, and everyone's becomes their final card at the end, all at the villagers' scale.
+- **Role figures are back at the table:** your figure becomes your role on your own phone as the night begins and stays it through every turn, and everyone's becomes their final card at the end, all at the villagers' scale.
 - **Every role has a generated figure** at the table, from its front, side and back pictures (Rodin, via `art/generate_models.py`), in place of the stand-in props: the Gravedigger, Night Watch, Pickpocket, Meddler, Sleepwalker, Mimic, Hunter, Protector, Matchmaker, Sibling, Spy, Werewolf, Wolf Shaman, Henchman, Jester and Apprentice Jester. A figure holding something is described in its pose, so it isn't given an extra hand.
 - **Generated figures:** regenerated from their front, side and back pictures: the Gravedigger.
 - **The Seer is regenerated** from her front, side and back pictures, with a proper face, hair and back.

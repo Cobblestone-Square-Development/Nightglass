@@ -409,9 +409,9 @@ export function mountTable(canvas, opts = {}) {
   }
 
   // ---------- Role figures ----------
-  // A player's stand-in changes into their role's model: on their own phone while it's their turn at night (the phone
-  // tells its own copy of the scene, see setMe; nothing private ever reaches the server's table view), and for
-  // everyone at the end, as the cards they finished with.
+  // A player's stand-in changes into their role's model: on their own phone as the night begins, staying their role
+  // through every turn and the day after (the phone tells its own copy of the scene, see setMe; nothing private ever
+  // reaches the server's table view), and for everyone at the end, as the cards they finished with.
   let me = { role: null, awake: false };
   // Roles with more than one look (RoleModels.cs): each seat gets one, so two Villagers don't look alike.
   const LOOKS = { villager: 2 };
@@ -429,11 +429,12 @@ export function mountTable(canvas, opts = {}) {
   // Each model is built at its height beside the villagers (art/roles/*.py: 1.3 for a grown-up, less for a child,
   // more for the Werewolf), so one scale for all keeps them in proportion: the villagers' 1.3 becomes FIGURE_H here.
   const ROLE_SCALE = FIGURE_H / 1.3;
+  const YOURS = new Set(['Night', 'Day', 'Voting']);   // the phases your own figure is your role
   function roleTarget(i) {
     if (!ROLE_FIGURES) return null;
     const out = view.result && view.result.outcome;
     if (view.phase === 'Results' && out) return out.finalPlayerRoles[i] || null;
-    if (view.phase === 'Night' && !view.paused && me.awake && me.role && you === i) return me.role;
+    if (YOURS.has(view.phase) && me.role && you === i) return me.role;
     return null;
   }
   const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
