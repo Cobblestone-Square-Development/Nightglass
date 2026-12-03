@@ -31,6 +31,9 @@ that section into the next version.
 
 ### Changed
 
+- **The Villager has two looks**: a village girl and a bearded villager, both generated models replacing the
+  cottage. Each seat always gets the same one, so two Villagers at a table don't look alike (`RoleModels.Path(role,
+  seat)`, `LOOKS` in the table scene).
 - **A new Seer model**: the second generation of the witch from the character sheet, with a cleaner face and
   seams and purple robes, cut to 25,000 triangles with its 2048 px textures (`art/sources/witch.glb`).
 - **Classic night questions have a Submit button**: tap a name, then Submit. Then "Waiting for other players".

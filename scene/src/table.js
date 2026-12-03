@@ -336,8 +336,14 @@ export function mountTable(canvas, opts = {}) {
   // tells its own copy of the scene, see setMe; nothing private ever reaches the server's table view), and for
   // everyone at the end, as the cards they finished with.
   let me = { role: null, awake: false };
-  const loadRole = (role) => {
-    const url = base + 'models/' + role.toLowerCase() + '.glb';
+  // Roles with more than one look (RoleModels.cs): each seat gets one, so two Villagers don't look alike.
+  const LOOKS = { villager: 2 };
+  const modelUrl = (role, seat = 0) => {
+    const id = role.toLowerCase(), k = seat % (LOOKS[id] || 1);
+    return base + 'models/' + id + (k ? '-' + (k + 1) : '') + '.glb';
+  };
+  const loadRole = (role, seat) => {
+    const url = modelUrl(role, seat);
     if (!holo.cache.has(url)) holo.cache.set(url, loader.loadAsync(url));
     return holo.cache.get(url);
   };
@@ -356,7 +362,7 @@ export function mountTable(canvas, opts = {}) {
     if (s.roleWant === role) return;
     s.roleWant = role;
     if (!role) return;   // shrinks away in frame(), then goes
-    loadRole(role).then((g) => {
+    loadRole(role, s.i).then((g) => {
       if (s.roleWant !== role || !seats.includes(s)) return;
       if (s.fig) scene.remove(s.fig.g);
       const m = SkeletonUtils.clone(g.scene);

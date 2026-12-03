@@ -22,7 +22,8 @@ The previews are a strip of four frames across the loop, lit like a night table.
 | `kit.py` | Shared pieces: materials, primitives, the plinth every role stands on, looping animation, export. |
 | `roles/<role>.py` | One file per role: `TEAM` (its colour) and `build()`. |
 | `build.py` | Builds roles, exports `.glb`, renders previews. |
-| `sources/` | Generated or hand-made models a role builds on (the Seer is the witch from the character sheet). |
+| `figure.py` | Shared steps for roles built on a generated model: load, fit to the rules, material, idle loop. |
+| `sources/` | Generated or hand-made models a role builds on (the Seer's witch, the two Villagers). |
 
 ## Making or replacing a model by hand
 
@@ -39,3 +40,6 @@ A `.glb` made in Blender by hand works as long as it follows the same rules:
 
 Every role has a model. A new role needs `art/roles/<role>.py` and an entry in
 `src/Nightglass.Web/Services/RoleModels.cs`; a test checks the two agree.
+
+A role can have more than one look: `roles/<role>-2.py` builds `<role>-2.glb`, and so on. Add the count to `Looks` in
+`RoleModels.cs` and `LOOKS` in `scene/src/table.js`; each seat always gets the same look. The Villager has two.
