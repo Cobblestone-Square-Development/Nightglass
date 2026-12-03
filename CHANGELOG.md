@@ -31,6 +31,8 @@ that section into the next version.
 
 ### Changed
 
+- **A new Seer model**: the second generation of the witch from the character sheet, with a cleaner face and
+  seams and purple robes, cut to 25,000 triangles with its 2048 px textures (`art/sources/witch.glb`).
 - **Classic night questions have a Submit button**: tap a name, then Submit. Then "Waiting for other players".
 - **The result build-up goes at your pace**: ‹ back, › next, » skip to the table. Short lines move on by themselves;
   the tally, each turned card and who won stay up until someone taps ›.

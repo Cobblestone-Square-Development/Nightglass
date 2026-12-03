@@ -16,7 +16,7 @@ TEAM = kit.VILLAGE
 
 SOURCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sources", "witch.glb")
 HEIGHT = 1.38         # standing height above the plinth top
-TRIANGLES = None      # keep all 12,000 of the source's triangles (a number cuts it down)
+TRIANGLES = None      # keep all 25,000 of the source's triangles (a number cuts it down)
 TEXTURE = None        # keep the source's 2048 px colour, bump and shine pictures (a number shrinks them)
 
 
