@@ -148,10 +148,6 @@ struct GameScreen: View {
                         if view.youAreReady == true {
                             Text("Waiting for other players")
                                 .foregroundStyle(Color.textDim).frame(maxWidth: .infinity)
-                            if view.youAreHost {
-                                Button("Start now") { Task { await client.send("ForceStep") } }
-                                    .font(.footnote.weight(.semibold)).tint(Color.textDim)
-                            }
                         } else {
                             Button("Continue") { Task { await client.send("Ready") } }.buttonStyle(PrimaryButton())
                         }

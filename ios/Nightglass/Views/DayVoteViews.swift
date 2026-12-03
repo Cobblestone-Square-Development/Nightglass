@@ -117,14 +117,8 @@ struct VoteNow: View {
 
     var body: some View {
         if view.youAreReady == true {
-            VStack(spacing: 8) {
-                Text("Waiting for other players")
-                    .foregroundStyle(Color.textDim).frame(maxWidth: .infinity, minHeight: 48)
-                if view.youAreHost {
-                    Button("Start now") { Task { await client.send("StartVotingNow") } }
-                        .font(.footnote.weight(.semibold)).tint(Color.textDim)
-                }
-            }
+            Text("Waiting for other players")
+                .foregroundStyle(Color.textDim).frame(maxWidth: .infinity, minHeight: 48)
         } else {
             Button("Vote now") { Task { await client.send("Ready") } }.buttonStyle(QuietButton())
         }

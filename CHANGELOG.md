@@ -31,6 +31,8 @@ that section into the next version.
 
 ### Changed
 
+- **No "Start now" for the host.** Waiting for everyone's Continue, or for everyone to call the vote, has no
+  shortcut on the web or on iOS.
 - **Menus and sheets have ← Back at the top** in place of Done / Got it / Close at the bottom. From a sheet opened
   from the ☰ menu, Back returns to the menu. On a computer the ☰ menu and its sheets open as a panel down the
   right-hand side instead of a popover and a bottom sheet. Phones keep the dropdown and bottom sheet.
@@ -135,6 +137,8 @@ that section into the next version.
 
 ### Fixed
 
+- **Card pictures on iPhone** no longer spill over the role's name: Safari sized the picture from the image itself,
+  not the space the words leave.
 - iOS: after the phone sleeps or the app is in the background, a connection that silently died is noticed and
   rejoined, so the app no longer stays on the previous round after the host ends the game.
 - iOS: the SignalR client compiles (a type nested in a generic function).

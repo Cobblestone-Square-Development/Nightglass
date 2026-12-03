@@ -177,9 +177,9 @@ public class DayVoteResultsUiTests
         using var t = new Table(0, Seer, Werewolf, Villager, Villager, Villager, Meddler);
         t.Start();
         t.ToDay();
+        Assert.Null(t.Room.StartVotingNow(t.Host));
+        t.Client.Sync();
         var cut = t.Render();
-        cut.Press("Vote now");
-        cut.Press("Start now");
 
         Assert.Equal(["P1", "P2", "No one"], cut.FindAll(".choice").Select(c => c.TextContent.Trim()));
         Assert.True(cut.Button("Lock my vote").HasAttribute("disabled"));
