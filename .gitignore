@@ -497,3 +497,6 @@ xcuserdata/
 # Stand-in character builds (art/standin/build_standins.py)
 art/standin/out/
 *.blend1
+
+# fal requests (art/generate_pictures.py)
+art/.fal/

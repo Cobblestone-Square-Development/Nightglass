@@ -31,6 +31,8 @@ that section into the next version.
 
 ### Changed
 
+- **Drawing character pictures with fal**: `art/generate_pictures.py` draws a character's front and back with
+  FLUX.2 [pro] edit, from prompts that follow the character art rules, starting with the Werewolf and the witch.
 - **The people at the table are the new villagers** instead of the old stand-in: the girl and the bearded villager
   take turns by seat, playing their idle loop, glancing around, nodding forward at night and slumping (darkened) when
   dead. The stand-in is only a fallback if they can't load, and the loading screen waits for them.
