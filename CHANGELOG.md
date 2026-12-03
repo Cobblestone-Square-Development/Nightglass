@@ -31,6 +31,9 @@ that section into the next version.
 
 ### Changed
 
+- **New villagers in the low-poly style**: the girl and the bearded villager are regenerated from the new cast
+  pictures (fal's Rodin Gen-2.5 fast, about 9,700 triangles), each now 0.4 MB in the game (the bearded villager was
+  4.9 MB). The table demo takes `&players=3` to `12` to preview a fuller table.
 - **The cards show the characters**: the card you're dealt, the cards turned over at the end and the cards on the
   table now show the role's character above its name, on the web, on iOS and at the table (a Villager's card shows
   the look their seat has at the table). The card's words are one centred column: the team label no longer drifts

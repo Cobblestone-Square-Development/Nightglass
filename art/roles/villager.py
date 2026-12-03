@@ -2,9 +2,10 @@
 idle. The Villager has two looks; players get one or the other by seat (RoleModels.cs). The second is
 roles/villager-2.py.
 
-Her figure is a generated model (art/sources/villager-girl.glb, see art/sources/README.md). Its lighting is baked
-into its colour picture and it ignores the scene's light; here the picture becomes her colour, lit by the table
-like the other figures, with a little of it as glow.
+Her figure is a generated model (art/sources/villager-girl.glb, see art/sources/README.md): Rodin Gen-2.5 from
+art/turnarounds/villager-front.png and -back.png, about 9,700 triangles. Its colour picture shows as pure glow and
+ignores the scene's light; here it becomes her colour, lit by the table like the other figures, with a little of it
+as glow, and is halved to 1024 px for the budget.
 """
 
 import os
@@ -22,6 +23,6 @@ def build():
     team = kit.plinth(TEAM)
     girl = figure.load(SOURCE, "Villager")
     figure.fit(girl, HEIGHT)
-    figure.material(girl, "Villager", glow=0.3, unlit_source=True)
+    figure.material(girl, "Villager", glow=0.3, unlit_source=True, shrink={"": 1024})
     figure.idle(girl)
     return team

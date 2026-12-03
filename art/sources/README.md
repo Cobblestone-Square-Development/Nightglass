@@ -6,8 +6,8 @@ rules (`art/README.md`), so these files can be larger than the budget.
 | File | Used by | Where it came from |
 |---|---|---|
 | `witch.glb` | `roles/seer.py` | The witch from the character turnaround sheet, a second generation of it (3 December 2026: cleaner face and seams, purple robes), provided as a 500,000-triangle model with three 2048 px textures (colour, bump, shine). Cut to 25,000 triangles in Blender (Decimate, collapse), keeping the textures: 12,000 left specks along the texture seams on the face. 6.8 MB. |
-| `villager-girl.glb` | `roles/villager.py` | A village girl (headscarf, apron, pinafore), generated with its lighting baked into one 2048 px colour picture shown unlit; the role script makes it lit. 19,500 triangles, used as is. 1 MB. |
-| `villager-guy.glb` | `roles/villager-2.py` | A bearded villager (brimmed hat, waistcoat, work coat), generated at 500,000 triangles with 2048 px colour, bump and shine pictures, cut to 25,000 triangles the same way as the witch. The role script halves the bump and shine pictures. 7.8 MB. |
+| `villager-girl.glb` | `roles/villager.py` | The village girl from the low-poly cast (`art/turnarounds/villager-front.png` and `-back.png`), generated with fal's Rodin Gen-2.5 fast (3 December 2026: Gen-2.5-Low, Shaded, 10K Triangle, lighting removed from the texture): about 9,700 triangles and one 2048 px colour picture shown unlit. The role script makes it lit and halves the picture. 0.7 MB. |
+| `villager-guy.glb` | `roles/villager-2.py` | The bearded villager from the low-poly cast (`art/turnarounds/villager-2-front.png` and `-back.png`), generated the same way as the girl. 0.7 MB. |
 
 The full 500,000-triangle models aren't in this repository (over 20 MB each). To cut one down again:
 
