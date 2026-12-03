@@ -63,7 +63,8 @@ export function mountTable(canvas, opts = {}) {
 
   // ---------- Room ----------
   const stone = stoneTextures(); stone.map.repeat.set(5, 5); stone.rough.repeat.set(5, 5);
-  mesh(new THREE.CircleGeometry(16, 96), new THREE.MeshPhysicalMaterial({ map: stone.map, roughnessMap: stone.rough, roughness: 1, color: '#9aa0c0' })).rotation.x = -Math.PI / 2;
+  const floorMat = new THREE.MeshPhysicalMaterial({ map: stone.map, roughnessMap: stone.rough, roughness: 1, color: '#9aa0c0' });
+  mesh(new THREE.CircleGeometry(16, 96), floorMat).rotation.x = -Math.PI / 2;
   mesh(new THREE.CircleGeometry(4.4, 128), new THREE.MeshPhysicalMaterial({ map: rugTexture(), roughness: 1, sheen: 1, sheenColor: new THREE.Color('#ffb080'), sheenRoughness: 0.8 }), null, 0, 0.006, 0).rotation.x = -Math.PI / 2;
   const wallTex = stoneTextures(); wallTex.map.repeat.set(10, 3); wallTex.rough.repeat.set(10, 3);
   const wall = mesh(new THREE.CylinderGeometry(12, 12, 10, 96, 1, true), new THREE.MeshPhysicalMaterial({ map: wallTex.map, roughnessMap: wallTex.rough, color: '#7078a0', side: THREE.BackSide }), null, 0, 5, 0);
@@ -553,8 +554,8 @@ export function mountTable(canvas, opts = {}) {
   const camPos = V(), camLook = V(), lookCur = V(0, 1.4, -1.2), headP = V(), proj = V();
   let nightW = 0, dayW = 0, firstFrame = true, readySent = false;
   // Night light through the window, and daylight: the moon becomes a warm sun, the room's fill sky blue.
-  const NIGHT = { moon: new THREE.Color('#9fb4ff'), sky: new THREE.Color('#5866a8'), ground: new THREE.Color('#120c10'), beam: new THREE.Color('#8ea6ff'), fog: new THREE.Color('#070915') };
-  const DAY = { moon: new THREE.Color('#ffe9c4'), sky: new THREE.Color('#b4cff5'), ground: new THREE.Color('#5a4a3c'), beam: new THREE.Color('#ffd8a0'), fog: new THREE.Color('#3a3b46') };
+  const NIGHT = { moon: new THREE.Color('#9fb4ff'), sky: new THREE.Color('#5866a8'), ground: new THREE.Color('#120c10'), beam: new THREE.Color('#8ea6ff'), fog: new THREE.Color('#070915'), wall: new THREE.Color('#7078a0'), floor: new THREE.Color('#9aa0c0') };
+  const DAY = { moon: new THREE.Color('#ffe9c4'), sky: new THREE.Color('#b4cff5'), ground: new THREE.Color('#5a4a3c'), beam: new THREE.Color('#ffd8a0'), fog: new THREE.Color('#b9b2a6'), wall: new THREE.Color('#d6cbb8'), floor: new THREE.Color('#c8bca8') };
   const spinQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), tmpV = new THREE.Vector3();
   function frame(now) {
     if (!alive) return;
@@ -573,6 +574,9 @@ export function mountTable(canvas, opts = {}) {
     moon.intensity = 1.5 - 0.2 * dayW;
     scene.fog.color.lerpColors(NIGHT.fog, DAY.fog, dayW);
     scene.background.lerpColors(NIGHT.fog, DAY.fog, dayW);
+    scene.fog.density = 0.045 - 0.025 * dayW;                    // thinner haze by day, so the walls show
+    wall.material.color.lerpColors(NIGHT.wall, DAY.wall, dayW);  // pale stone by day
+    floorMat.color.lerpColors(NIGHT.floor, DAY.floor, dayW);
     hemi.color.lerpColors(NIGHT.sky, DAY.sky, dayW);
     hemi.groundColor.lerpColors(NIGHT.ground, DAY.ground, dayW);
     beamMat.uniforms.uColor.value.lerpColors(NIGHT.beam, DAY.beam, dayW);

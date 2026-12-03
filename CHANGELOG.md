@@ -31,6 +31,8 @@ that section into the next version.
 
 ### Changed
 
+- **Pale stone walls by day**: the room's haze thins and lightens and the walls and floor turn a warm pale stone,
+  so the room no longer fades to black in daylight.
 - **Softer light at the table**: the candle is unlit (no flame or glow at the centre), and by day the shadows soften,
   the table's varnish stops shining and a soft light fills the room so its walls and floor show. The dust in the light
   from the window stays.
