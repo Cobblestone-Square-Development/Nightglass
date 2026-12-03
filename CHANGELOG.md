@@ -33,6 +33,7 @@ that section into the next version.
 
 ### Changed
 
+- **The Seer is regenerated** from her front, side and back pictures, with a proper face, hair and back.
 - **The candle burns at night again** and goes out by day.
 - **No "Start now" for the host.** Waiting for everyone's Continue, or for everyone to call the vote, has no
   shortcut on the web or on iOS.
