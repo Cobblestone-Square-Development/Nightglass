@@ -19,10 +19,10 @@ html, body { margin: 0; height: 100%; background: var(--ink-0); color: var(--tex
 .code { font-weight: 700; letter-spacing: 0.18em; color: var(--text-dim); }
 .badge { margin-left: auto; padding: 4px 12px; border-radius: 999px; background: rgba(217, 71, 90, 0.2); border: 1px solid rgba(217, 71, 90, 0.5); font-size: 14px; }
 .hud-center { position: fixed; top: max(40px, calc(env(safe-area-inset-top) + 24px)); left: 0; right: 0; text-align: center; pointer-events: none; }
-.eyebrow { font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--village); font-weight: 600; }
-.title { margin: 6px 0 0; font-family: var(--serif); font-weight: 500; font-size: clamp(26px, 4.4vw, 56px); color: var(--moon); text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7); }
+.eyebrow { font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--village); font-weight: 600; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
+.title { margin: 6px 0 0; font-family: var(--serif); font-weight: 500; font-size: clamp(26px, 4.4vw, 56px); color: var(--moon); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 2px 18px rgba(0, 0, 0, 0.7); }
 .title.urgent { color: #ff8a7a; }
-.sub { margin: 6px 0 0; color: var(--text-dim); font-size: 15px; }
+.sub { margin: 6px 0 0; color: var(--text-dim); font-size: 15px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 12px rgba(0, 0, 0, 0.6); }
 .steps { display: flex; gap: 6px; justify-content: center; margin-top: 10px; }
 .steps span { width: 8px; height: 8px; border-radius: 50%; background: rgba(220, 226, 255, 0.2); }
 .steps span.done { background: rgba(232, 169, 79, 0.5); }

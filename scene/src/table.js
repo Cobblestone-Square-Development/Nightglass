@@ -10,7 +10,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
-  V, rad, sm, canvasTex, woodTextures, stoneTextures, rugTexture, skyTexture, cardTextures, softSprite,
+  V, rad, sm, canvasTex, woodTextures, stoneTextures, rugTexture, skyTexture, daySkyTexture, cardTextures, softSprite,
   lathe, roundedRectShape, cardFaceGeo,
 } from './art.js';
 import { roleName, roleTeam, TEAM_COLOURS } from './text.js';
@@ -76,6 +76,9 @@ export function mountTable(canvas, opts = {}) {
   { const p = archGeo.attributes.position, uv = archGeo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + winW / 2) / winW, p.getY(i) / winH); }
   const sky = new THREE.Mesh(archGeo, new THREE.MeshBasicMaterial({ map: skyTexture(), toneMapped: false, fog: false, color: new THREE.Color(1.6, 1.6, 1.8) }));
   sky.position.set(0, winY, winZ); scene.add(sky);
+  // By day (talk, vote, dawn) the day sky fades in over the night one.
+  const daySky = new THREE.Mesh(archGeo, new THREE.MeshBasicMaterial({ map: daySkyTexture(), toneMapped: false, fog: false, transparent: true, opacity: 0, color: new THREE.Color(0.92, 0.92, 0.92) }));
+  daySky.position.set(0, winY, winZ + 0.01); scene.add(daySky);
   const frameMat = new THREE.MeshPhysicalMaterial({ color: '#0d0f1c', roughness: 0.7 });
   [[0, winH / 2 - 0.3, 0.06, winH - 0.6], [0, 1.6, winW, 0.07], [0, 3.0, winW, 0.07]].forEach(([x, y, w, h]) => mesh(new THREE.BoxGeometry(w, h, 0.1), frameMat, null, x, winY + y, winZ + 0.05));
   const archFrame = new THREE.Shape();
@@ -552,7 +555,10 @@ export function mountTable(canvas, opts = {}) {
   // ---------- Frame ----------
   let alive = true, raf = 0, prev = performance.now(), fpsN = 0, fpsT = -1;
   const camPos = V(), camLook = V(), lookCur = V(0, 1.4, -1.2), headP = V(), proj = V();
-  let nightW = 0, firstFrame = true, readySent = false;
+  let nightW = 0, dayW = 0, firstFrame = true, readySent = false;
+  // Night light through the window, and daylight: the moon becomes a warm sun, the room's fill sky blue.
+  const NIGHT = { moon: new THREE.Color('#9fb4ff'), sky: new THREE.Color('#5866a8'), ground: new THREE.Color('#120c10'), beam: new THREE.Color('#8ea6ff'), fog: new THREE.Color('#070915') };
+  const DAY = { moon: new THREE.Color('#ffe9c4'), sky: new THREE.Color('#b4cff5'), ground: new THREE.Color('#3a2a20'), beam: new THREE.Color('#ffd8a0'), fog: new THREE.Color('#1c1d26') };
   const spinQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), tmpV = new THREE.Vector3();
   function frame(now) {
     if (!alive) return;
@@ -564,13 +570,25 @@ export function mountTable(canvas, opts = {}) {
     const ph = view ? view.phase : 'Lobby';
 
     nightW += ((ph === 'Night' ? 1 : ph === 'Voting' ? 0.6 : 0.25) - nightW) * k * 0.6;
+    dayW += ((ph === 'Day' || ph === 'Voting' || ph === 'Results' ? 1 : 0) - dayW) * k * 0.6;
+    daySky.material.opacity = dayW;
+    daySky.visible = dayW > 0.002;
+    moon.color.lerpColors(NIGHT.moon, DAY.moon, dayW);
+    moon.intensity = 1.5 + 0.7 * dayW;
+    scene.fog.color.lerpColors(NIGHT.fog, DAY.fog, dayW);
+    scene.background.lerpColors(NIGHT.fog, DAY.fog, dayW);
+    hemi.color.lerpColors(NIGHT.sky, DAY.sky, dayW);
+    hemi.groundColor.lerpColors(NIGHT.ground, DAY.ground, dayW);
+    beamMat.uniforms.uColor.value.lerpColors(NIGHT.beam, DAY.beam, dayW);
     const fl = 0.85 + 0.1 * Math.sin(clock * 13.1) + 0.06 * Math.sin(clock * 23.7);
-    candle.intensity = (5 + 2.5 * (1 - nightW)) * fl;
-    hemi.intensity = 0.3 + 0.35 * (1 - nightW);
-    fill.intensity = 3 + 3 * (1 - nightW);
-    beamMat.uniforms.uStrength.value = 0.25 + 0.3 * nightW;
+    // By day the window lights the room, so the table's own lamps and the glow around them step back.
+    candle.intensity = (5 + 2.5 * (1 - nightW)) * fl * (1 - 0.55 * dayW);
+    hemi.intensity = 0.3 + 0.35 * (1 - nightW) + 0.55 * dayW;
+    fill.intensity = (3 + 3 * (1 - nightW)) * (1 - 0.6 * dayW);
+    bloom.strength = 0.55 * (1 - 0.5 * dayW);
+    beamMat.uniforms.uStrength.value = (0.25 + 0.3 * nightW) * (1 - 0.55 * dayW);
     flameCore.scale.set(1, 2.3 * (0.9 + 0.12 * Math.sin(clock * 17)), 1);
-    flameGlow.material.opacity = 0.75 * fl;
+    flameGlow.material.opacity = 0.75 * fl * (1 - 0.4 * dayW);
     beamMat.uniforms.uTime.value = clock; grade.uniforms.uTime.value = clock;
 
     // Seats

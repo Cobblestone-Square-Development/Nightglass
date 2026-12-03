@@ -31,6 +31,9 @@ that section into the next version.
 
 ### Changed
 
+- **Daytime looks like daytime**: during the talk, the vote and the dawn reveal the window shows a blue sky with the
+  sun and clouds over the rooftops, daylight comes in warm through the window, and the room's lamps and glow step back
+  so the table isn't glaring. Night is unchanged. The text over the window has a shadow so it reads against the sky.
 - **Figures generated straight from the API**: `art/generate_models.py` sends a character's front, side and back
   pictures to fal's Rodin with the art rules' settings and saves the model into `art/sources/`. The village girl is
   regenerated with it, so her face has depth in profile too. Still 0.4 MB.

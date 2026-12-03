@@ -141,6 +141,44 @@ function skyTexture() {
   });
 }
 
+// The same view by day: a clear sky with a low sun and a few clouds over the rooftops, the windows unlit.
+function daySkyTexture() {
+  return canvasTex(512, 1024, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, '#3f7fd0');
+    gr.addColorStop(0.55, '#7fb2ea');
+    gr.addColorStop(1, '#cfe3f2');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    const sx = w * 0.62, sy = h * 0.3;
+    const halo = g.createRadialGradient(sx, sy, 10, sx, sy, 360);
+    halo.addColorStop(0, 'rgba(255,250,225,1)');
+    halo.addColorStop(0.2, 'rgba(255,236,180,0.55)');
+    halo.addColorStop(1, 'rgba(255,230,170,0)');
+    g.fillStyle = halo; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fffbea'; g.beginPath(); g.arc(sx, sy, 62, 0, Math.PI * 2); g.fill();
+    seed = 11;
+    // soft clouds: clusters of overlapping puffs
+    for (let c = 0; c < 6; c++) {
+      const cx = rnd() * w, cy = h * (0.12 + rnd() * 0.5), n = 5 + Math.floor(rnd() * 4);
+      for (let i = 0; i < n; i++) {
+        const r = 22 + rnd() * 30;
+        const px = cx + (i - n / 2) * r * 0.9, py = cy + (rnd() - 0.5) * r * 0.6;
+        const cg = g.createRadialGradient(px, py, 2, px, py, r);
+        cg.addColorStop(0, 'rgba(255,255,255,0.85)'); cg.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = cg; g.beginPath(); g.arc(px, py, r, 0, Math.PI * 2); g.fill();
+      }
+    }
+    // the same rooftops as at night (same seed), in daylight
+    seed = 5;
+    for (let i = 0; i < 160 * 4; i++) rnd();                 // skip the night sky's stars
+    g.fillStyle = '#4a5068';
+    g.beginPath(); g.moveTo(0, h);
+    let x = 0;
+    while (x < w) { const bw = 40 + rnd() * 70; const bh = 80 + rnd() * 140; g.lineTo(x, h - bh); g.lineTo(x + bw * 0.5, h - bh - 40); g.lineTo(x + bw, h - bh); x += bw; }
+    g.lineTo(w, h); g.closePath(); g.fill();
+  });
+}
+
 function cardTextures(kind) {
   const W = 512, H = 736;
   const pattern = (g, foil) => {
@@ -283,4 +321,4 @@ function cardFaceGeo(w, h, r) {
 }
 
 
-export { V, rad, clamp01, sm, smt, canvasTex, woodTextures, stoneTextures, rugTexture, skyTexture, cardTextures, softSprite, lathe, bend, roundedRectShape, cardFaceGeo };
+export { V, rad, clamp01, sm, smt, canvasTex, woodTextures, stoneTextures, rugTexture, skyTexture, daySkyTexture, cardTextures, softSprite, lathe, bend, roundedRectShape, cardFaceGeo };
