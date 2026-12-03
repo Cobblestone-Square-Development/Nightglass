@@ -31,6 +31,10 @@ that section into the next version.
 
 ### Changed
 
+- **A smaller table that fits the new characters**: every seat now has room for a figure 0.75 as wide as it is
+  tall (the widest new character is 0.72, arms out), at any number of players. Up to 9 players the table is 0.82 of
+  its old size and everyone stands closer, with the camera in by as much; from 10 players it grows back to full size
+  as the seats move out, so nobody stands far back from it.
 - **Drawing character pictures with fal**: `art/generate_pictures.py` draws a character's front and back with
   FLUX.2 [pro] edit, from prompts that follow the character art rules, starting with the Werewolf and the witch.
 - **The people at the table are the new villagers** instead of the old stand-in: the girl and the bearded villager

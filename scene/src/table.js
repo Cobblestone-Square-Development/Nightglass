@@ -16,7 +16,7 @@ import {
 import { roleName, roleTeam, TEAM_COLOURS } from './text.js';
 
 const TABLE_R = 1.92;
-const CARD_R = 1.5;
+const CARD_R = 1.5;       // seat cards, at the table's full size (they move in with it; see tableScale)
 
 // Outfit tints per seat, so figures are told apart by colour only (never by role).
 const TINTS = [
@@ -129,12 +129,14 @@ export function mountTable(canvas, opts = {}) {
   const wood = woodTextures();
   const woodMat = new THREE.MeshPhysicalMaterial({ color: '#8a7060', map: wood.map, roughnessMap: wood.rough, roughness: 0.9, clearcoat: 0.35, clearcoatRoughness: 0.35 });
   const darkWood = new THREE.MeshPhysicalMaterial({ color: '#3a2416', roughness: 0.55, clearcoat: 0.4, clearcoatRoughness: 0.3 });
-  mesh(new THREE.CircleGeometry(TABLE_R, 128), woodMat, null, 0, 1.0, 0).rotation.x = -Math.PI / 2;
-  mesh(lathe([[1.91, 1.0], [1.97, 0.985], [2.0, 0.95], [1.985, 0.9], [1.92, 0.87], [1.65, 0.85], [0.3, 0.85]], 128), darkWood);
-  mesh(lathe([[0, 0.02], [1.05, 0.02], [1.1, 0.07], [0.9, 0.12], [0.45, 0.2], [0.3, 0.35], [0.36, 0.5], [0.26, 0.62], [0.32, 0.78], [0.55, 0.86], [0, 0.86]], 64), darkWood);
-  mesh(new THREE.RingGeometry(0.86, 1.68, 128), fabric('#16303a', '#4fa3b8'), null, 0, 1.003, 0).rotation.x = -Math.PI / 2;
-  mesh(new THREE.TorusGeometry(1.695, 0.014, 12, 160), brass, null, 0, 1.006, 0).rotation.x = Math.PI / 2;
-  mesh(new THREE.TorusGeometry(0.85, 0.012, 12, 120), brass, null, 0, 1.006, 0).rotation.x = Math.PI / 2;
+  // Modelled at full size (2.0 to the rim) and scaled across (never in height) to fit the people around it.
+  const tableG = new THREE.Group(); scene.add(tableG);
+  mesh(new THREE.CircleGeometry(TABLE_R, 128), woodMat, tableG, 0, 1.0, 0).rotation.x = -Math.PI / 2;
+  mesh(lathe([[1.91, 1.0], [1.97, 0.985], [2.0, 0.95], [1.985, 0.9], [1.92, 0.87], [1.65, 0.85], [0.3, 0.85]], 128), darkWood, tableG);
+  mesh(lathe([[0, 0.02], [1.05, 0.02], [1.1, 0.07], [0.9, 0.12], [0.45, 0.2], [0.3, 0.35], [0.36, 0.5], [0.26, 0.62], [0.32, 0.78], [0.55, 0.86], [0, 0.86]], 64), darkWood, tableG);
+  mesh(new THREE.RingGeometry(0.86, 1.68, 128), fabric('#16303a', '#4fa3b8'), tableG, 0, 1.003, 0).rotation.x = -Math.PI / 2;
+  mesh(new THREE.TorusGeometry(1.695, 0.014, 12, 160), brass, tableG, 0, 1.006, 0).rotation.x = Math.PI / 2;
+  mesh(new THREE.TorusGeometry(0.85, 0.012, 12, 120), brass, tableG, 0, 1.006, 0).rotation.x = Math.PI / 2;
   const wax = new THREE.MeshPhysicalMaterial({ color: '#f1e6cc', roughness: 0.45, sheen: 0.4, sheenColor: new THREE.Color('#fff0d0'), emissive: new THREE.Color('#ff9a40'), emissiveIntensity: 0.06 });
   mesh(lathe([[0, 1.0], [0.26, 1.0], [0.3, 1.03], [0.28, 1.05], [0.18, 1.04], [0.14, 1.07], [0.13, 1.1], [0, 1.1]], 48), brass);
   mesh(lathe([[0, 1.1], [0.1, 1.1], [0.102, 1.22], [0.098, 1.29], [0.082, 1.31], [0.0, 1.305]], 40, 7, 0.08), wax);
@@ -226,8 +228,12 @@ export function mountTable(canvas, opts = {}) {
   // sculpted without a skeleton, so they're posed as a whole (see frame()); the stand-in above, which has one, is
   // the fallback if they can't load.
   const FIGURE_H = 1.9;      // tall enough that their shoulders clear the table edge
-  const RIM_R = 2.0;         // the table's outer edge (see the Table section)
+  const RIM_FULL = 2.0;      // the table's outer edge at full size (see the Table section)
   const LEAN_MAX = 0.12;     // the most a villager leans forward (dead); they stand back far enough for it
+  // Room for each person around the table: the widest character, arms out in their pose, is 0.72 as wide as tall.
+  const SEAT_W = 0.75 * FIGURE_H;
+  let rimR = RIM_FULL;       // the rim as the table is now scaled (layout())
+  let ringNow = 2.5;         // how far out the seats are now (layout())
   let looks = null, looksFailed = false;    // [{ scene, animations }] in seat order
   Promise.all([0, 1].map((k) => loader.loadAsync(base + 'models/villager' + (k ? '-' + (k + 1) : '') + '.glb')))
     .then((gs) => { looks = gs; layoutKey = ''; apply(); })
@@ -251,7 +257,15 @@ export function mountTable(canvas, opts = {}) {
     const span = Math.min(300, Math.max(0, (n - 1) * 40));
     return Array.from({ length: n }, (_, i) => 270 - span / 2 + (n === 1 ? 0 : (span * i) / (n - 1)));
   }
-  const seatR = (n) => 2.2 + Math.max(0, n - 6) * 0.12;
+  // How far out the seats are: just far enough that neighbours never touch.
+  function ringR(n) {
+    if (n < 2) return 0;
+    const step = rad(seatAngles(n)[1] - seatAngles(n)[0]);
+    return SEAT_W / (2 * Math.sin(step / 2));
+  }
+  // The table is as small as it can be (0.82 of full size) until the ring of people needs it bigger, so nobody stands
+  // far back from it. 0.5 is a typical person's depth and the room they keep from the rim.
+  const tableScale = (n) => Math.min(1, Math.max(0.82, (ringR(n) - 0.5) / RIM_FULL));
 
   function clearSeats() {
     for (const s of seats) {
@@ -274,7 +288,11 @@ export function mountTable(canvas, opts = {}) {
     layoutKey = key;
     clearSeats();
     const n = list.length;
-    const angs = seatAngles(n), r = seatR(n);
+    const angs = seatAngles(n), ts = tableScale(n);
+    tableG.scale.set(ts, 1, ts);
+    rimR = RIM_FULL * ts;
+    const r = Math.max(ringR(n), rimR + 0.5);
+    ringNow = r;
     list.forEach((name, i) => {
       const ang = angs[i];
       let root, mixer = null, headY = 1.75, seatAt = r;
@@ -302,7 +320,7 @@ export function mountTable(canvas, opts = {}) {
         headY = FIGURE_H * 0.92;
         // Stand back from the table by the figure's own depth, so nothing pokes through the rim, even leaning.
         const front = box.isEmpty() ? 0.35 : Math.max(Math.abs(box.min.z), Math.abs(box.max.z)) * sc;
-        seatAt = Math.max(r, RIM_R + front + 0.06 + 1.0 * LEAN_MAX);
+        seatAt = Math.max(ringR(n), rimR + front + 0.06 + 1.0 * LEAN_MAX);
         if (g.animations && g.animations.length) {
           mixer = new THREE.AnimationMixer(m);
           g.animations.forEach((clip) => mixer.clipAction(clip).play());
@@ -332,7 +350,7 @@ export function mountTable(canvas, opts = {}) {
       label.textContent = name;
       labels.appendChild(label);
       const card = makeCard();
-      card.base.set(CARD_R * Math.cos(rad(ang)), cardY, CARD_R * Math.sin(rad(ang)));
+      card.base.set(CARD_R * ts * Math.cos(rad(ang)), cardY, CARD_R * ts * Math.sin(rad(ang)));
       card.yaw = -rad(ang) - Math.PI / 2;
       card.delay = i * 0.12;
       const lantern = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprite, color: new THREE.Color(2.2, 1.4, 0.6), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
@@ -666,7 +684,8 @@ export function mountTable(canvas, opts = {}) {
     const tall = aspect < 1;
     const yy = yaw + (dragging ? 0 : 0.05 * Math.sin(clock * 0.17));
     // Closer on a phone; a computer's wide screen keeps the full view.
-    const dist = ((tall ? 6.2 : 5.7) + wide * (tall ? 0.5 : 0.4)) * (canvas.clientWidth < 900 ? zoom : 1);
+    // A small group stands closer round a smaller table, so come in by as much (2.5 is where seats used to start).
+    const dist = ((tall ? 6.2 : 5.7) + wide * (tall ? 0.5 : 0.4) + Math.min(0, ringNow - 2.5)) * (canvas.clientWidth < 900 ? zoom : 1);
     // On a phone, look down more steeply: the round table then fills more of a narrow screen without losing seats.
     const phone = canvas.clientWidth < 900;
     const hgt = (tall ? 3.6 : phone ? 3.9 : 2.7) + wide * 0.22 + pitch * 5;
