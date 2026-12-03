@@ -1,46 +1,26 @@
-"""Meddler: two face-down cards that swap places, twice a loop."""
+"""Meddler: a meddler in a linen tunic and head wrap, with a small brass tool, standing on the plinth with a gentle idle.
 
-import math
+The figure is a generated model (art/sources/meddler.glb, see art/sources/README.md): Rodin Gen-2.5 from
+art/turnarounds/meddler-front.png, -side.png and -back.png (art/generate_models.py). Its colour picture shows as pure
+glow and ignores the scene's light; here it becomes the figure's colour, lit by the table like the other figures, with
+a little of it as glow, and is halved to 1024 px for the budget.
+"""
 
+import os
+
+import figure
 import kit
 
 TEAM = kit.VILLAGE
 
-
-def smooth(x):
-    x = max(0.0, min(1.0, x))
-    return x * x * (3 - 2 * x)
+SOURCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sources", "meddler.glb")
+HEIGHT = 1.3          # standing height above the plinth top
 
 
 def build():
     team = kit.plinth(TEAM)
-    backs = (kit.mat("CardBackBlue", "#2b3a6e", rough=0.6), kit.mat("CardBackPlum", "#5a2b4e", rough=0.6))
-    wood = kit.mat("Stand", "#5a3e2b", rough=0.85)
-    edge = kit.mat("CardEdge", "#efe6d2", rough=0.6)
-    moon = kit.mat("Moon", kit.MOON, rough=0.6, emit=kit.MOON, strength=0.8)
-
-    kit.cyl("Pedestal", 0.1, 0.3, (0, 0, 0.15), wood, verts=10, bevel=0.01)
-    kit.cyl("PedestalFoot", 0.18, 0.05, (0, 0, 0.025), wood, verts=10, bevel=0.01)
-    swap = kit.pivot("Swap", (0, 0, 0.66))
-    swap.scale = (1.35, 1.35, 1.35)
-    for i, x in enumerate((-0.19, 0.19)):
-        card = kit.pivot(f"Card{i}", (x, 0, 0), parent=swap)
-        kit.box(f"Border{i}", (0.27, 0.018, 0.39), (0, 0, 0), edge, parent=card, bevel=0.01)
-        kit.box(f"Back{i}", (0.23, 0.022, 0.35), (0, 0, 0), backs[i], parent=card)
-        for face, y in (("Front", -0.012), ("Rear", 0.012)):
-            kit.cyl(f"Moon{face}{i}", 0.05, 0.004, (0, y, 0.02), moon, verts=20,
-                    rot=(math.radians(90), 0, 0), parent=card)
-        kit.torus(f"Rim{i}", 0.085, 0.006, (0, 0, 0.02), team, segs=24, ring=4,
-                  rot=(math.radians(90), 0, 0), parent=card)
-
-    def turn(obj, t):
-        # Two half-turns per loop, each in the first 60% of its half, then a rest.
-        seg = t * 2
-        k = min(1, int(seg))
-        f = seg - k if t < 1 else 1.0
-        e = smooth(f / 0.6)
-        obj.rotation_euler.z += math.pi * (k + e) if t < 1 else 2 * math.pi
-        obj.location.z += 0.08 * math.sin(math.pi * e) if t < 1 else 0
-
-    kit.animate(swap, turn, step=1)
+    body = figure.load(SOURCE, "Meddler")
+    figure.fit(body, HEIGHT)
+    figure.material(body, "Meddler", glow=0.3, unlit_source=True, shrink={"": 1024})
+    figure.idle(body)
     return team

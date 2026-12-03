@@ -29,8 +29,22 @@ SETTINGS = {"tier": "Gen-2.5-Low", "material": "Shaded", "quality_mesh_option": 
 # Where each character's model goes in art/sources/ (the rest: <name>.glb).
 SOURCES = {"villager": "villager-girl.glb", "villager-2": "villager-guy.glb"}
 
-STYLE = ("Stylised low-poly 3D game character, flat matte colours, large flat facets, A-pose. A full face with a clear "
-         "nose and brow in profile.")
+STYLE = ("Stylised low-poly 3D game character, flat matte colours, large flat facets. A full face with a clear "
+         "nose and brow in profile. Exactly two arms and two hands.")
+# The pose, as in the pictures. Asking for an A-pose from someone drawn holding a prop gave the Night Watch both arms
+# down and a third hand on his staff, so a prop holder's pose says which hand holds it and where the other arm is.
+# Back pictures that don't match the front: drawn with both arms hanging and nothing in hand. Sent with the others,
+# they gave the Night Watch three hands; without them, the generator works out the back from the front and side.
+SKIP_VIEWS = {("nightwatch", "back"), ("meddler", "back"), ("sleepwalker", "back")}
+A_POSE = "Arms down and slightly away from the body (A-pose)"
+POSES = {
+    "seer": "Holding the crystal ball up in her right hand, the left arm hanging at her side",
+    "gravedigger": "Holding the shovel over his left shoulder in his left hand, the right arm hanging at his side",
+    "nightwatch": "Holding the lantern pole upright in his left hand at his side, the right arm hanging at his other side",
+    "meddler": "Holding the small brass tool against his chest in his left hand, the right arm hanging at his side",
+    "sleepwalker": "Holding the candle in its dish at her chest in her right hand, the left arm hanging at her side",
+    "wolfshaman": "Holding the staff upright in the right hand at the side, the left arm hanging at the other side",
+}
 LOOKS = {
     "villager": "a village girl in a linen blouse with puffed sleeves, a long brown pinafore dress with an apron and "
                 "an amber sash, a linen headscarf over dark brown hair with a bun at the back",
@@ -66,11 +80,11 @@ LOOKS = {
 
 
 def body(name):
-    files = [os.path.join(PICTURES, f"{name}-{v}.png") for v in VIEWS]
+    files = [os.path.join(PICTURES, f"{name}-{v}.png") for v in VIEWS if (name, v) not in SKIP_VIEWS]
     missing = [f for f in files if not os.path.exists(f)]
     if missing:
         sys.exit(f"{name}: missing {', '.join(os.path.relpath(f, HERE) for f in missing)}")
-    return {**SETTINGS, "prompt": f"{STYLE} Character: {LOOKS[name]}.",
+    return {**SETTINGS, "prompt": f"{STYLE} {POSES.get(name, A_POSE)}. Character: {LOOKS[name]}.",
             "image_urls": [fal.data_uri(f) for f in files]}
 
 
