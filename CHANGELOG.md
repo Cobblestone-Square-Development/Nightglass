@@ -31,6 +31,9 @@ that section into the next version.
 
 ### Changed
 
+- **Figures generated straight from the API**: `art/generate_models.py` sends a character's front, side and back
+  pictures to fal's Rodin with the art rules' settings and saves the model into `art/sources/`. The village girl is
+  regenerated with it, so her face has depth in profile too. Still 0.4 MB.
 - **The bearded villager has a face in profile**: regenerated from his front, side and back pictures, so his nose,
   brow and beard have depth instead of a flat face under the hat. Still 0.4 MB.
 - **A side view of every character**: each character now has a front, a side and a back picture

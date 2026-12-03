@@ -42,6 +42,7 @@ interrupted run waits for them instead of paying twice.
 | `build.py` | Builds roles, exports `.glb`, renders previews. |
 | `figure.py` | Shared steps for roles built on a generated model: load, fit to the rules, material, idle loop. |
 | `fal.py` | fal access for the scripts here: the key, the sign-in, the request queue. |
+| `generate_models.py` | Generates characters' 3D figures with fal's Rodin from their front, side and back pictures, into `sources/` (see the script). |
 | `generate_pictures.py` | Draws characters' front and back pictures with fal (see above). |
 | `make_turnarounds.py` | Cuts each character's front, side and back pictures (`turnarounds/`) from the three-view sheets. |
 | `make_cards.py` | Cuts each role's card picture (`wwwroot/cards/`) from the clear cast sheets. |
