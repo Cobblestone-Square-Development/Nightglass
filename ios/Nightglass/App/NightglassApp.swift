@@ -236,12 +236,15 @@ struct GameScreen: View {
         view.phase == .reveal && view.yourSeat != nil && view.startingRole != nil
     }
 
-    /// Once per vote: the end of a game, and in classic each day's vote (or the revote).
+    /// Once per vote: the end of a game, and in classic each day's vote (or the revote) and each dawn (the night's victim).
     private var revealKey: String? {
         if view.phase == .results, view.result != nil { return "end:\(view.round)" }
         if let c = view.classic, let lv = c.lastVote,
            (view.phase == .night && lv.day == c.day - 1) || (view.phase == .voting && c.voteRound == 2 && lv.day == c.day) {
             return "vote:\(view.round):\(lv.day):\(lv.round)"
+        }
+        if view.phase == .day, let c = view.classic, let dawn = c.dawns.last, dawn.day == c.day {
+            return "dawn:\(view.round):\(dawn.day)"
         }
         return nil
     }
@@ -253,6 +256,8 @@ struct GameScreen: View {
         story = false
         if key.hasPrefix("end:"), let r = view.result {
             beats = Reveal.forResult(r, names: view.seatNames, classic: view.classic)
+        } else if key.hasPrefix("dawn:"), let dawn = view.classic?.dawns.last {
+            beats = Reveal.forClassicDawn(dawn, names: view.seatNames)
         } else if let lv = view.classic?.lastVote {
             beats = Reveal.forClassicVote(lv, names: view.seatNames)
         }

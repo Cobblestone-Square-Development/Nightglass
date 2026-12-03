@@ -1,7 +1,7 @@
 @implements IDisposable
 
 @* The build-up after a vote, over the whole screen: one beat at a time (the vote is over → the tally → each card
-   turned over → who won), then back to the table. Short lines move on by themselves; the tally, a turned card and
+   turned over → who won), then back to the table. In classic, dawn gets one too: the night is over → the victim. Short lines move on by themselves; the tally, a turned card and
    who won stay until someone taps ›. ‹ goes back a beat; » skips to the table. *@
 @if (_index < Beats.Count)
 {
@@ -48,6 +48,19 @@
                         <p class="reveal-sub">@sub</p>
                     }
                     break;
+                case BeatKind.Kill:
+                    @* Their card, face down: three claw marks slash across it and it goes dark. *@
+                    <h2>@beat.Title</h2>
+                    <div class="kill-card">
+                        <div class="reveal-card-back"></div>
+                        <svg class="kill-claw" viewBox="0 0 170 238" aria-hidden="true">
+                            <path style="--i:0" pathLength="1" d="M104 22 Q84 110 40 196" />
+                            <path style="--i:1" pathLength="1" d="M128 34 Q108 124 66 212" />
+                            <path style="--i:2" pathLength="1" d="M150 50 Q130 136 92 222" />
+                        </svg>
+                    </div>
+                    <p class="reveal-sub kill-sub">@beat.Sub</p>
+                    break;
                 default:
                     <h2>@beat.Title</h2>
                     @if (beat.Sub is { } line)
@@ -93,7 +106,7 @@
         if (_index >= Beats.Count) return;
         var beat = Beats[_index];
         // Short lines move on by themselves; a card turns over by itself, then waits like the tally and the winners.
-        if (beat.Kind == BeatKind.Title)
+        if (beat.Kind is BeatKind.Title or BeatKind.Kill)
             _timer = new Timer(_ => InvokeAsync(async () => { await Next(); StateHasChanged(); }), null, beat.Ms, Timeout.Infinite);
         else if (beat.Kind == BeatKind.Card && !flipped)
             _timer = new Timer(_ => InvokeAsync(() => { _flipped = true; StateHasChanged(); }), null, FlipMs, Timeout.Infinite);

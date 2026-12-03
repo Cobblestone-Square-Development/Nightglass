@@ -102,6 +102,22 @@ public class ClassicUiTests
         Assert.Equal("The Werewolves killed P2", cut.Instruction());
         Assert.DoesNotContain(question, cut.Markup);            // the questions are for talking over, not for the screen
     }
+
+    [Fact]
+    public void Dawn_plays_the_kill_over_the_victims_hidden_card()
+    {
+        using var t = Classic(1);
+        foreach (var id in t.Ids.Skip(1)) Assert.Null(t.Room.Act(id, s => new NameSuspect(s, s == 3 ? 2 : 3)));
+        Assert.Null(t.Room.Act(t.Ids[0], s => new ChoosePlayers(s, [2])));
+        t.Advance(12);
+        var cut = t.Render();
+
+        Assert.Equal("The night is over", cut.Find(".reveal-show h2").TextContent.Trim());
+        cut.Find(".reveal-next").Click();
+        Assert.Equal("The Werewolves killed P2", cut.Find(".reveal-show h2").TextContent.Trim());
+        Assert.Single(cut.FindAll(".kill-card .kill-claw path:nth-child(3)"));
+        Assert.Empty(cut.FindAll(".reveal-card-face"));         // their card stays face down
+    }
 }
 
 /// <summary>A new round shows only your card, a slider to see it and Continue, until everyone is ready; the i button explains the moment.</summary>

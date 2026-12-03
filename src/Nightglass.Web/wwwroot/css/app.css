@@ -871,6 +871,23 @@ body.table-ready .table-loading { opacity: 0; pointer-events: none; }
 .reveal-win h2 { color: var(--team); font-size: clamp(2.2rem, 9vw, 3rem); }
 @media (prefers-reduced-motion: reduce) { .reveal-card-in { transition: none; } .tally-bar i { animation-duration: .01s; } }
 
+/* The night's victim: their card, face down, takes three claw marks, shudders and goes dark. */
+.kill-card { position: relative; width: 170px; height: 238px; animation: kill-hit .45s .75s ease-out, kill-dim .9s 1.25s ease forwards; }
+.kill-card .reveal-card-back { backface-visibility: visible; -webkit-backface-visibility: visible; }
+.kill-claw { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); overflow: visible; }
+.kill-claw path {
+  fill: none; stroke: var(--wolves); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1;
+  filter: drop-shadow(0 0 6px rgba(217, 71, 90, 0.6)); animation: claw .26s calc(.55s + var(--i) * .1s) cubic-bezier(.5, 0, .9, .6) forwards;
+}
+.kill-sub { animation-delay: 1.6s; }
+@keyframes claw { to { stroke-dashoffset: 0; } }
+@keyframes kill-hit { 20% { transform: translateX(-7px) rotate(-2deg); } 45% { transform: translateX(6px) rotate(1.5deg); } 70% { transform: translateX(-3px); } }
+@keyframes kill-dim { to { filter: brightness(.5) saturate(.7); transform: rotate(-3deg) scale(.97); } }
+@media (prefers-reduced-motion: reduce) {
+  .kill-card { animation: none; filter: brightness(.5) saturate(.7); }
+  .kill-claw path { animation: none; stroke-dashoffset: 0; }
+}
+
 /* What happened: plain bullets, appearing one after another. */
 .story-body { padding-bottom: 24px; }
 .story-head {

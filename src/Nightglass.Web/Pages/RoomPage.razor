@@ -256,7 +256,7 @@ else
 
     /// <summary>
     /// Once per vote: at the end of a game (the last vote, each card turned over, who won), and in classic after
-    /// each day's vote (the tally and who's out, or the revote).
+    /// each day's vote (the tally and who's out, or the revote) and at each dawn (who the Werewolves killed).
     /// </summary>
     private void StartReveal(PlayerView v)
     {
@@ -272,6 +272,11 @@ else
         {
             key = $"vote:{v.Round}:{lv.Day}:{lv.Round}";
             if (key != _revealed) beats = Reveal.ForClassicVote(lv, v.SeatNames);
+        }
+        else if (v is { Phase: RoomPhase.Day, Classic: { } cd } && cd.Dawns.LastOrDefault() is { } dawn && dawn.Day == cd.Day)
+        {
+            key = $"dawn:{v.Round}:{dawn.Day}";
+            if (key != _revealed) beats = Reveal.ForClassicDawn(dawn, v.SeatNames);
         }
         if (key is null || key == _revealed) return;
         _revealed = key;

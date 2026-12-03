@@ -17,6 +17,7 @@ enum RevealBeat: Hashable {
     case tally(String, rows: [TallyRow])
     case card(name: String, role: RoleId, seat: Int, sub: String?)
     case win(String, names: String?, team: Team)
+    case kill(String, sub: String)      // the night's victim: their card, face down, clawed
 
     var seconds: Double {
         switch self {
@@ -24,6 +25,7 @@ enum RevealBeat: Hashable {
         case .tally: return 3.6
         case .card: return 3.8
         case .win: return 3.2
+        case .kill: return 4.6
         }
     }
 }
@@ -73,6 +75,17 @@ enum Reveal {
             }
         }
         beats.append(win(r.outcome, names: names))
+        return beats
+    }
+
+    /// A classic dawn, mid-game: the night is over, then who the Werewolves killed (their card stays hidden), or nobody.
+    static func forClassicDawn(_ d: ClassicDawn, names: [String]) -> [RevealBeat] {
+        var beats: [RevealBeat] = [.title("The night is over")]
+        if let seat = d.killed {
+            beats.append(.kill("The Werewolves killed \(names[safe: seat] ?? "Someone")", sub: "Their card stays hidden until the end."))
+        } else {
+            beats.append(.title("Nobody was killed"))
+        }
         return beats
     }
 
@@ -202,6 +215,8 @@ struct RevealView: View {
                 Text(text).font(.serif(40)).foregroundStyle(Color.team(team)).multilineTextAlignment(.center)
                 if let names { Text(names).foregroundStyle(Color.textDim).multilineTextAlignment(.center) }
             }
+        case let .kill(text, sub):
+            KillBeat(title: text, sub: sub)
         }
     }
 
@@ -213,7 +228,7 @@ struct RevealView: View {
         guard index < beats.count else { return }
         let b = beats[index]
         switch b {
-        case .title:
+        case .title, .kill:
             timer = Task { @MainActor in
                 try? await Task.sleep(for: .seconds(b.seconds))
                 if !Task.isCancelled { next() }
@@ -288,6 +303,84 @@ private struct TallyLine: View {
 }
 
 /// A card that turns over to show the role.
+/// The night's victim: their card, face down, takes three claw marks, shudders and goes dark; then the line under it.
+/// Mirrors .kill-card in the web app's app.css.
+private struct KillBeat: View {
+    let title: String
+    let sub: String
+    @State private var drawn = [false, false, false]
+    @State private var shake: CGFloat = 0
+    @State private var dark = false
+    @State private var showSub = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Text(title).font(.serif(32)).foregroundStyle(Color.moon).multilineTextAlignment(.center)
+            ZStack {
+                RoundedRectangle(cornerRadius: 18)
+                    .fill(Color.ink3)
+                    .overlay(Image(systemName: "moon.stars").font(.system(size: 34)).foregroundStyle(Color.textFaint))
+                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.line))
+                ForEach(0..<3, id: \.self) { i in
+                    Claw(index: i)
+                        .trim(from: 0, to: drawn[i] ? 1 : 0)
+                        .stroke(Color.wolves, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .shadow(color: Color.wolves.opacity(0.6), radius: 6)
+                }
+                Color.black.opacity(dark ? 0.5 : 0).clipShape(RoundedRectangle(cornerRadius: 18)).allowsHitTesting(false)
+            }
+            .frame(width: 170, height: 238)
+            .saturation(dark ? 0.7 : 1)
+            .rotationEffect(.degrees(dark ? -3 : 0))
+            .scaleEffect(dark ? 0.97 : 1)
+            .offset(x: shake)
+            Text(sub).foregroundStyle(Color.textDim).multilineTextAlignment(.center).opacity(showSub ? 1 : 0)
+        }
+        .onAppear(perform: play)
+    }
+
+    private func play() {
+        if reduceMotion {
+            drawn = [true, true, true]; dark = true; showSub = true
+            return
+        }
+        for i in 0..<3 {
+            withAnimation(.easeIn(duration: 0.26).delay(0.55 + 0.1 * Double(i))) { drawn[i] = true }
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.75))
+            for x: CGFloat in [-7, 6, -3, 0] {
+                withAnimation(.easeOut(duration: 0.1)) { shake = x }
+                try? await Task.sleep(for: .seconds(0.1))
+            }
+            withAnimation(.easeInOut(duration: 0.9)) { dark = true }
+            try? await Task.sleep(for: .seconds(0.35))
+            withAnimation(.easeOut(duration: 0.5)) { showSub = true }
+        }
+    }
+}
+
+/// One claw mark across a 170 × 238 card, the same curves as the web app's.
+private struct Claw: Shape {
+    let index: Int
+    func path(in rect: CGRect) -> Path {
+        // The web draws these in a box 8 pt bigger than the card on every side.
+        let sx = (rect.width + 16) / 170, sy = (rect.height + 16) / 238
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX - 8 + x * sx, y: rect.minY - 8 + y * sy) }
+        let curves: [(CGPoint, CGPoint, CGPoint)] = [
+            (p(104, 22), p(84, 110), p(40, 196)),
+            (p(128, 34), p(108, 124), p(66, 212)),
+            (p(150, 50), p(130, 136), p(92, 222)),
+        ]
+        let c = curves[index]
+        var path = Path()
+        path.move(to: c.0)
+        path.addQuadCurve(to: c.2, control: c.1)
+        return path
+    }
+}
+
 private struct FlipCard: View {
     let role: RoleId
     let seat: Int

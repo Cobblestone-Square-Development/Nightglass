@@ -11,6 +11,8 @@ that section into the next version.
 
 ### Added
 
+- **Classic dawn plays the kill**, like the vote: "The night is over", then "The Werewolves killed …" over their card,
+  face down, as three claw marks slash across it and it goes dark (or "Nobody was killed"). Web and iOS.
 - **3D table** at `/scene/table.html?room=CODE` (or `/table/CODE/3d`, or "3D table" on the table screen): every
   player at a candlelit table as a stand-in figure. They sleep through the night while the waking role's model
   turns above the candle, lanterns light as votes lock, and the cards flip at dawn. Public information only, so

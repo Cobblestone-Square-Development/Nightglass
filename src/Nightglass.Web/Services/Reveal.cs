@@ -3,14 +3,15 @@ using Nightglass.Engine;
 
 namespace Nightglass.Web.Services;
 
-public enum BeatKind { Title, Tally, Card, Win }
+public enum BeatKind { Title, Tally, Card, Win, Kill }
 
 /// <summary>A vote tally row: "Cleo · 3 · Ada, Dev, Elif". Top rows are the ones voted out.</summary>
 public sealed record TallyRow(string Label, int Count, string Voters, bool Top);
 
 /// <summary>
 /// One beat of the build-up after a vote: a line ("The vote is over"), the tally, a card turned over ("Cleo was…"
-/// then the role), or who won. A line moves on by itself after <paramref name="Ms"/>; the others wait for ›.
+/// then the role), who won, or the night's victim (their card, still face down, clawed). A line and the victim move on
+/// by themselves after <paramref name="Ms"/>; the others wait for ›.
 /// </summary>
 public sealed record RevealBeat(
     BeatKind Kind, string Title, string? Sub = null, IReadOnlyList<TallyRow>? Tally = null, RoleId? Role = null,
@@ -63,6 +64,16 @@ public static class Reveal
             }
         }
         beats.Add(WinBeat(r.Outcome, names));
+        return beats;
+    }
+
+    /// <summary>A classic dawn, mid-game: the night is over, then who the Werewolves killed (their card stays hidden), or nobody.</summary>
+    public static IReadOnlyList<RevealBeat> ForClassicDawn(ClassicDawn d, IReadOnlyList<string> names)
+    {
+        var beats = new List<RevealBeat> { new(BeatKind.Title, "The night is over") };
+        beats.Add(d.Killed is { } seat
+            ? new(BeatKind.Kill, $"The Werewolves killed {names[seat]}", "Their card stays hidden until the end.", Ms: 4600, Seat: seat)
+            : new(BeatKind.Title, "Nobody was killed"));
         return beats;
     }
 
