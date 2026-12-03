@@ -48,10 +48,3 @@ Ideas that came up during design and are deliberately out of v1. See
   pairing, but which room the host is in is in memory (the phone re-announces
   on reconnect, so this mostly heals itself).
 
-## 3D table: role figures (waiting on the full character models)
-- **Switch the figures back on** once every role has its full character model: `ROLE_FIGURES` in
-  `scene/src/table.js`. Your figure becomes your role's model on your own phone while it's your turn at night, and
-  everyone's becomes their final card at the end. Until then everyone is a generic villager.
-- **Resize the role figures to match the table**: the witch (Seer) is too small next to the table and the stand-ins.
-  Size all the models together when they're in (the fit is `scale` in `setRoleFigure`, capped at 1.3).
-

@@ -424,9 +424,11 @@ export function mountTable(canvas, opts = {}) {
     if (!holo.cache.has(url)) holo.cache.set(url, loader.loadAsync(url));
     return holo.cache.get(url);
   };
-  // Off until every role has its full character model: until then everyone stays a generic villager.
-  // Before switching it on, size the models against the table (the witch is too small): see docs/FUTURE.md.
-  const ROLE_FIGURES = false;
+  // Every role has its full character model (art/generate_models.py), so a figure can change into its role.
+  const ROLE_FIGURES = true;
+  // Each model is built at its height beside the villagers (art/roles/*.py: 1.3 for a grown-up, less for a child,
+  // more for the Werewolf), so one scale for all keeps them in proportion: the villagers' 1.3 becomes FIGURE_H here.
+  const ROLE_SCALE = FIGURE_H / 1.3;
   function roleTarget(i) {
     if (!ROLE_FIGURES) return null;
     const out = view.result && view.result.outcome;
@@ -450,7 +452,6 @@ export function mountTable(canvas, opts = {}) {
       m.updateMatrixWorld(true);
       const box = new THREE.Box3();
       m.traverse((o) => { if (o.isMesh && shown(o)) box.expandByObject(o); });
-      const h = box.isEmpty() ? 1 : Math.max(0.2, box.max.y - box.min.y);
       if (!box.isEmpty()) m.position.y = -box.min.y;          // stand on the floor
       const grp = new THREE.Group(); grp.add(m);
       scene.add(grp);
@@ -459,7 +460,7 @@ export function mountTable(canvas, opts = {}) {
         mixer = new THREE.AnimationMixer(m);
         g.animations.forEach((clip) => mixer.clipAction(clip).play());
       }
-      s.fig = { g: grp, mixer, role, scale: Math.min(1.3, 1.6 / h) };
+      s.fig = { g: grp, mixer, role, scale: ROLE_SCALE };
     }).catch(() => {});
   }
 
