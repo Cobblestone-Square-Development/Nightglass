@@ -1,9 +1,12 @@
 # Character turnarounds
 
-A front and a back picture of each character, the inputs for generating each role's 3D figure:
-`<character>-front.png` and `<character>-back.png`, each on a white 1024 px square with the figure 900 px tall and
-its feet on the same line in both views. They were cut from the five low-poly cast sheets in `sheets/` (3 December
-2026) and enlarged from about 330–475 px to 900 px; the two pictures of a character share one scale.
+A front, a side and a back picture of each character, the inputs for generating each role's 3D figure:
+`<character>-front.png`, `<character>-side.png` and `<character>-back.png`, each on a white 1024 px square with the
+figure 900 px tall at its tallest view and its feet on the same line in all three. The side view gives the 3D
+generator the depth of the face and body, which the front and back alone leave it to guess. They are cut by
+`art/make_turnarounds.py` from the three-view sheets `sheets/views-1.png` to `views-5.png` (3 December 2026), which
+hold the characters in the same order as `cast-1` to `cast-5`. Some side views face left and some right; that's fine
+for the generator.
 
 | Character | Role |
 | --- | --- |

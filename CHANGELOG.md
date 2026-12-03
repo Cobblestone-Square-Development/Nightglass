@@ -31,6 +31,9 @@ that section into the next version.
 
 ### Changed
 
+- **A side view of every character**: each character now has a front, a side and a back picture
+  (`art/turnarounds/`), cut from new three-view sheets by `art/make_turnarounds.py`, so the 3D generator gets the depth
+  of the face instead of guessing it.
 - **New villagers in the low-poly style**: the girl and the bearded villager are regenerated from the new cast
   pictures (fal's Rodin Gen-2.5 fast, about 9,700 triangles), each now 0.4 MB in the game (the bearded villager was
   4.9 MB). The table demo takes `&players=3` to `12` to preview a fuller table.

@@ -43,6 +43,7 @@ interrupted run waits for them instead of paying twice.
 | `figure.py` | Shared steps for roles built on a generated model: load, fit to the rules, material, idle loop. |
 | `fal.py` | fal access for the scripts here: the key, the sign-in, the request queue. |
 | `generate_pictures.py` | Draws characters' front and back pictures with fal (see above). |
+| `make_turnarounds.py` | Cuts each character's front, side and back pictures (`turnarounds/`) from the three-view sheets. |
 | `make_cards.py` | Cuts each role's card picture (`wwwroot/cards/`) from the clear cast sheets. |
 | `turnarounds/` | Front and back pictures of each character; `turnarounds/flux/` holds new ones for review. |
 | `sources/` | Generated or hand-made models a role builds on (the Seer's witch, the two Villagers). |
