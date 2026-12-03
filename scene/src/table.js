@@ -97,6 +97,8 @@ export function mountTable(canvas, opts = {}) {
   const fill = new THREE.SpotLight('#ffb070', 5, 18, rad(32), 0.9, 1.2);
   fill.position.set(1.0, 5.5, 6); fill.target.position.set(0, 1.5, -2.2); scene.add(fill, fill.target);
   const roomLight = new THREE.AmbientLight('#e8e4dc', 0); scene.add(roomLight);   // daylight filling the room
+  const candle = new THREE.PointLight('#ff9a48', 5, 12, 2); candle.position.set(0, 1.62, 0);
+  candle.castShadow = !low; candle.shadow.mapSize.set(1024, 1024); candle.shadow.bias = -0.002; scene.add(candle);
   const holoLight = new THREE.PointLight('#ffc070', 0, 4, 2); holoLight.position.set(0, 2.3, 0.6); scene.add(holoLight);
 
   // Moonbeam + dust
@@ -140,10 +142,14 @@ export function mountTable(canvas, opts = {}) {
   mesh(new THREE.RingGeometry(0.86, 1.68, 128), fabric('#16303a', '#4fa3b8'), tableG, 0, 1.003, 0).rotation.x = -Math.PI / 2;
   mesh(new THREE.TorusGeometry(1.695, 0.014, 12, 160), brass, tableG, 0, 1.006, 0).rotation.x = Math.PI / 2;
   mesh(new THREE.TorusGeometry(0.85, 0.012, 12, 120), brass, tableG, 0, 1.006, 0).rotation.x = Math.PI / 2;
-  // An unlit candle: the room is lit by the window and the lamp over the table, so nothing glares at the centre.
-  const wax = new THREE.MeshPhysicalMaterial({ color: '#f1e6cc', roughness: 0.45, sheen: 0.4, sheenColor: new THREE.Color('#fff0d0') });
+  // The candle burns at night and goes out by day, when the window lights the room and a flame would only glare.
+  const wax = new THREE.MeshPhysicalMaterial({ color: '#f1e6cc', roughness: 0.45, sheen: 0.4, sheenColor: new THREE.Color('#fff0d0'), emissive: new THREE.Color('#ff9a40'), emissiveIntensity: 0.06 });
   mesh(lathe([[0, 1.0], [0.26, 1.0], [0.3, 1.03], [0.28, 1.05], [0.18, 1.04], [0.14, 1.07], [0.13, 1.1], [0, 1.1]], 48), brass);
   mesh(lathe([[0, 1.1], [0.1, 1.1], [0.102, 1.22], [0.098, 1.29], [0.082, 1.31], [0.0, 1.305]], 40, 7, 0.08), wax);
+  const flameCore = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3, 1.6), toneMapped: false }));
+  flameCore.position.set(0, 1.39, 0); flameCore.scale.set(1, 2.3, 1); scene.add(flameCore);
+  const flameGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprite, color: new THREE.Color(1.6, 0.8, 0.3), transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  flameGlow.position.set(0, 1.40, 0); flameGlow.scale.set(0.55, 0.75, 1); scene.add(flameGlow);
 
   // ---------- Cards ----------
   const backT = cardTextures('back');
@@ -587,6 +593,13 @@ export function mountTable(canvas, opts = {}) {
     moon.shadow.intensity = 1 - 0.6 * dayW;
     woodMat.clearcoat = 0.35 * (1 - 0.8 * dayW);
     roomLight.intensity = 1.1 * dayW;
+    // The candle: lit at night, out by day.
+    const lit = 1 - dayW, fl = 0.85 + 0.1 * Math.sin(clock * 13.1) + 0.06 * Math.sin(clock * 23.7);
+    candle.intensity = (5 + 2.5 * (1 - nightW)) * fl * lit;
+    wax.emissiveIntensity = 0.06 * lit;
+    flameCore.visible = flameGlow.visible = lit > 0.01;
+    flameCore.scale.set(lit, 2.3 * lit * (0.9 + 0.12 * Math.sin(clock * 17)), lit);
+    flameGlow.material.opacity = 0.75 * fl * lit;
     bloom.strength = 0.55 * (1 - 0.5 * dayW);
     beamMat.uniforms.uStrength.value = (0.25 + 0.3 * nightW) * (1 - 0.55 * dayW);
     beamMat.uniforms.uTime.value = clock; grade.uniforms.uTime.value = clock;

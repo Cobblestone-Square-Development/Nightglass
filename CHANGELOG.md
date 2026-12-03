@@ -31,6 +31,7 @@ that section into the next version.
 
 ### Changed
 
+- **The candle burns at night again** and goes out by day.
 - **No "Start now" for the host.** Waiting for everyone's Continue, or for everyone to call the vote, has no
   shortcut on the web or on iOS.
 - **Menus and sheets have ← Back at the top** in place of Done / Got it / Close at the bottom. From a sheet opened
