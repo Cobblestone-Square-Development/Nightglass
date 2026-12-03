@@ -137,8 +137,8 @@ that section into the next version.
 
 ### Fixed
 
-- **Card pictures on iPhone** no longer spill over the role's name: Safari sized the picture from the image itself,
-  not the space the words leave.
+- **Card pictures** no longer spill over the role's name in Safari (phone or laptop), and the character is drawn
+  much smaller, with the words centred under it. The iOS card matches.
 - iOS: after the phone sleeps or the app is in the background, a connection that silently died is noticed and
   rejoined, so the app no longer stays on the previous round after the host ends the game.
 - iOS: the SignalR client compiles (a type nested in a generic function).

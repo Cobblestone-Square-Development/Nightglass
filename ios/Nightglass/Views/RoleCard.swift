@@ -30,7 +30,7 @@ struct RoleCard<Extra: View>: View {
                     // One centred column: the character, then its team, name and what it does.
                     VStack(spacing: 6) {
                         RoleArt(role: role, seat: seat)
-                            .frame(maxWidth: .infinity, maxHeight: large ? 250 : 150)
+                            .frame(maxWidth: .infinity, maxHeight: large ? 170 : 100)
                             .padding(.bottom, 4)
                         // Letter spacing leaves a gap after the last letter; the same gap before keeps it centred.
                         Eyebrow(teamName, color: Color.team(role.team)).padding(.leading, 2)
