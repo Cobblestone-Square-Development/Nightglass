@@ -37,7 +37,7 @@ else
             <span class="dot @DotClass" title="@Client.State"></span>
             <span class="faint">reconnecting…</span>
         }
-        <GameMenu Items="MenuItems" OnPick="OpenSheet" />
+        <GameMenu @ref="_menu" Items="MenuItems" OnPick="OpenSheet" />
     </header>
 
     <div class="table-hud" @ref="_hud">
@@ -128,16 +128,16 @@ else
     @switch (_sheet)
     {
         case Sheet.Guide:
-            <GuideSheet View="View" CardFirst="CardFirst" OnClose="() => _sheet = Sheet.None" />
+            <GuideSheet View="View" CardFirst="CardFirst" OnClose="() => _sheet = Sheet.None" OnBack="BackToMenu" />
             break;
         case Sheet.Roles:
-            <RolesSheet View="View" OnClose="() => _sheet = Sheet.None" />
+            <RolesSheet View="View" OnClose="() => _sheet = Sheet.None" OnBack="BackToMenu" />
             break;
         case Sheet.Order:
-            <NightOrderSheet View="View" OnClose="() => _sheet = Sheet.None" />
+            <NightOrderSheet View="View" OnClose="() => _sheet = Sheet.None" OnBack="BackToMenu" />
             break;
         case Sheet.Party:
-            <PartySheet View="View" OnClose="() => _sheet = Sheet.None" />
+            <PartySheet View="View" OnClose="() => _sheet = Sheet.None" OnBack="BackToMenu" />
             break;
         case Sheet.Known:
             <KnownSheet View="View" OnClose="() => _sheet = Sheet.None" />
@@ -216,6 +216,10 @@ else
     /// <summary>A dealt game starts with only your card: the night begins once everyone has tapped Continue.</summary>
     private bool CardFirst => View is { Phase: RoomPhase.Reveal, YourSeat: not null, StartingRole: not null };
     private Sheet _sheet;
+    private GameMenu? _menu;
+
+    /// <summary>← Back on a sheet opened from the ☰ menu: close it and show the menu again.</summary>
+    private void BackToMenu() { _sheet = Sheet.None; _menu?.Open(); }
     private bool _open;
     private (int Round, RoomPhase Phase)? _trayFor;
     private double _downY;

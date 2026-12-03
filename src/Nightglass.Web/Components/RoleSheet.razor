@@ -10,7 +10,7 @@
 
     <div class="sheet-backdrop" @onclick="Ui.Close"></div>
     <div class="sheet @Text.TeamClass(role)" role="dialog" aria-label="@def.Name">
-        <div class="grab"></div>
+        <SheetBack OnBack="Ui.Close" />
         <div class="stack" style="gap:16px">
             <div class="role-sheet-head">
                 <RoleModel Role="role" />
@@ -68,7 +68,6 @@
                 </p>
             </div>
 
-            <button class="btn btn-block" @onclick="Ui.Close">Close</button>
         </div>
     </div>
 }

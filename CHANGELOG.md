@@ -31,6 +31,9 @@ that section into the next version.
 
 ### Changed
 
+- **Menus and sheets have ← Back at the top** in place of Done / Got it / Close at the bottom. From a sheet opened
+  from the ☰ menu, Back returns to the menu. On a computer the ☰ menu and its sheets open as a panel down the
+  right-hand side instead of a popover and a bottom sheet. Phones keep the dropdown and bottom sheet.
 - **Pale stone walls by day**: the room's haze thins and lightens and the walls and floor turn a warm pale stone,
   so the room no longer fades to black in daylight.
 - **Softer light at the table**: the candle is unlit (no flame or glow at the centre), and by day the shadows soften,

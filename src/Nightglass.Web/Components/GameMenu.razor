@@ -5,6 +5,7 @@
 {
     <div class="menu-scrim" @onclick="() => _open = false"></div>
     <nav class="menu" role="menu">
+        <div class="menu-back"><SheetBack OnBack="() => _open = false" /></div>
         @foreach (var item in Items)
         {
             var it = item;
@@ -31,6 +32,9 @@
     [Parameter] public EventCallback<string> OnPick { get; set; }
 
     private bool _open;
+
+    /// <summary>Opens the menu again: where ← Back on a sheet opened from it goes.</summary>
+    public void Open() { _open = true; StateHasChanged(); }
 
     private async Task Pick(Item item)
     {

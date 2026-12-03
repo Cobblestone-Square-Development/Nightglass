@@ -384,6 +384,18 @@ select.input { font-size: 1rem; }
 .sheet .grab { width: 40px; height: 4px; border-radius: 2px; background: var(--ink-4); margin: 0 auto 14px; }
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 
+/* ← Back at the top of every sheet, kept in view while the sheet scrolls. */
+.sheet-head { position: sticky; top: -10px; z-index: 2; margin: -10px -20px 10px; padding: 12px 20px 10px; background: var(--ink-3); }
+.back-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px 8px 10px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line-strong); background: var(--ink-4); color: var(--moon); font: inherit; font-size: 0.95rem; font-weight: 600;
+}
+.back-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.back-btn:hover, .back-btn:focus-visible { border-color: var(--moon); }
+.menu-back { display: none; }
+
+@keyframes sheet-in { from { transform: translateX(100%); } to { transform: none; } }
+
 .role-sheet-head { display: flex; align-items: center; gap: 14px; }
 .role-sheet-head .role-icon { width: 48px; height: 48px; }
 .role-sheet-head .role-model { width: 104px; height: 104px; margin: -16px -8px -16px -20px; }
@@ -867,3 +879,26 @@ body.table-ready .table-loading { opacity: 0; pointer-events: none; }
 .story-lines li.story-note { list-style: none; margin-left: -0.2em; color: var(--moon); font-size: 0.92rem; }
 .story-lines li.story-note::before { content: "→ "; color: var(--text-faint); }
 @media (prefers-reduced-motion: reduce) { .story-head, .story-lines li, .tally-row, .reveal-beat { animation: none; opacity: 1; } }
+
+/* On a computer, the ☰ menu and the sheets open as a panel down the right-hand side, over the side panel. */
+@media (min-width: 900px) {
+  .sheet {
+    top: 0; left: auto; right: 0; bottom: 0; width: var(--side, 420px); max-width: none; max-height: none; margin: 0;
+    border: 0; border-left: 1px solid var(--line-strong); border-radius: 0; padding: 10px 24px 28px;
+    box-shadow: -12px 0 40px rgba(0, 0, 0, 0.45); animation: sheet-in .28s var(--ease);
+  }
+  .sheet .sheet-head { margin-inline: -24px; padding-inline: 24px; }
+  .sheet-backdrop { background: rgba(4, 5, 10, 0.35); }
+  body.on-table .topbar:has(.menu) { will-change: auto; }      /* so the panel can fill the window's height */
+  body.on-table .shell:has(.menu) { z-index: 40; }            /* and draw over the side panel */
+  .menu {
+    position: fixed; top: 0; right: 0; bottom: 0; width: var(--side, 420px); padding: 10px 14px; border: 0;
+    border-left: 1px solid var(--line-strong); border-radius: 0; align-content: start; gap: 2px;
+    background: linear-gradient(180deg, var(--ink-3), var(--ink-2)); animation: sheet-in .28s var(--ease);
+  }
+  .menu-back { display: block; }
+  .menu-back .sheet-head { position: static; margin: 0 0 8px; padding: 2px 4px; background: none; }
+  .menu-item { padding: 15px 12px; font-size: 1.05rem; }
+  .menu-item + .menu-item { border-radius: 12px; }
+  .menu-scrim { background: rgba(4, 5, 10, 0.35); }
+}

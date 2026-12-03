@@ -3,7 +3,7 @@
 @* ☰ → How to play: what to do right now (in a room), then the whole game in plain steps. *@
 <div class="sheet-backdrop" @onclick="OnClose"></div>
 <div class="sheet" role="dialog" aria-label="How to play">
-    <div class="grab"></div>
+    <SheetBack OnBack="Back" />
     <div class="stack guide" style="gap:6px">
         <h2>How to play</h2>
         <div class="tabs" role="tablist" aria-label="Game">
@@ -18,7 +18,6 @@
             <p class="guide-now">@now</p>
         }
         <HowToPlay Mode="_mode" />
-        <button class="btn btn-block" style="margin-top:12px" @onclick="OnClose">Got it</button>
     </div>
 </div>
 
@@ -28,6 +27,9 @@
     /// <summary>The round has just started and this phone is showing only the card.</summary>
     [Parameter] public bool CardFirst { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
+    /// <summary>Where ← Back goes: back to the ☰ menu when the sheet was opened from it; otherwise the sheet closes.</summary>
+    [Parameter] public EventCallback OnBack { get; set; }
+    private Task Back() => OnBack.HasDelegate ? OnBack.InvokeAsync() : OnClose.InvokeAsync();
 
     private GameMode _mode;
 

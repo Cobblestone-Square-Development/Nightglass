@@ -1,0 +1,12 @@
+@* The way out of a sheet: ← Back at its top. From a sheet opened from the ☰ menu it goes back to the menu; otherwise
+   it closes the sheet. *@
+<div class="sheet-head">
+    <button type="button" class="back-btn" @onclick="OnBack">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        Back
+    </button>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnBack { get; set; }
+}
