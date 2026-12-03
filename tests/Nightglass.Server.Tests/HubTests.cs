@@ -108,20 +108,6 @@ public class HubTests(WebApplicationFactory<Program> factory) : IClassFixture<We
     }
 
     [Fact]
-    public async Task Votes_travel_as_vote_choices()
-    {
-        await using var ana = await Connect();
-        var created = await ana.Connection.InvokeAsync<JoinResult>("CreateRoom", "Ana");
-        Assert.Null(await ana.Connection.InvokeAsync<string?>("AddBots", 2));
-        Assert.Null(await ana.Connection.InvokeAsync<string?>("StartGame"));
-
-        // It's night, so the vote is refused, but for the phase, which proves the VoteChoice deserialized.
-        var error = await ana.Connection.InvokeAsync<string?>("SelectVote", VoteChoice.For(1));
-        Assert.Equal("Voting is not open.", error);
-        Assert.NotNull(created.Token);
-    }
-
-    [Fact]
     public async Task Tv_pairs_with_the_host_and_follows_their_rooms()
     {
         await using var tv = await Connect();

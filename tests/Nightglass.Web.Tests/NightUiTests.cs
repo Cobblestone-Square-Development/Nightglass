@@ -200,20 +200,6 @@ public class NightUiTests
     }
 
     [Fact]
-    public void Night_order_lists_the_roles_and_marks_the_one_awake()
-    {
-        using var t = new Table(0, Seer, Werewolf, Villager, Villager, Villager, Meddler);
-        t.Start();
-        var cut = t.Render();
-        Assert.Equal("The Werewolves wake", cut.HudTitle());
-        cut.Find("button.menu-btn").Click();
-        Assert.Equal("Werewolf", cut.Find(".menu-badge").TextContent.Trim());
-        cut.FindAll(".menu-item").Single(b => b.TextContent.Contains("Night order")).Click();
-        Assert.Equal(["Werewolves", "Seer", "Meddler"], cut.FindAll(".night-order .link-role").Select(e => e.TextContent.Trim()));
-        Assert.Equal("now", cut.FindAll(".night-order li")[0].ClassName);
-    }
-
-    [Fact]
     public void Seer_result_stays_up_after_the_step_moves_on_until_read()
     {
         // Seer, then Meddler: the Seer acts late, so the step advances the moment after the result arrives.

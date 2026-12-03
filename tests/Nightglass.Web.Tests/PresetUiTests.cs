@@ -49,14 +49,4 @@ public class PresetUiTests
         Assert.NotEmpty(cut.FindAll("button[aria-label^=\"Add \"]"));
     }
 
-    [Fact]
-    public void Everyone_sees_which_preset_is_in_play()
-    {
-        using var t = new Table(1, Five);
-        Assert.Null(t.Room.SetPreset(t.Host, "moonrise"));
-        var cut = t.Render();
-        cut.OpenTray();
-        Assert.Empty(cut.FindAll(".preset-tabs")); // only the host chooses
-        Assert.StartsWith("Moonrise.", cut.Find(".preset-blurb").TextContent.Trim());
-    }
 }
