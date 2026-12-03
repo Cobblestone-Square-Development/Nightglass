@@ -144,7 +144,7 @@ struct GameScreen: View {
                 VStack(spacing: 16) {
                     if cardFirst {
                         // A new round starts with only your card; the night begins once everyone has tapped Continue.
-                        if let role = view.startingRole { RoleCard(role: role, large: true) }
+                        if let role = view.startingRole { RoleCard(role: role, seat: view.yourSeat ?? 0, large: true) }
                         if view.youAreReady == true {
                             Text("Waiting for other players")
                                 .foregroundStyle(Color.textDim).frame(maxWidth: .infinity)

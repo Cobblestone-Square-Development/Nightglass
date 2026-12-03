@@ -37,7 +37,7 @@
                             <div class="reveal-card-face @beat.Team">
                                 @if (beat.Role is { } role)
                                 {
-                                    <RoleIcon Role="role" />
+                                    <RoleArt Role="role" Seat="beat.Seat" />
                                     <strong>@Text.Name(role)</strong>
                                 }
                             </div>

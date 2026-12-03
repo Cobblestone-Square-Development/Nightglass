@@ -14,7 +14,7 @@ public sealed record TallyRow(string Label, int Count, string Voters, bool Top);
 /// </summary>
 public sealed record RevealBeat(
     BeatKind Kind, string Title, string? Sub = null, IReadOnlyList<TallyRow>? Tally = null, RoleId? Role = null,
-    string? Team = null, int Ms = 3000);
+    string? Team = null, int Ms = 3000, int Seat = 0);
 
 /// <summary>Builds the beats shown after a vote, before handing back to the table.</summary>
 public static class Reveal
@@ -101,7 +101,7 @@ public static class Reveal
         string? sub = oneNight && row.Starting != row.Final
             ? $"{names[seat]} was dealt {Text.WithArticle(row.Starting)}. Cards moved in the night."
             : null;
-        return new(BeatKind.Card, $"{names[seat]} was", sub, Role: row.Final, Team: Text.TeamClass(row.Final), Ms: 3800);
+        return new(BeatKind.Card, $"{names[seat]} was", sub, Role: row.Final, Team: Text.TeamClass(row.Final), Ms: 3800, Seat: seat);
     }
 
     private static RevealBeat WinBeat(Outcome o, IReadOnlyList<string> names)

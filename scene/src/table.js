@@ -155,20 +155,30 @@ export function mountTable(canvas, opts = {}) {
   const faceGeo = cardFaceGeo(CW, CH, 0.045);
   const blankFace = new THREE.MeshPhysicalMaterial({ color: '#d9c9a2', roughness: 0.5 });
   const faceCache = new Map();
+  // A card's face: the role's character (wwwroot/cards, the same picture as the cards in the app) over its name, in
+  // the team's colour. The name shows at once; the picture is drawn in when it has loaded.
   const faceFor = (role) => {
     if (!faceCache.has(role)) {
-      const team = roleTeam(role), col = TEAM_COLOURS[team];
-      const map = canvasTex(512, 736, (g, w, h) => {
-        const gr = g.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, 480);
+      const col = TEAM_COLOURS[roleTeam(role)];
+      const draw = (g, w, h, art) => {
+        const gr = g.createRadialGradient(w / 2, h * 0.38, 40, w / 2, h * 0.45, 520);
         gr.addColorStop(0, '#f6eed8'); gr.addColorStop(1, '#d6c49c');
         g.fillStyle = gr; g.fillRect(0, 0, w, h);
         g.strokeStyle = col; g.lineWidth = 14; g.beginPath(); g.roundRect(22, 22, w - 44, h - 44, 26); g.stroke();
-        g.fillStyle = col; g.beginPath(); g.arc(w / 2, h * 0.4, 110, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#1b1630'; g.font = '600 150px Georgia, "Iowan Old Style", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(roleName(role).charAt(0), w / 2, h * 0.4 + 6);
-        g.font = '600 58px Georgia, "Iowan Old Style", serif';
-        g.fillText(roleName(role), w / 2, h * 0.72, w - 80);
-      });
+        if (art) {
+          // Fit inside the space above the name, centred (the picture is already centred on the character's head).
+          const top = 60, bottom = h * 0.76, maxW = w - 110, sc = Math.min(maxW / art.width, (bottom - top) / art.height);
+          const aw = art.width * sc, ah = art.height * sc;
+          g.drawImage(art, (w - aw) / 2, bottom - ah, aw, ah);
+        }
+        g.fillStyle = '#1b1630'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.font = '600 54px Georgia, "Iowan Old Style", serif';
+        g.fillText(roleName(role), w / 2, h * 0.86, w - 90);
+      };
+      const map = canvasTex(512, 736, (g, w, h) => draw(g, w, h, null));
+      const art = new Image();
+      art.onload = () => { draw(map.image.getContext('2d'), map.image.width, map.image.height, art); map.needsUpdate = true; };
+      art.src = base + 'cards/' + role.toLowerCase() + '.webp';
       faceCache.set(role, new THREE.MeshPhysicalMaterial({ map, roughness: 0.45, clearcoat: 0.4 }));
     }
     return faceCache.get(role);

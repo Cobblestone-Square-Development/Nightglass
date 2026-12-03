@@ -15,7 +15,7 @@ struct TallyRow: Hashable {
 enum RevealBeat: Hashable {
     case title(String, sub: String? = nil)
     case tally(String, rows: [TallyRow])
-    case card(name: String, role: RoleId, sub: String?)
+    case card(name: String, role: RoleId, seat: Int, sub: String?)
     case win(String, names: String?, team: Team)
 
     var seconds: Double {
@@ -114,7 +114,7 @@ enum Reveal {
         let name = names[safe: seat] ?? "Someone"
         guard let row = r.table.first(where: { $0.seat == seat }) else { return .title("\(name) is out") }
         let sub = oneNight && row.starting != row.final ? "\(name) was dealt \(row.starting.withArticle). Cards moved in the night." : nil
-        return .card(name: name, role: row.final, sub: sub)
+        return .card(name: name, role: row.final, seat: seat, sub: sub)
     }
 
     private static func win(_ o: Outcome, names: [String]) -> RevealBeat {
@@ -189,10 +189,10 @@ struct RevealView: View {
                 }
                 .frame(maxWidth: 300)
             }
-        case let .card(name, role, sub):
+        case let .card(name, role, seat, sub):
             VStack(spacing: 18) {
                 Text(flipped ? "\(name) was" : "\(name) was…").font(.serif(32)).foregroundStyle(Color.moon)
-                FlipCard(role: role, flipped: flipped)
+                FlipCard(role: role, seat: seat, flipped: flipped)
                 if flipped, let sub {
                     Text(sub).foregroundStyle(Color.textDim).multilineTextAlignment(.center).transition(.opacity)
                 }
@@ -290,6 +290,7 @@ private struct TallyLine: View {
 /// A card that turns over to show the role.
 private struct FlipCard: View {
     let role: RoleId
+    let seat: Int
     let flipped: Bool
 
     var body: some View {
@@ -297,7 +298,14 @@ private struct FlipCard: View {
             RoundedRectangle(cornerRadius: 18)
                 .fill(LinearGradient(colors: [Color.team(role.team).opacity(0.22), Color.ink1], startPoint: .topLeading, endPoint: .bottomTrailing))
                 .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.team(role.team)))
-                .overlay(Text(role.name).font(.serif(26, .semibold)).foregroundStyle(Color.team(role.team)).multilineTextAlignment(.center).padding(10))
+                .overlay(
+                    VStack(spacing: 8) {
+                        RoleArt(role: role, seat: seat).frame(maxWidth: .infinity, maxHeight: .infinity)
+                        Text(role.name).font(.serif(22, .semibold)).foregroundStyle(Color.team(role.team))
+                            .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+                    }
+                    .padding(EdgeInsets(top: 14, leading: 10, bottom: 16, trailing: 10))
+                )
                 .opacity(flipped ? 1 : 0)
                 .rotation3DEffect(.degrees(flipped ? 0 : -180), axis: (x: 0, y: 1, z: 0))
             RoundedRectangle(cornerRadius: 18)

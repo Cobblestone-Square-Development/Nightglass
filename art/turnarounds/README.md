@@ -18,3 +18,6 @@ its feet on the same line in both views. They were cut from the five low-poly ca
 | `sheets/cast-3.png` | mimic, hunter, protector, matchmaker |
 | `sheets/cast-4.png` | sibling, spy, werewolf, wolfshaman |
 | `sheets/cast-5.png` | henchman, jester, apprenticejester |
+
+`sheets/clear-1.png` to `clear-5.png` are the same cast on a clear background, in the same order as `cast-1` to
+`cast-5`. The cards in the app are cut from them (`art/make_cards.py`).

@@ -31,6 +31,11 @@ that section into the next version.
 
 ### Changed
 
+- **The cards show the characters**: the card you're dealt, the cards turned over at the end and the cards on the
+  table now show the role's character above its name, on the web, on iOS and at the table (a Villager's card shows
+  the look their seat has at the table). The card's words are one centred column: the team label no longer drifts
+  right, and its letter spacing no longer pushes it off centre. Pictures in `wwwroot/cards/`, cut by
+  `art/make_cards.py`.
 - **New character pictures for every role**, in one low-poly style: a front and a back of all 17 roles' characters
   plus the Villager's two looks, cut from five cast sheets and enlarged to 900 px (`art/turnarounds/`), ready for
   generating the 3D figures.

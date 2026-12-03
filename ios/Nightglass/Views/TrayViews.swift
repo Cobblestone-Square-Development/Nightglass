@@ -17,7 +17,7 @@ struct TrayDetails: View {
             case .results:
                 ResultsView(view: view, details: true)
             default:
-                if let role = view.startingRole { RoleCard(role: role) }
+                if let role = view.startingRole { RoleCard(role: role, seat: view.yourSeat ?? 0) }
             }
 
             if view.yourSeat != nil, view.startingRole != nil, view.phase != .lobby, view.phase != .results {

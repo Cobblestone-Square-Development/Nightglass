@@ -30,6 +30,28 @@ public class RoleModelTests
     }
 
     [Fact]
+    public void Every_role_has_a_card_picture_for_each_look_and_no_picture_is_left_over()
+    {
+        var root = Wwwroot();
+        var roles = Enum.GetValues<RoleId>();
+        foreach (var path in roles.SelectMany(CardArt.Paths))
+            Assert.True(File.Exists(Path.Combine(root, path)), $"{path} is missing");
+
+        var listed = roles.SelectMany(CardArt.Paths).Select(Path.GetFileName).ToHashSet();
+        foreach (var file in Directory.GetFiles(Path.Combine(root, "cards")))
+            Assert.Contains(Path.GetFileName(file), listed);
+    }
+
+    [Fact]
+    public void A_seat_gets_the_same_villager_look_on_its_card_as_at_the_table()
+    {
+        Assert.Equal("cards/villager.webp", CardArt.Path(RoleId.Villager, 0));
+        Assert.Equal("cards/villager-2.webp", CardArt.Path(RoleId.Villager, 1));
+        Assert.Equal("cards/villager.webp", CardArt.Path(RoleId.Villager, 2));
+        Assert.Equal("cards/nightwatch.webp", CardArt.Path(RoleId.NightWatch, 5));
+    }
+
+    [Fact]
     public void A_role_with_a_model_gets_a_canvas_and_keeps_its_icon()
     {
         using var ctx = new BunitContext();

@@ -15,7 +15,7 @@
         @if (View.StartingRole is { } role)
         {
             @* What you've learned is behind the ? button, under the card. *@
-            <RoleReveal Role="role" Hint="Slide to see your card" />
+            <RoleReveal Role="role" Seat="View.YourSeat ?? 0" Hint="Slide to see your card" />
         }
         break;
 }

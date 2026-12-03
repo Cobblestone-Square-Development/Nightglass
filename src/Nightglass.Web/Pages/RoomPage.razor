@@ -60,7 +60,7 @@ else
             {
                 @* A new round starts with only your card, and a button to carry on. *@
                 <div class="screen deal-card">
-                    <RoleReveal Role="View.StartingRole!.Value" Hint="Slide to see your card" />
+                    <RoleReveal Role="View.StartingRole!.Value" Seat="View.YourSeat ?? 0" Hint="Slide to see your card" />
                     @if (!View.YouAreReady)
                     {
                         <button class="btn btn-primary btn-block deal-continue" @onclick="() => Client.Do(HubMethods.Ready)">Continue</button>

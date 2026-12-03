@@ -272,16 +272,21 @@ select.input { font-size: 1rem; }
 .role-card .front {
   transform: rotateY(180deg);
   background:
-    radial-gradient(circle at 50% 30%, var(--team-soft), transparent 60%),
+    radial-gradient(circle at 50% 34%, var(--team-soft), transparent 62%),
     linear-gradient(160deg, var(--ink-3), var(--ink-1));
   border-color: color-mix(in srgb, var(--team) 55%, transparent);
   box-shadow: 0 0 40px var(--team-soft);
-  align-content: center; gap: 10px;
+  /* One centred column: the character takes whatever height the words leave. Sizes follow the card's width, so the
+     small card under the tray and the big one at the deal look the same. */
+  container-type: inline-size;
+  grid-template-rows: minmax(0, 1fr) auto auto auto; align-content: stretch; justify-items: center;
+  gap: 4px; padding: 16px 14px 18px;
 }
-.role-card .front .role-icon { width: 64px; height: 64px; }
-.role-card .front .role-name { font-family: var(--serif); font-size: 1.7rem; }
-.role-card .front .role-team { font-size: 0.75rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--team); }
-.role-card .front .role-summary { font-size: 0.9rem; color: var(--text-dim); }
+.role-card .front .role-art { width: 100%; height: 100%; min-height: 0; object-fit: contain; margin-bottom: 6px; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.45)); }
+/* Letter spacing adds a gap after the last letter too; the same gap before it keeps the word centred. */
+.role-card .front .role-team { margin: 0; padding-left: 0.18em; font-size: clamp(0.6rem, 4.2cqi, 0.78rem); font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--team); opacity: 1; }
+.role-card .front .role-name { font-family: var(--serif); font-size: clamp(1.25rem, 10.5cqi, 1.9rem); line-height: 1.1; text-wrap: balance; }
+.role-card .front .role-summary { font-size: clamp(0.76rem, 5.4cqi, 0.95rem); line-height: 1.35; color: var(--text-dim); max-width: 28ch; text-wrap: pretty; }
 
 /* Narrow and centred: a thumb at the screen's left edge starts the browser's swipe-back gesture instead. */
 .slider {
@@ -839,12 +844,15 @@ body.table-ready .table-loading { opacity: 0; pointer-events: none; }
 .reveal-card.flipped .reveal-card-in { transform: rotateY(180deg); }
 .reveal-card-back, .reveal-card-face {
   position: absolute; inset: 0; border-radius: 18px; backface-visibility: hidden; -webkit-backface-visibility: hidden;
-  border: 1px solid var(--line-strong); display: grid; place-content: center; justify-items: center; gap: 12px;
+  border: 1px solid var(--line-strong); display: grid; justify-items: center; text-align: center;
 }
 .reveal-card-back { background: repeating-linear-gradient(45deg, var(--ink-3) 0 9px, var(--ink-2) 9px 18px); }
-.reveal-card-face { transform: rotateY(180deg); background: linear-gradient(160deg, var(--team-soft), var(--ink-1)); border-color: var(--team); color: var(--team); }
-.reveal-card-face strong { font-family: var(--serif); font-size: 1.6rem; }
-.reveal-card-face svg { width: 56px; height: 56px; }
+.reveal-card-face {
+  transform: rotateY(180deg); background: linear-gradient(160deg, var(--team-soft), var(--ink-1)); border-color: var(--team); color: var(--team);
+  grid-template-rows: minmax(0, 1fr) auto; gap: 8px; padding: 14px 10px 16px;
+}
+.reveal-card-face .role-art { width: 100%; height: 100%; min-height: 0; object-fit: contain; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.45)); }
+.reveal-card-face strong { font-family: var(--serif); font-size: 1.4rem; line-height: 1.1; text-wrap: balance; }
 .reveal-win h2 { color: var(--team); font-size: clamp(2.2rem, 9vw, 3rem); }
 @media (prefers-reduced-motion: reduce) { .reveal-card-in { transition: none; } .tally-bar i { animation-duration: .01s; } }
 

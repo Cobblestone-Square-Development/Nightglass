@@ -1,0 +1,8 @@
+@* A role's character, as drawn for its card (wwwroot/cards). Decorative: the card names the role beside it. *@
+<img class="role-art @Class" src="@CardArt.Path(Role, Seat)" alt="" draggable="false" decoding="async" />
+
+@code {
+    [Parameter, EditorRequired] public RoleId Role { get; set; }
+    [Parameter] public int Seat { get; set; }
+    [Parameter] public string? Class { get; set; }
+}

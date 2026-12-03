@@ -9,9 +9,9 @@
                 @if (Shown)
                 {
                     @* Only render the face while revealed, so a glance at a resting phone shows nothing. *@
-                    <RoleIcon Role="Role" />
-                    <div class="role-name">@Text.Name(Role)</div>
+                    <RoleArt Role="Role" Seat="Seat" />
                     <div class="role-team">@Text.TeamName(Roles.Get(Role).Team)</div>
+                    <div class="role-name">@Text.Name(Role)</div>
                     <div class="role-summary">@Roles.Get(Role).Summary</div>
                 }
             </div>
@@ -35,6 +35,8 @@
 @code {
     [Parameter, EditorRequired] public RoleId Role { get; set; }
     [Parameter] public string Hint { get; set; } = "Slide to see your card";
+    /// <summary>Your seat, so a role with more than one look (the Villager) shows the one your seat has at the table.</summary>
+    [Parameter] public int Seat { get; set; }
     // Keep hints short: the track is narrow so it stays clear of the screen edge (swipe-back).
     [Parameter] public RenderFragment? ChildContent { get; set; }
 

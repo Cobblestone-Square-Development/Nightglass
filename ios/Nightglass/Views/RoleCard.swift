@@ -4,14 +4,17 @@ import SwiftUI
 
 struct RoleCard<Extra: View>: View {
     let role: RoleId
+    /// Your seat, so the Villager shows the look your seat has at the table.
+    var seat = 0
     let hint: String
     let extra: Extra
     /// The deal: a big card, the same size face down and face up.
     var large = false
     @State private var showing = false
 
-    init(role: RoleId, hint: String = "Hold to see your card", large: Bool = false, @ViewBuilder extra: () -> Extra) {
+    init(role: RoleId, seat: Int = 0, hint: String = "Hold to see your card", large: Bool = false, @ViewBuilder extra: () -> Extra) {
         self.role = role
+        self.seat = seat
         self.hint = hint
         self.large = large
         self.extra = extra()
@@ -24,12 +27,18 @@ struct RoleCard<Extra: View>: View {
                     .fill(Color.ink2)
                     .overlay(RoundedRectangle(cornerRadius: 18).stroke(showing ? Color.team(role.team) : Color.line, lineWidth: showing ? 2 : 1))
                 if showing {
-                    VStack(spacing: 4) {
-                        RoleModel(role: role).frame(height: large ? 230 : 150)
-                        Eyebrow(teamName, color: Color.team(role.team))
-                        Text(role.name).font(.serif(30)).foregroundStyle(Color.moon)
-                        Text(role.summary).font(.system(size: 15)).foregroundStyle(Color.textDim).multilineTextAlignment(.center)
+                    // One centred column: the character, then its team, name and what it does.
+                    VStack(spacing: 6) {
+                        RoleArt(role: role, seat: seat)
+                            .frame(maxWidth: .infinity, maxHeight: large ? 250 : 150)
+                            .padding(.bottom, 4)
+                        // Letter spacing leaves a gap after the last letter; the same gap before keeps it centred.
+                        Eyebrow(teamName, color: Color.team(role.team)).padding(.leading, 2)
+                        Text(role.name).font(.serif(30)).foregroundStyle(Color.moon).multilineTextAlignment(.center)
+                        Text(role.summary).font(.system(size: 15)).foregroundStyle(Color.textDim)
+                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     }
+                    .frame(maxWidth: .infinity)
                     .padding(16)
                     .transition(.opacity)
                 } else {
@@ -40,7 +49,7 @@ struct RoleCard<Extra: View>: View {
                     .padding(16)
                 }
             }
-            .frame(height: large ? 440 : showing ? 290 : 120)
+            .frame(height: large ? 460 : showing ? 310 : 120)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { _ in if !showing { withAnimation(.easeOut(duration: 0.15)) { showing = true } } }
@@ -63,7 +72,7 @@ struct RoleCard<Extra: View>: View {
 }
 
 extension RoleCard where Extra == EmptyView {
-    init(role: RoleId, hint: String = "Hold to see your card", large: Bool = false) {
-        self.init(role: role, hint: hint, large: large, extra: { EmptyView() })
+    init(role: RoleId, seat: Int = 0, hint: String = "Hold to see your card", large: Bool = false) {
+        self.init(role: role, seat: seat, hint: hint, large: large, extra: { EmptyView() })
     }
 }
