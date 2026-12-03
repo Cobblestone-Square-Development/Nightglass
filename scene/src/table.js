@@ -226,6 +226,8 @@ export function mountTable(canvas, opts = {}) {
   // sculpted without a skeleton, so they're posed as a whole (see frame()); the stand-in above, which has one, is
   // the fallback if they can't load.
   const FIGURE_H = 1.9;      // tall enough that their shoulders clear the table edge
+  const RIM_R = 2.0;         // the table's outer edge (see the Table section)
+  const LEAN_MAX = 0.12;     // the most a villager leans forward (dead); they stand back far enough for it
   let looks = null, looksFailed = false;    // [{ scene, animations }] in seat order
   Promise.all([0, 1].map((k) => loader.loadAsync(base + 'models/villager' + (k ? '-' + (k + 1) : '') + '.glb')))
     .then((gs) => { looks = gs; layoutKey = ''; apply(); })
@@ -275,7 +277,7 @@ export function mountTable(canvas, opts = {}) {
     const angs = seatAngles(n), r = seatR(n);
     list.forEach((name, i) => {
       const ang = angs[i];
-      let root, mixer = null, headY = 1.75;
+      let root, mixer = null, headY = 1.75, seatAt = r;
       const mats = [];
       if (looks) {
         // One of the villagers, without its plinth, scaled to the table and playing its idle loop.
@@ -298,6 +300,9 @@ export function mountTable(canvas, opts = {}) {
         if (!box.isEmpty()) m.position.y = -box.min.y * sc;
         root = new THREE.Group(); root.add(m);
         headY = FIGURE_H * 0.92;
+        // Stand back from the table by the figure's own depth, so nothing pokes through the rim, even leaning.
+        const front = box.isEmpty() ? 0.35 : Math.max(Math.abs(box.min.z), Math.abs(box.max.z)) * sc;
+        seatAt = Math.max(r, RIM_R + front + 0.06 + 1.0 * LEAN_MAX);
         if (g.animations && g.animations.length) {
           mixer = new THREE.AnimationMixer(m);
           g.animations.forEach((clip) => mixer.clipAction(clip).play());
@@ -318,7 +323,7 @@ export function mountTable(canvas, opts = {}) {
       } else {
         root = new THREE.Group();
       }
-      root.position.set(r * Math.cos(rad(ang)), 0, r * Math.sin(rad(ang)));
+      root.position.set(seatAt * Math.cos(rad(ang)), 0, seatAt * Math.sin(rad(ang)));
       root.lookAt(0, 0, 0);
       const baseQ = root.quaternion.clone();
       scene.add(root);
@@ -578,7 +583,7 @@ export function mountTable(canvas, opts = {}) {
         s.mixer.update(dt);
         const awake = 1 - t.sleep;
         const look = awake * (1 - t.dead) * (0.35 * Math.sin(clock * 0.31 + s.i * 1.9) + 0.12 * Math.sin(clock * 0.83 + s.i));
-        const lean = 0.03 + 0.1 * t.sleep + 0.05 * t.table + 0.32 * t.dead - 0.04 * t.win;
+        const lean = Math.min(LEAN_MAX, 0.02 + 0.06 * t.sleep + 0.03 * t.table + 0.1 * t.dead) - 0.04 * t.win;
         s.root.quaternion.copy(s.baseQ)
           .multiply(qa.setFromAxisAngle(UP, look))
           .multiply(qb.setFromAxisAngle(V(1, 0, 0), lean));
