@@ -2,7 +2,7 @@
 with a gentle idle. Players get this look or the first (roles/villager.py) by seat (RoleModels.cs).
 
 His figure is a generated model (art/sources/villager-guy.glb, see art/sources/README.md): Rodin Gen-2.5 from
-art/turnarounds/villager-2-front.png and -back.png, about 9,700 triangles. Like the girl's, its colour picture shows
+art/turnarounds/villager-2-front.png, -side.png and -back.png, about 9,700 triangles. Like the girl's, its colour picture shows
 as pure glow; here it becomes his colour, lit by the table, and is halved to 1024 px for the budget.
 """
 

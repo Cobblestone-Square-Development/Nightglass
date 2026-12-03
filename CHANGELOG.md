@@ -31,6 +31,8 @@ that section into the next version.
 
 ### Changed
 
+- **The bearded villager has a face in profile**: regenerated from his front, side and back pictures, so his nose,
+  brow and beard have depth instead of a flat face under the hat. Still 0.4 MB.
 - **A side view of every character**: each character now has a front, a side and a back picture
   (`art/turnarounds/`), cut from new three-view sheets by `art/make_turnarounds.py`, so the 3D generator gets the depth
   of the face instead of guessing it.
