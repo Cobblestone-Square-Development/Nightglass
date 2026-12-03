@@ -222,6 +222,17 @@ export function mountTable(canvas, opts = {}) {
   let standin = null;
   loader.load(base + 'scene/standin.glb', (g) => { standin = g.scene; layoutKey = ''; apply(); }, undefined, (e) => console.warn('stand-in failed to load', e));
 
+  // The people at the table are the Villager's looks (a girl, a bearded villager), taking turns by seat. They're
+  // sculpted without a skeleton, so they're posed as a whole (see frame()); the stand-in above, which has one, is
+  // the fallback if they can't load.
+  const FIGURE_H = 1.9;      // tall enough that their shoulders clear the table edge
+  let looks = null, looksFailed = false;    // [{ scene, animations }] in seat order
+  Promise.all([0, 1].map((k) => loader.loadAsync(base + 'models/villager' + (k ? '-' + (k + 1) : '') + '.glb')))
+    .then((gs) => { looks = gs; layoutKey = ''; apply(); })
+    .catch((e) => { looksFailed = true; layoutKey = ''; apply(); console.warn('villagers failed to load', e); });
+  const useStandin = () => !looks && looksFailed && !!standin;
+  const figureReady = () => !!looks || useStandin();
+
   const labels = document.createElement('div');
   labels.className = 'scene-labels';
   (opts.overlay || canvas.parentElement).appendChild(labels);
@@ -256,7 +267,7 @@ export function mountTable(canvas, opts = {}) {
 
   function layout() {
     const list = names(view);
-    const key = (standin ? 's' : '-') + view.phase.charAt(0) + '|' + list.join('|');
+    const key = (looks ? 'v' : useStandin() ? 's' : '-') + view.phase.charAt(0) + '|' + list.join('|');
     if (key === layoutKey) return;
     layoutKey = key;
     clearSeats();
@@ -264,9 +275,35 @@ export function mountTable(canvas, opts = {}) {
     const angs = seatAngles(n), r = seatR(n);
     list.forEach((name, i) => {
       const ang = angs[i];
-      let root;
+      let root, mixer = null, headY = 1.75;
       const mats = [];
-      if (standin) {
+      if (looks) {
+        // One of the villagers, without its plinth, scaled to the table and playing its idle loop.
+        const g = looks[i % looks.length];
+        const m = SkeletonUtils.clone(g.scene);
+        m.traverse((o) => {
+          if (/^(Plinth|TeamRing|Moon)/.test(o.name)) o.visible = false;
+          if (o.isMesh) {
+            o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+            o.material = o.material.clone();
+            mats.push({ m: o.material, base: o.material.color.clone(), glow: o.material.emissiveIntensity ?? 0, eye: false });
+          }
+        });
+        m.updateMatrixWorld(true);
+        const box = new THREE.Box3();
+        m.traverse((o) => { if (o.isMesh && shown(o)) box.expandByObject(o); });
+        const h = box.isEmpty() ? 1 : Math.max(0.2, box.max.y - box.min.y);
+        const sc = FIGURE_H / h;
+        m.scale.setScalar(sc);
+        if (!box.isEmpty()) m.position.y = -box.min.y * sc;
+        root = new THREE.Group(); root.add(m);
+        headY = FIGURE_H * 0.92;
+        if (g.animations && g.animations.length) {
+          mixer = new THREE.AnimationMixer(m);
+          g.animations.forEach((clip) => mixer.clipAction(clip).play());
+          mixer.update((i * 0.7) % 4);      // not all in step
+        }
+      } else if (useStandin()) {
         root = SkeletonUtils.clone(standin);
         const tint = TINTS[i % TINTS.length];
         root.traverse((o) => {
@@ -283,6 +320,7 @@ export function mountTable(canvas, opts = {}) {
       }
       root.position.set(r * Math.cos(rad(ang)), 0, r * Math.sin(rad(ang)));
       root.lookAt(0, 0, 0);
+      const baseQ = root.quaternion.clone();
       scene.add(root);
       const label = document.createElement('div');
       label.className = 'scene-label';
@@ -299,7 +337,7 @@ export function mountTable(canvas, opts = {}) {
       // A burst of light while this player changes into their role's figure.
       const poof = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprite, color: new THREE.Color(2.4, 1.6, 0.8), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
       poof.position.set(root.position.x, 1.0, root.position.z); poof.scale.setScalar(2.2); scene.add(poof);
-      seats.push({ root, B: standin ? boneMap(root) : null, mats, label, card, angle: ang, i, lantern, ring, poof,
+      seats.push({ root, B: useStandin() ? boneMap(root) : null, mixer, baseQ, headY, mats, label, card, angle: ang, i, lantern, ring, poof,
         fig: null, roleWant: null,
         w: { sleep: 0, table: 0, dead: 0, win: 0, lock: 0, present: 1, role: 0 } });
     });
@@ -511,6 +549,7 @@ export function mountTable(canvas, opts = {}) {
       s.ring.material.opacity = 0.55 * t.win * (0.8 + 0.2 * Math.sin(clock * 2 + s.i));
       for (const mm of s.mats) {
         mm.m.color.copy(mm.base).multiplyScalar(1 - 0.55 * t.dead);
+        if (mm.glow) mm.m.emissiveIntensity = mm.glow * (1 - 0.8 * t.dead);
         if (mm.eye) mm.m.color.lerp(new THREE.Color('#b98262'), t.sleep > 0.5 ? 1 : 0);
       }
       s.root.position.y = -0.05 * t.dead;
@@ -534,6 +573,17 @@ export function mountTable(canvas, opts = {}) {
           reachTo(B, sd, hang.lerp(onTable, t.table), right.clone().multiplyScalar(x).add(V(0, -1, 0)).addScaledVector(fwd, -0.3));
         });
         B.head.getWorldPosition(headP);
+      } else if (s.mixer) {
+        // A villager, posed as a whole: a glance around while awake, a nod forward asleep, a slump when dead.
+        s.mixer.update(dt);
+        const awake = 1 - t.sleep;
+        const look = awake * (1 - t.dead) * (0.35 * Math.sin(clock * 0.31 + s.i * 1.9) + 0.12 * Math.sin(clock * 0.83 + s.i));
+        const lean = 0.03 + 0.1 * t.sleep + 0.05 * t.table + 0.32 * t.dead - 0.04 * t.win;
+        s.root.quaternion.copy(s.baseQ)
+          .multiply(qa.setFromAxisAngle(UP, look))
+          .multiply(qb.setFromAxisAngle(V(1, 0, 0), lean));
+        s.root.position.y = -0.12 * t.dead;
+        headP.copy(s.root.position).setY(s.headY * (1 - 0.15 * t.dead));
       } else {
         headP.copy(s.root.position).setY(1.9);
       }
@@ -627,7 +677,7 @@ export function mountTable(canvas, opts = {}) {
 
     composer.render(dt);
     // The first frame with the table and its people in it: the page around us can drop its loading screen.
-    if (!readySent && standin && view) { readySent = true; try { opts.onReady?.(); } catch (_) { /* ignore */ } }
+    if (!readySent && figureReady() && view) { readySent = true; try { opts.onReady?.(); } catch (_) { /* ignore */ } }
     fpsN++; fpsT += dt;
     if (fpsT > 2) {
       const fps = fpsN / fpsT; fpsN = 0; fpsT = 0;

@@ -31,6 +31,9 @@ that section into the next version.
 
 ### Changed
 
+- **The people at the table are the new villagers** instead of the old stand-in: the girl and the bearded villager
+  take turns by seat, playing their idle loop, glancing around, nodding forward at night and slumping (darkened) when
+  dead. The stand-in is only a fallback if they can't load, and the loading screen waits for them.
 - **The Villager has two looks**: a village girl and a bearded villager, both generated models replacing the
   cottage. Each seat always gets the same one, so two Villagers at a table don't look alike (`RoleModels.Path(role,
   seat)`, `LOOKS` in the table scene).
