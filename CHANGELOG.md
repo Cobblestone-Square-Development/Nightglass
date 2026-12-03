@@ -31,6 +31,9 @@ that section into the next version.
 
 ### Changed
 
+- **New character pictures for every role**, in one low-poly style: a front and a back of all 17 roles' characters
+  plus the Villager's two looks, cut from five cast sheets and enlarged to 900 px (`art/turnarounds/`), ready for
+  generating the 3D figures.
 - **A smaller table that fits the new characters**: every seat now has room for a figure 0.75 as wide as it is
   tall (the widest new character is 0.72, arms out), at any number of players. Up to 9 players the table is 0.82 of
   its old size and everyone stands closer, with the camera in by as much; from 10 players it grows back to full size
