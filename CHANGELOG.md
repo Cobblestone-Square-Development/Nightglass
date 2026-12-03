@@ -31,6 +31,11 @@ that section into the next version.
 
 ### Changed
 
+- **Softer light at the table**: the candle is unlit (no flame or glow at the centre), and by day the shadows soften,
+  the table's varnish stops shining and a soft light fills the room so its walls and floor show. The dust in the light
+  from the window stays.
+- **An eliminated player only darkens**: their figure keeps its size and stands as it was, much darker, instead of
+  sinking and slumping.
 - **Daytime looks like daytime**: during the talk, the vote and the dawn reveal the window shows a blue sky with the
   sun and clouds over the rooftops, daylight comes in warm through the window, and the room's lamps and glow step back
   so the table isn't glaring. Night is unchanged. The text over the window has a shadow so it reads against the sky.

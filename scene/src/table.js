@@ -93,10 +93,9 @@ export function mountTable(canvas, opts = {}) {
   moon.castShadow = true; moon.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048);
   Object.assign(moon.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 30 });
   moon.shadow.bias = -0.0004; moon.shadow.normalBias = 0.02;
-  const candle = new THREE.PointLight('#ff9a48', 5, 12, 2); candle.position.set(0, 1.62, 0);
-  candle.castShadow = !low; candle.shadow.mapSize.set(1024, 1024); candle.shadow.bias = -0.002; scene.add(candle);
   const fill = new THREE.SpotLight('#ffb070', 5, 18, rad(32), 0.9, 1.2);
   fill.position.set(1.0, 5.5, 6); fill.target.position.set(0, 1.5, -2.2); scene.add(fill, fill.target);
+  const roomLight = new THREE.AmbientLight('#e8e4dc', 0); scene.add(roomLight);   // daylight filling the room
   const holoLight = new THREE.PointLight('#ffc070', 0, 4, 2); holoLight.position.set(0, 2.3, 0.6); scene.add(holoLight);
 
   // Moonbeam + dust
@@ -140,13 +139,10 @@ export function mountTable(canvas, opts = {}) {
   mesh(new THREE.RingGeometry(0.86, 1.68, 128), fabric('#16303a', '#4fa3b8'), tableG, 0, 1.003, 0).rotation.x = -Math.PI / 2;
   mesh(new THREE.TorusGeometry(1.695, 0.014, 12, 160), brass, tableG, 0, 1.006, 0).rotation.x = Math.PI / 2;
   mesh(new THREE.TorusGeometry(0.85, 0.012, 12, 120), brass, tableG, 0, 1.006, 0).rotation.x = Math.PI / 2;
-  const wax = new THREE.MeshPhysicalMaterial({ color: '#f1e6cc', roughness: 0.45, sheen: 0.4, sheenColor: new THREE.Color('#fff0d0'), emissive: new THREE.Color('#ff9a40'), emissiveIntensity: 0.06 });
+  // An unlit candle: the room is lit by the window and the lamp over the table, so nothing glares at the centre.
+  const wax = new THREE.MeshPhysicalMaterial({ color: '#f1e6cc', roughness: 0.45, sheen: 0.4, sheenColor: new THREE.Color('#fff0d0') });
   mesh(lathe([[0, 1.0], [0.26, 1.0], [0.3, 1.03], [0.28, 1.05], [0.18, 1.04], [0.14, 1.07], [0.13, 1.1], [0, 1.1]], 48), brass);
   mesh(lathe([[0, 1.1], [0.1, 1.1], [0.102, 1.22], [0.098, 1.29], [0.082, 1.31], [0.0, 1.305]], 40, 7, 0.08), wax);
-  const flameCore = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3, 1.6), toneMapped: false }));
-  flameCore.position.set(0, 1.39, 0); flameCore.scale.set(1, 2.3, 1); scene.add(flameCore);
-  const flameGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprite, color: new THREE.Color(1.6, 0.8, 0.3), transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-  flameGlow.position.set(0, 1.40, 0); flameGlow.scale.set(0.55, 0.75, 1); scene.add(flameGlow);
 
   // ---------- Cards ----------
   const backT = cardTextures('back');
@@ -558,7 +554,7 @@ export function mountTable(canvas, opts = {}) {
   let nightW = 0, dayW = 0, firstFrame = true, readySent = false;
   // Night light through the window, and daylight: the moon becomes a warm sun, the room's fill sky blue.
   const NIGHT = { moon: new THREE.Color('#9fb4ff'), sky: new THREE.Color('#5866a8'), ground: new THREE.Color('#120c10'), beam: new THREE.Color('#8ea6ff'), fog: new THREE.Color('#070915') };
-  const DAY = { moon: new THREE.Color('#ffe9c4'), sky: new THREE.Color('#b4cff5'), ground: new THREE.Color('#3a2a20'), beam: new THREE.Color('#ffd8a0'), fog: new THREE.Color('#1c1d26') };
+  const DAY = { moon: new THREE.Color('#ffe9c4'), sky: new THREE.Color('#b4cff5'), ground: new THREE.Color('#5a4a3c'), beam: new THREE.Color('#ffd8a0'), fog: new THREE.Color('#3a3b46') };
   const spinQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), tmpV = new THREE.Vector3();
   function frame(now) {
     if (!alive) return;
@@ -574,21 +570,21 @@ export function mountTable(canvas, opts = {}) {
     daySky.material.opacity = dayW;
     daySky.visible = dayW > 0.002;
     moon.color.lerpColors(NIGHT.moon, DAY.moon, dayW);
-    moon.intensity = 1.5 + 0.7 * dayW;
+    moon.intensity = 1.5 - 0.2 * dayW;
     scene.fog.color.lerpColors(NIGHT.fog, DAY.fog, dayW);
     scene.background.lerpColors(NIGHT.fog, DAY.fog, dayW);
     hemi.color.lerpColors(NIGHT.sky, DAY.sky, dayW);
     hemi.groundColor.lerpColors(NIGHT.ground, DAY.ground, dayW);
     beamMat.uniforms.uColor.value.lerpColors(NIGHT.beam, DAY.beam, dayW);
-    const fl = 0.85 + 0.1 * Math.sin(clock * 13.1) + 0.06 * Math.sin(clock * 23.7);
-    // By day the window lights the room, so the table's own lamps and the glow around them step back.
-    candle.intensity = (5 + 2.5 * (1 - nightW)) * fl * (1 - 0.55 * dayW);
+    // By day the window lights the room: the lamp over the table steps back, shadows soften, the table's varnish
+    // stops shining, and a soft light fills the room so its walls and floor show.
     hemi.intensity = 0.3 + 0.35 * (1 - nightW) + 0.55 * dayW;
-    fill.intensity = (3 + 3 * (1 - nightW)) * (1 - 0.6 * dayW);
+    fill.intensity = (4.5 + 3 * (1 - nightW)) * (1 - 0.6 * dayW);
+    moon.shadow.intensity = 1 - 0.6 * dayW;
+    woodMat.clearcoat = 0.35 * (1 - 0.8 * dayW);
+    roomLight.intensity = 1.1 * dayW;
     bloom.strength = 0.55 * (1 - 0.5 * dayW);
     beamMat.uniforms.uStrength.value = (0.25 + 0.3 * nightW) * (1 - 0.55 * dayW);
-    flameCore.scale.set(1, 2.3 * (0.9 + 0.12 * Math.sin(clock * 17)), 1);
-    flameGlow.material.opacity = 0.75 * fl * (1 - 0.4 * dayW);
     beamMat.uniforms.uTime.value = clock; grade.uniforms.uTime.value = clock;
 
     // Seats
@@ -599,11 +595,10 @@ export function mountTable(canvas, opts = {}) {
       s.lantern.material.opacity = 0.9 * t.lock;
       s.ring.material.opacity = 0.55 * t.win * (0.8 + 0.2 * Math.sin(clock * 2 + s.i));
       for (const mm of s.mats) {
-        mm.m.color.copy(mm.base).multiplyScalar(1 - 0.55 * t.dead);
-        if (mm.glow) mm.m.emissiveIntensity = mm.glow * (1 - 0.8 * t.dead);
+        mm.m.color.copy(mm.base).multiplyScalar(1 - 0.72 * t.dead);       // eliminated: much darker, same size
+        if (mm.glow) mm.m.emissiveIntensity = mm.glow * (1 - 0.9 * t.dead);
         if (mm.eye) mm.m.color.lerp(new THREE.Color('#b98262'), t.sleep > 0.5 ? 1 : 0);
       }
-      s.root.position.y = -0.05 * t.dead;
       if (s.B && s.B.spine) {
         const B = s.B;
         resetPose(B);
@@ -612,11 +607,11 @@ export function mountTable(canvas, opts = {}) {
         const fwd = V(0, 0, 1).transformDirection(s.root.matrixWorld);
         const br = Math.sin(clock * 1.2 + s.i * 1.7);
         const awake = 1 - t.sleep;
-        turnBone(B.spine, right, 0.04 + 0.14 * t.table + 0.08 * t.sleep + 0.35 * t.dead + 0.01 * br);
+        turnBone(B.spine, right, 0.04 + 0.14 * t.table + 0.08 * t.sleep + 0.01 * br);
         turnBone(B.chest, right, 0.05 * t.table);
         const look = awake * (1 - t.dead) * (0.55 * Math.sin(clock * 0.31 + s.i * 1.9) + 0.2 * Math.sin(clock * 0.83 + s.i));
         turnBone(B.head, V(0, 1, 0), look);
-        turnBone(B.head, right, 0.5 * t.sleep + 0.6 * t.dead + 0.03 * br - 0.08 * t.win);
+        turnBone(B.head, right, 0.5 * t.sleep + 0.03 * br - 0.08 * t.win);
         ['l', 'r'].forEach((sd) => {
           const x = sd === 'l' ? 1 : -1;
           const onTable = s.root.localToWorld(V(0.16 * x, 1.04, 0.5));
@@ -625,16 +620,15 @@ export function mountTable(canvas, opts = {}) {
         });
         B.head.getWorldPosition(headP);
       } else if (s.mixer) {
-        // A villager, posed as a whole: a glance around while awake, a nod forward asleep, a slump when dead.
+        // A villager, posed as a whole: a glance around while awake, a nod forward asleep, still when eliminated.
         s.mixer.update(dt);
         const awake = 1 - t.sleep;
         const look = awake * (1 - t.dead) * (0.35 * Math.sin(clock * 0.31 + s.i * 1.9) + 0.12 * Math.sin(clock * 0.83 + s.i));
-        const lean = Math.min(LEAN_MAX, 0.02 + 0.06 * t.sleep + 0.03 * t.table + 0.1 * t.dead) - 0.04 * t.win;
+        const lean = Math.min(LEAN_MAX, 0.02 + 0.06 * t.sleep + 0.03 * t.table) - 0.04 * t.win;
         s.root.quaternion.copy(s.baseQ)
           .multiply(qa.setFromAxisAngle(UP, look))
           .multiply(qb.setFromAxisAngle(V(1, 0, 0), lean));
-        s.root.position.y = -0.12 * t.dead;
-        headP.copy(s.root.position).setY(s.headY * (1 - 0.15 * t.dead));
+        headP.copy(s.root.position).setY(s.headY);
       } else {
         headP.copy(s.root.position).setY(1.9);
       }
