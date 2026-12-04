@@ -2,7 +2,8 @@
 
 @* The build-up after a vote, over the whole screen: one beat at a time (the vote is over → the tally → each card
    turned over → who won), then back to the table. In classic, dawn gets one too: the night is over → the victim. Short lines move on by themselves; the tally, a turned card and
-   who won stay until someone taps ›. ‹ goes back a beat; » skips to the table. *@
+   who won stay until someone taps ›. ‹ goes back a beat; » skips to the table. On a TV (Autoplay) every beat moves
+   on by itself, held a little longer so the room can read it; only » is offered, for a laptop. *@
 @if (_index < Beats.Count)
 {
     var beat = Beats[_index];
@@ -70,17 +71,28 @@
                     break;
             }
         </div>
+        @if (Autoplay)
+        {
+            <nav class="reveal-nav" aria-label="Results">
+                <button class="reveal-arrow" aria-label="Skip to the table" @onclick="Finish">»</button>
+            </nav>
+        }
+        else
+        {
         <nav class="reveal-nav" aria-label="Results">
             <button class="reveal-arrow" aria-label="Back" disabled="@(_index == 0)" @onclick="Back">‹</button>
             <button class="reveal-arrow reveal-next" aria-label="@(_index == Beats.Count - 1 ? "Back to the table" : "Next")" @onclick="Advance">›</button>
             <button class="reveal-arrow" aria-label="Skip to the table" @onclick="Finish">»</button>
         </nav>
+        }
     </div>
 }
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<RevealBeat> Beats { get; set; } = [];
     [Parameter] public EventCallback OnDone { get; set; }
+    /// <summary>For a TV: no buttons, and the tally, each turned card and who won move on by themselves too.</summary>
+    [Parameter] public bool Autoplay { get; set; }
 
     private int _index;
     private bool _flipped;
@@ -89,6 +101,9 @@
 
     /// <summary>A face-down card waits this long before it turns over.</summary>
     private const int FlipMs = 1500;
+
+    /// <summary>On a TV, how long the tally, a turned card and who won stay up.</summary>
+    private const int TallyMs = 4500, TurnedMs = 2800, WinMs = 6000;
 
     protected override void OnParametersSet()
     {
@@ -107,9 +122,17 @@
         var beat = Beats[_index];
         // Short lines move on by themselves; a card turns over by itself, then waits like the tally and the winners.
         if (beat.Kind is BeatKind.Title or BeatKind.Kill)
-            _timer = new Timer(_ => InvokeAsync(async () => { await Next(); StateHasChanged(); }), null, beat.Ms, Timeout.Infinite);
+            MoveOnAfter(beat.Ms);
         else if (beat.Kind == BeatKind.Card && !flipped)
-            _timer = new Timer(_ => InvokeAsync(() => { _flipped = true; StateHasChanged(); }), null, FlipMs, Timeout.Infinite);
+            _timer = new Timer(_ => InvokeAsync(() => { _flipped = true; if (Autoplay) MoveOnAfter(TurnedMs); StateHasChanged(); }), null, FlipMs, Timeout.Infinite);
+        else if (Autoplay)
+            MoveOnAfter(beat.Kind switch { BeatKind.Tally => TallyMs, BeatKind.Win => WinMs, _ => TurnedMs });
+    }
+
+    private void MoveOnAfter(int ms)
+    {
+        _timer?.Dispose();
+        _timer = new Timer(_ => InvokeAsync(async () => { await Next(); StateHasChanged(); }), null, ms, Timeout.Infinite);
     }
 
     private void Back()

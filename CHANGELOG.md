@@ -13,6 +13,9 @@ that section into the next version.
 
 ### Added
 
+- **The TV plays the end of the game too:** the build-up the phones get after the last vote (the vote is over, the
+  tally, each card turned, who won) plays by itself on the table screen and over the 3D table, larger for reading
+  across the room, then the results. » skips it on a laptop.
 - **Classic dawn plays the kill**, like the vote: "The night is over", then "The Werewolves killed …" over their card,
   face down, as three claw marks slash across it and it goes dark (or "Nobody was killed"). Web and iOS.
 - **3D table** at `/scene/table.html?room=CODE` (or `/table/CODE/3d`, or "3D table" on the table screen): every
@@ -35,6 +38,8 @@ that section into the next version.
 
 ### Changed
 
+- **The 3D table has a TV mode with no shadows** (`mode=tv`, or `shadows=on|off` either way). The TV's 3D table uses
+  it: a third of the drawing work per frame, for a TV's weaker graphics.
 - **Role figures are back at the table:** your figure becomes your role on your own phone as the night begins and stays it through every turn, and everyone's becomes their final card at the end, all at the villagers' scale.
 - **Every role has a generated figure** at the table, from its front, side and back pictures (Rodin, via `art/generate_models.py`), in place of the stand-in props: the Gravedigger, Night Watch, Pickpocket, Meddler, Sleepwalker, Mimic, Hunter, Protector, Matchmaker, Sibling, Spy, Werewolf, Wolf Shaman, Henchman, Jester and Apprentice Jester. A figure holding something is described in its pose, so it isn't given an extra hand.
 - **Generated figures:** regenerated from their front, side and back pictures: the Gravedigger.

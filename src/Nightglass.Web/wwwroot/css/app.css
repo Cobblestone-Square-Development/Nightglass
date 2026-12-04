@@ -922,3 +922,9 @@ body.table-ready .table-loading { opacity: 0; pointer-events: none; }
   .menu-item + .menu-item { border-radius: 12px; }
   .menu-scrim { background: rgba(4, 5, 10, 0.35); }
 }
+
+/* The 3D table on a TV or laptop: the room fills the screen; the build-up after the last vote plays over it. */
+.table-3d-frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #07080d; }
+/* On the table screen (a TV or laptop), the build-up is read from across the room: everything in it grows. */
+@media (min-width: 1300px) { .table-shell .reveal-beat { zoom: 1.5; } }
+@media (min-width: 2200px) { .table-shell .reveal-beat { zoom: 2; } }
