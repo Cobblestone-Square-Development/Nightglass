@@ -11,6 +11,9 @@ that section into the next version.
 
 ### Added
 
+- **The TV plays the end of the game too:** the build-up the phones get after the last vote (the vote is over, the
+  tally, each card turned, who won) plays by itself on the table screen and over the 3D table, larger for reading
+  across the room, then the results. » skips it on a laptop.
 - **Classic dawn plays the kill**, like the vote: "The night is over", then "The Werewolves killed …" over their card,
   face down, as three claw marks slash across it and it goes dark (or "Nobody was killed"). Web and iOS.
 - **3D table** at `/scene/table.html?room=CODE` (or `/table/CODE/3d`, or "3D table" on the table screen): every

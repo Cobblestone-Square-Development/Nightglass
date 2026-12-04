@@ -8,7 +8,7 @@
     <span class="spacer"></span>
     @if (View.Paused) { <span class="badge">Paused</span> }
     @if (Client.State != LinkState.Online) { <span class="badge">Reconnecting…</span> }
-    <a class="badge" href="@($"/scene/table.html?room={Uri.EscapeDataString(View.RoomCode)}")">3D table</a>
+    <a class="badge" href="@($"/table/{Uri.EscapeDataString(View.RoomCode)}/3d")">3D table</a>
 </header>
 
 @switch (View.Phase)
@@ -105,6 +105,12 @@
         </div>
         break;
 
+    case RoomPhase.Results when View.Result is { } result && _shownRound != View.Round:
+        @* The same build-up the phones play (the vote is over → the tally → each card turned → who won), playing
+           itself; then the results. *@
+        <RevealShow Beats="EndBeats(result)" Autoplay OnDone="() => { _shownRound = View.Round; _revealedRound = View.Round; }" />
+        break;
+
     case RoomPhase.Results when View.Result is { } result:
         <VoteReveal @key="View.Round" Result="result" Names="View.SeatNames" StartRevealed="_revealedRound == View.Round">
             <After>
@@ -121,6 +127,16 @@
 
     private int? _replayRound;
     private int? _revealedRound;
+    private int? _shownRound;
+    private (int Round, IReadOnlyList<RevealBeat> Beats)? _endBeats;
+
+    /// <summary>One list per game, so the build-up doesn't restart each time the view updates.</summary>
+    private IReadOnlyList<RevealBeat> EndBeats(ResultInfo result)
+    {
+        if (_endBeats is not { } b || b.Round != View.Round)
+            _endBeats = (View.Round, Reveal.ForResult(result, View.SeatNames, View.Classic));
+        return _endBeats.Value.Beats;
+    }
 
     private void BackToResults()
     {

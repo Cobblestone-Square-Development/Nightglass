@@ -150,11 +150,15 @@ public sealed class Table : BunitContext
         return Render<RoomPage>(p => p.Add(x => x.Code, "TEST"));
     }
 
-    public IRenderedComponent<TablePage> RenderTable()
+    /// <summary>The table screen. At the results it first plays the build-up after the vote by itself; unless
+    /// <paramref name="buildUp"/>, it's skipped straight to the results.</summary>
+    public IRenderedComponent<TablePage> RenderTable(bool buildUp = false)
     {
         Client.AsTable = true;
         Client.Sync();
-        return Render<TablePage>(p => p.Add(x => x.Code, "TEST"));
+        var cut = Render<TablePage>(p => p.Add(x => x.Code, "TEST"));
+        if (!buildUp && cut.FindAll(".reveal-show [aria-label='Skip to the table']") is [var skip, ..]) skip.Click();
+        return cut;
     }
 
     public PlayerView View => Room.ViewFor(Ids[Me]);
