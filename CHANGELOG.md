@@ -15,6 +15,11 @@ that section into the next version.
   tally, each card turned, who won) plays by itself on the table screen and over the 3D table, larger for reading
   across the room, then the results. » skips it on a laptop.
 
+### Changed
+
+- **The 3D table has a TV mode with no shadows** (`mode=tv`, or `shadows=on|off` either way). The TV's 3D table uses
+  it: a third of the drawing work per frame, for a TV's weaker graphics.
+
 ## [1.3.2] - 2026-12-05
 
 ### Fixed

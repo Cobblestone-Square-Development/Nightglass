@@ -4,8 +4,9 @@
 @inject GameClient Client
 
 @* The 3D table (/scene/table.html, built from scene/) for a TV or laptop, with the build-up after the last vote played
-   over it, the same as on the phones: the vote is over → the tally → each card turned → who won. *@
-<iframe class="table-3d-frame" src="@($"/scene/table.html?room={Uri.EscapeDataString(Code.ToUpperInvariant())}")"
+   over it, the same as on the phones: the vote is over → the tally → each card turned → who won. It's drawn in TV
+   mode (mode=tv: no shadows), because a TV's graphics are usually much weaker than its screen is big. *@
+<iframe class="table-3d-frame" src="@($"/scene/table.html?room={Uri.EscapeDataString(Code.ToUpperInvariant())}&mode=tv")"
         title="The table, with every player" allow="fullscreen"></iframe>
 
 @if (View is { Phase: RoomPhase.Results, Result: { } result } v && _shownRound != v.Round)
