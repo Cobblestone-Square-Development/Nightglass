@@ -9,6 +9,147 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Added
+
+- **Classic dawn plays the kill**, like the vote: "The night is over", then "The Werewolves killed …" over their card,
+  face down, as three claw marks slash across it and it goes dark (or "Nobody was killed"). Web and iOS.
+- **3D table** at `/scene/table.html?room=CODE` (or `/table/CODE/3d`, or "3D table" on the table screen): every
+  player at a candlelit table as a stand-in figure. They sleep through the night while the waking role's model
+  turns above the candle, lanterns light as votes lock, and the cards flip at dawn. Public information only, so
+  it's safe on a TV. `?demo=1` plays a scripted game without a server.
+- **iOS app** (`ios/`, SwiftUI): create or join a room, the lobby, your card, the night's prompts, the day, the
+  vote and the results, with the 3D table above. Roster presets and the wave 2 roles included. The 3D pages and
+  every role model ship inside the app, so nothing is downloaded but the live game. It talks to the same server;
+  no server changes needed.
+- **The Seer is the witch** from the character sheet: a generated model (`art/sources/witch.glb`) fitted onto the
+  plinth by `art/roles/seer.py`, swaying in her 4-second idle, at full detail (12,000 triangles, 2048 px
+  textures). She shows wherever the Seer's model does. Role models may now be up to ~6 MB.
+- **Classic Werewolf**, a second game mode the host picks in the lobby: Werewolves and Villagers over many nights
+  and days. While the wolves choose a victim, everyone alive answers a night question about the players (a new one
+  each night, like "Who would keep a straight face while eliminating someone?"); dawn shows who died and the
+  anonymous tally for the village to talk over. A tied vote gets one revote between the tied; a second tie spares everyone. Roles stay
+  hidden until the end. On the web, iOS and the 3D table (`?demo=1&classic=1` previews it). Rules in
+  `docs/DESIGN.md`.
+
+### Changed
+
+- **Role figures are back at the table:** your figure becomes your role on your own phone as the night begins and stays it through every turn, and everyone's becomes their final card at the end, all at the villagers' scale.
+- **Every role has a generated figure** at the table, from its front, side and back pictures (Rodin, via `art/generate_models.py`), in place of the stand-in props: the Gravedigger, Night Watch, Pickpocket, Meddler, Sleepwalker, Mimic, Hunter, Protector, Matchmaker, Sibling, Spy, Werewolf, Wolf Shaman, Henchman, Jester and Apprentice Jester. A figure holding something is described in its pose, so it isn't given an extra hand.
+- **Generated figures:** regenerated from their front, side and back pictures: the Gravedigger.
+- **The Seer is regenerated** from her front, side and back pictures, with a proper face, hair and back.
+- **The candle burns at night again** and goes out by day.
+- **No "Start now" for the host.** Waiting for everyone's Continue, or for everyone to call the vote, has no
+  shortcut on the web or on iOS.
+- **Menus and sheets have ← Back at the top** in place of Done / Got it / Close at the bottom. From a sheet opened
+  from the ☰ menu, Back returns to the menu. On a computer the ☰ menu and its sheets open as a panel down the
+  right-hand side instead of a popover and a bottom sheet. Phones keep the dropdown and bottom sheet.
+- **Pale stone walls by day**: the room's haze thins and lightens and the walls and floor turn a warm pale stone,
+  so the room no longer fades to black in daylight.
+- **Softer light at the table**: the candle is unlit (no flame or glow at the centre), and by day the shadows soften,
+  the table's varnish stops shining and a soft light fills the room so its walls and floor show. The dust in the light
+  from the window stays.
+- **An eliminated player only darkens**: their figure keeps its size and stands as it was, much darker, instead of
+  sinking and slumping.
+- **Daytime looks like daytime**: during the talk, the vote and the dawn reveal the window shows a blue sky with the
+  sun and clouds over the rooftops, daylight comes in warm through the window, and the room's lamps and glow step back
+  so the table isn't glaring. Night is unchanged. The text over the window has a shadow so it reads against the sky.
+- **Figures generated straight from the API**: `art/generate_models.py` sends a character's front, side and back
+  pictures to fal's Rodin with the art rules' settings and saves the model into `art/sources/`. The village girl is
+  regenerated with it, so her face has depth in profile too. Still 0.4 MB.
+- **The bearded villager has a face in profile**: regenerated from his front, side and back pictures, so his nose,
+  brow and beard have depth instead of a flat face under the hat. Still 0.4 MB.
+- **A side view of every character**: each character now has a front, a side and a back picture
+  (`art/turnarounds/`), cut from new three-view sheets by `art/make_turnarounds.py`, so the 3D generator gets the depth
+  of the face instead of guessing it.
+- **New villagers in the low-poly style**: the girl and the bearded villager are regenerated from the new cast
+  pictures (fal's Rodin Gen-2.5 fast, about 9,700 triangles), each now 0.4 MB in the game (the bearded villager was
+  4.9 MB). The table demo takes `&players=3` to `12` to preview a fuller table.
+- **The cards show the characters**: the card you're dealt, the cards turned over at the end and the cards on the
+  table now show the role's character above its name, on the web, on iOS and at the table (a Villager's card shows
+  the look their seat has at the table). The card's words are one centred column: the team label no longer drifts
+  right, and its letter spacing no longer pushes it off centre. Pictures in `wwwroot/cards/`, cut by
+  `art/make_cards.py`.
+- **New character pictures for every role**, in one low-poly style: a front and a back of all 17 roles' characters
+  plus the Villager's two looks, cut from five cast sheets and enlarged to 900 px (`art/turnarounds/`), ready for
+  generating the 3D figures.
+- **A smaller table that fits the new characters**: every seat now has room for a figure 0.75 as wide as it is
+  tall (the widest new character is 0.72, arms out), at any number of players. Up to 9 players the table is 0.82 of
+  its old size and everyone stands closer, with the camera in by as much; from 10 players it grows back to full size
+  as the seats move out, so nobody stands far back from it.
+- **Drawing character pictures with fal**: `art/generate_pictures.py` draws a character's front and back with
+  FLUX.2 [pro] edit, from prompts that follow the character art rules, starting with the Werewolf and the witch.
+- **The people at the table are the new villagers** instead of the old stand-in: the girl and the bearded villager
+  take turns by seat, playing their idle loop, glancing around, nodding forward at night and slumping (darkened) when
+  dead. The stand-in is only a fallback if they can't load, and the loading screen waits for them.
+- **The Villager has two looks**: a village girl and a bearded villager, both generated models replacing the
+  cottage. Each seat always gets the same one, so two Villagers at a table don't look alike (`RoleModels.Path(role,
+  seat)`, `LOOKS` in the table scene).
+- **A new Seer model**: the second generation of the witch from the character sheet, with a cleaner face and
+  seams and purple robes, cut to 25,000 triangles with its 2048 px textures (`art/sources/witch.glb`).
+- **Classic night questions have a Submit button**: tap a name, then Submit. Then "Waiting for other players".
+- **The result build-up goes at your pace**: ‹ back, › next, » skip to the table. Short lines move on by themselves;
+  the tally, each turned card and who won stay up until someone taps ›.
+- **The result builds up after the vote** (web and iOS): "The vote is over", then who the players voted to kill
+  with the tally (who voted for whom), then each dead player's card turned over ("Cleo was…" → Werewolf, with what
+  they were dealt if it changed), any Hunter or Matchmaker deaths and Protector saves, then who won. Then back to
+  the table. Tap to move on a beat, or Skip. In classic, each day's vote gets the tally and who's out (cards stay
+  hidden), or the revote; the end of the game turns the last card over.
+- **What happened is plain bullet points**, appearing one by one: the deal, each turn of the night (with where any
+  moved card ended up), the vote, and the end. It opens from the bar after the build-up. The server sends it as
+  `ResultInfo.Story` (headed sections) and classic votes as `ClassicInfo.LastVote`.
+- **☰ menu instead of the i button** (web and iOS): How to play (plain steps for both games, with what to do right
+  now), Roles (team, what it does, how it wins), Night order (numbered; the role awake now is marked) and Party
+  (players, invite, host controls, leave). Home has the same menu with How to play and All roles.
+- **The bottom bar holds only your card and your actions**, and bounces (its edge glowing) on your turn until
+  you've acted. Not your turn shows just the title.
+- **Classic: one Werewolf chooses each night**, taking turns; they tap a name and confirm with "Kill X". The other
+  Werewolves see who's choosing and who they chose.
+- **"Waiting for other players"** replaces every count like "4 / 5".
+- **Lobby**: only the host sees why the game can't start, behind a red ! next to Deal.
+- **The end of a one-night game says what happened**: the bar lists the night, one numbered line per action
+  ("Elif (Seer) looked at Ada's card: Night Watch."), then who died and how ("Cleo is voted out."). The full
+  review is still a slide up. The server sends the lines as `ResultInfo.Story`.
+- **A loading screen while the table loads** (web and iOS) instead of a blank screen.
+- **iOS home screen matches the web**: the moon, the two tabs, the room code and name fields, How to play.
+- **iOS: the server address is set when the app is built** (`NIGHTGLASS_SERVER` in `ios/project.yml`); the Server
+  row on the home screen is gone.
+- **The table is closer on phones**, iOS included.
+- **Less text**: no tagline on the home screen; no "keep tapping your phone" or "The Werewolves hunt" on the table.
+- **The tray is a slightly see-through bar** with a caret to slide it up; the table is a little closer on phones; How to play folds into one row. No more hologram over the candle, and no
+  medallions on the carpet.
+
+- **On phones the whole screen is the 3D table**, web and iOS. Only what you need right now is written over it (the
+  step, the night question, the clock, who died). The tray at the bottom holds only the choice in front of you;
+  slide it up for your card, then **Roles** (every role in the game and what it does) and **Settings** (host
+  controls, leaving). The table frames itself in the space between.
+- **On a computer the tray sits at the side** of the table, always open; the table frames itself beside it.
+- **What you know (?)**: under your card, a ? button opens everything you've learned so far (the card you were
+  dealt, what you saw at night, your fellow wolves).
+- **The i button** (top right) explains what to do right now, and why: the screens themselves stay bare.
+- **A round starts with only your card** (a new Reveal phase): slide to look, then Continue. The night begins once
+  every player has; bots are ready on their own, and the host can start without anyone who's slow.
+- **Classic: everyone gets their own question** each night, and the Werewolves get none: they only choose who dies.
+  The questions are for talking over in the day: the phones only say who the Werewolves killed.
+- **How to play** on the home screen (web and iOS): getting started, one night, classic, and every role.
+- **Figures can change into their roles** (switched off until every role has its full character model; everyone is
+  a generic villager for now): on your own phone your figure would become your role's model while it's your turn at
+  night, and at the end everyone's the card they finished with. `ROLE_FIGURES` in `scene/src/table.js`.
+- **Clearer turns in one night**: when another role is awake, the line over the table says "Not your turn / Tap
+  around" and the bar is empty (except for what you just saw); on your turn it says what to do.
+- **Anyone can press Vote now** by day: it shows how many are ready ("3 / 5"), and the vote starts once everyone
+  still in has pressed it. The host can still start it straight away. Bots are always ready.
+- **Paired werewolves know why there's no card**: their line says they see each other instead of a center card, and
+  after the tap the bar says "No center card for you: there's more than one wolf." (A lone wolf still sees one.)
+- **Look all the way round the table**: drag to turn the view a full 360°. The table is closer on phones only.
+
+### Fixed
+
+- **Card pictures** no longer spill over the role's name in Safari (phone or laptop), and the character is drawn
+  much smaller, with the words centred under it. The iOS card matches.
+- iOS: after the phone sleeps or the app is in the background, a connection that silently died is noticed and
+  rejoined, so the app no longer stays on the previous round after the host ends the game.
+- iOS: the SignalR client compiles (a type nested in a generic function).
+
 ## [1.2.0] - 2026-12-01
 
 ### Added

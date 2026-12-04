@@ -4,7 +4,8 @@ using Nightglass.Engine;
 
 namespace Nightglass.Contracts;
 
-public enum RoomPhase { Lobby, Night, Day, Voting, Results }
+/// <summary>Reveal: the cards are dealt and everyone looks at theirs; the night starts once everyone is ready.</summary>
+public enum RoomPhase { Lobby, Reveal, Night, Day, Voting, Results }
 
 public sealed record JoinResult(bool Ok, string? Error, string? RoomCode = null, string? PlayerId = null, string? Token = null)
 {
@@ -22,7 +23,8 @@ public sealed record PlayerSummary(
     int Wins,
     int Played);
 
-public sealed record RoomSettings(int DaySeconds, bool DaySecondsIsDefault, int VoteSeconds, int NightStepSeconds);
+public sealed record RoomSettings(
+    int DaySeconds, bool DaySecondsIsDefault, int VoteSeconds, int NightStepSeconds, GameMode Mode = GameMode.OneNight);
 
 /// <summary>A running timer as an absolute deadline (unix ms), or the time left while paused.</summary>
 public sealed record Countdown(long? DeadlineMs, long? PausedRemainingMs);
@@ -36,7 +38,35 @@ public sealed record ResultInfo(
     IReadOnlyList<ReviewFrame> Frames,
     IReadOnlyList<IReadOnlyList<GameEvent>> KnewBySeat,
     IReadOnlyList<PlayerDied> Deaths,
-    IReadOnlyList<PlayerSaved> Saves);
+    IReadOnlyList<PlayerSaved> Saves,
+    /// <summary>What happened, as headed lists of plain lines: the deal, each night turn (with where moved cards went),
+    /// the vote and the end (one-night games). Lines starting with "→" are notes on the line before.</summary>
+    IReadOnlyList<StorySection>? Story = null);
+
+/// <summary>One part of What happened: a heading ("The deal", "Turn 2 · Seer", "The vote") and its lines.</summary>
+public sealed record StorySection(string Heading, IReadOnlyList<string> Lines);
+
+/// <summary>The choosing Werewolf's confirmed victim (only ever sent to Werewolves).</summary>
+public sealed record WolfPick(int Seat, int Target);
+
+/// <summary>
+/// A classic game's state: the day, who's alive, the vote's candidates (everyone alive, or the tied in a revote),
+/// deaths (roles stay hidden) and each dawn's news. The last three fields are private to one phone: its own answer
+/// to the night question, and for a Werewolf the pack and their picks. Table screens get them as null.
+/// </summary>
+public sealed record ClassicInfo(
+    int Day,
+    int VoteRound,
+    IReadOnlyList<int> Alive,
+    IReadOnlyList<int> Candidates,
+    IReadOnlyList<ClassicDeath> Deaths,
+    IReadOnlyList<ClassicDawn> Dawns,
+    int? YourSuspect = null,
+    IReadOnlyList<int>? FellowWolves = null,
+    IReadOnlyList<WolfPick>? WolfPicks = null,
+    string? Question = null,    // your own question tonight (none for a Werewolf)
+    int? WolfChooser = null,    // the Werewolf who chooses tonight's victim (sent to Werewolves only)
+    ClassicVote? LastVote = null);   // the latest finished vote, for the tally (public)
 
 /// <summary>Everything one phone may know, pushed after every change. Never contains other players' secrets.</summary>
 public sealed record PlayerView(
@@ -66,7 +96,13 @@ public sealed record PlayerView(
     int LockedCount,
     VoteChoice? YourVote,
     bool YourVoteLocked,
-    ResultInfo? Result);
+    ResultInfo? Result,
+    /// <summary>Set while a classic game runs or has just ended (Settings.Mode says which game the lobby will start).</summary>
+    ClassicInfo? Classic = null,
+    /// <summary>On the card screen (Reveal): how many have seen their card, and whether you have. By day: how many
+    /// want to vote now, and whether you do.</summary>
+    int ReadyCount = 0,
+    bool YouAreReady = false);
 
 /// <summary>What the shared table screen shows: public information only.</summary>
 public sealed record TableView(
@@ -83,7 +119,9 @@ public sealed record TableView(
     StepInfo? Step,
     int LockedCount,
     IReadOnlyList<int> LockedSeats,
-    ResultInfo? Result);
+    ResultInfo? Result,
+    ClassicInfo? Classic = null,
+    int ReadyCount = 0);
 
 /// <summary>Messages the server pushes to clients.</summary>
 /// <summary>What a TV at /tv shows: a pairing code until a phone pairs with it, then the room its owner hosts.</summary>
@@ -133,6 +171,8 @@ public static class HubMethods
     public const string LockVote = nameof(LockVote);
     public const string SetRoster = nameof(SetRoster);
     public const string SetPreset = nameof(SetPreset);
+    public const string SetMode = nameof(SetMode);
+    public const string Suspect = nameof(Suspect);
     public const string SetDaySeconds = nameof(SetDaySeconds);
     public const string MoveSeat = nameof(MoveSeat);
     public const string AddBots = nameof(AddBots);
@@ -144,5 +184,8 @@ public static class HubMethods
     public const string Pause = nameof(Pause);
     public const string Unpause = nameof(Unpause);
     public const string ForceStep = nameof(ForceStep);
+    /// <summary>I'm ready: I've seen my card (Reveal: the night starts once everyone has), or, by day, I want to vote
+    /// now (the vote starts once everyone still in does).</summary>
+    public const string Ready = nameof(Ready);
     public const string StartVotingNow = nameof(StartVotingNow);
 }

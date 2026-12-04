@@ -8,6 +8,7 @@
     <span class="spacer"></span>
     @if (View.Paused) { <span class="badge">Paused</span> }
     @if (Client.State != LinkState.Online) { <span class="badge">Reconnecting…</span> }
+    <a class="badge" href="@($"/scene/table.html?room={Uri.EscapeDataString(View.RoomCode)}")">3D table</a>
 </header>
 
 @switch (View.Phase)
@@ -33,6 +34,16 @@
         </div>
         break;
 
+    case RoomPhase.Reveal:
+        <div class="table-night">
+            <PlayerRing Names="View.SeatNames" Class="dim-ring">
+                <div class="night-moon"></div>
+                <h1>Check your cards</h1>
+                <p class="dim">Waiting for players</p>
+            </PlayerRing>
+        </div>
+        break;
+
     case RoomPhase.Night:
         <div class="table-night" style="--progress:@Progress">
             <PlayerRing Names="View.SeatNames" Class="dim-ring">
@@ -49,11 +60,7 @@
                     </div>
                     @if (step.Overdue)
                     {
-                        <p class="dim">Waiting on someone… (the host can skip)</p>
-                    }
-                    else
-                    {
-                        <p class="dim">Everyone: keep tapping your phone.</p>
+                        <p class="dim">Waiting on someone…</p>
                     }
                 }
             </PlayerRing>
@@ -82,7 +89,7 @@
                         Badge="LockedBadge">
                 <div class="eyebrow">Vote on your phones</div>
                 <CountdownTimer Countdown="View.Countdown" UrgentMs="5_000" />
-                <p class="dim">@View.LockedCount of @View.SeatNames.Count locked in</p>
+                <p class="dim">Waiting for votes</p>
             </PlayerRing>
             <div class="table-side">
                 <h3>In this game</h3>
@@ -137,6 +144,7 @@
     private string PhaseLabel => View.Phase switch
     {
         RoomPhase.Lobby => "Gathering",
+        RoomPhase.Reveal => "The deal",
         RoomPhase.Night => "Night",
         RoomPhase.Day => "Day",
         RoomPhase.Voting => "Vote",

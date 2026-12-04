@@ -70,7 +70,7 @@
         {
             <div class="final-card @Text.TeamClass(row.Final) @(row.Won ? "won" : "") @(row.Died ? "dead" : "")">
                 <div class="who">@row.Name</div>
-                <RoleModel Role="row.Final" />
+                <RoleModel Role="row.Final" Seat="row.Seat" />
                 <div class="role">@Text.Name(row.Final)</div>
                 @if (row.Final != row.Starting)
                 {

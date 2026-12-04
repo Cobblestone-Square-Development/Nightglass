@@ -65,6 +65,8 @@ How releases are cut: [docs/RELEASING.md](docs/RELEASING.md).
 | `src/Nightglass.Server` | ASP.NET Core + SignalR: rooms, timers, host controls, TV pairing. |
 | `src/Nightglass.Web` | Blazor WebAssembly app for phones (`/room`) and TVs (`/table`, `/tv`). |
 | `art/` | Blender scripts that build the animated role models (see `art/README.md`). |
+| `scene/` | The 3D table at `/scene/table.html`, shared by the web app and the iOS app (see `scene/README.md`). |
+| `ios/` | The native iOS app (SwiftUI), playing on the same server (see `ios/README.md`). |
 | `docs/DESIGN.md` | The agreed design and milestones. |
 | `docs/FUTURE.md` | Parked ideas. |
 | `scripts/release.sh` | Cuts a release (see `docs/RELEASING.md`). |

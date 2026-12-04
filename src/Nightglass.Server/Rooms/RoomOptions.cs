@@ -15,6 +15,8 @@ public sealed class RoomOptions
     public int MaxNameLength { get; set; } = 20;
     public bool AllowBots { get; set; }
     public TimeSpan BotDelay { get; set; } = TimeSpan.FromSeconds(1.5);
+    /// <summary>A dealt game waits on the card screen (RoomPhase.Reveal) until every player taps Continue.</summary>
+    public bool WaitForReady { get; set; } = true;
 
     /// <summary>5:00, plus 0:30 per player above 5.</summary>
     public int DefaultDaySeconds(int players) => Math.Max(MinDaySeconds, 300 + 30 * Math.Max(0, players - 5));

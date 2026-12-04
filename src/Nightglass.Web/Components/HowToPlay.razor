@@ -1,0 +1,64 @@
+@* How to play, in plain words: one game at a time (the guide's tabs). Shown from the ☰ menu, at home and in a room. *@
+@if (Mode == GameMode.Classic)
+{
+    <h4>Getting ready</h4>
+    <ol class="guide-steps">
+        <li>Everyone plays on their own phone. One person hosts; everyone else joins with the room code.</li>
+        <li>Everyone gets a secret card: Werewolf or Villager. The Werewolves find out who the other Werewolves are.</li>
+        <li>Slide to look at your card. Keep it to yourself, then tap Continue.</li>
+    </ol>
+    <h4>Night</h4>
+    <ol class="guide-steps">
+        <li>One Werewolf chooses who to kill. The Werewolves take turns: a different one chooses each night.</li>
+        <li>If it's you, the bar at the bottom bounces. Tap a name, then tap Kill to confirm. You can't take it back.</li>
+        <li>The other Werewolves can see who's choosing, and who they chose.</li>
+        <li>Everyone else gets a question about the players, like "Who would win a staring contest with a wolf?" Answer it by tapping a name.</li>
+        <li>Everyone is tapping their phone at the same time, so nobody can tell who the Werewolves are.</li>
+    </ol>
+    <h4>Day</h4>
+    <ol class="guide-steps">
+        <li>You find out who the Werewolves killed. That player is out.</li>
+        <li>Talk. Share your question and who you picked. Werewolves pretend to be Villagers.</li>
+        <li>When the time runs out, or everyone taps Vote now, it's time to vote.</li>
+        <li>Pick someone to vote out, or No one, and lock it in. Most votes is out. If it's a tie, you vote again between the tied players.</li>
+        <li>If you're out, stay quiet and don't give anything away. Then the next night starts.</li>
+    </ol>
+    <h4>Who wins</h4>
+    <ul class="guide-wins">
+        <li><strong class="team-village">The village</strong> wins when every Werewolf is out.</li>
+        <li><strong class="team-wolves">The Werewolves</strong> win when there are as many of them as everyone else.</li>
+    </ul>
+}
+else
+{
+    <h4>Getting ready</h4>
+    <ol class="guide-steps">
+        <li>Everyone plays on their own phone. One person hosts; everyone else joins with the room code.</li>
+        <li>Everyone gets a secret card. Three more go face down in the middle of the table.</li>
+        <li>Slide to look at your card. Keep it to yourself, then tap Continue.</li>
+    </ol>
+    <h4>Night</h4>
+    <ol class="guide-steps">
+        <li>The roles wake up one at a time, in the night order (☰, then Night order).</li>
+        <li>When it's your turn, the bar at the bottom bounces. Open it and do what your role does: look at a card, swap two cards, and so on.</li>
+        <li>When it's not your turn, your screen says Not your turn. Keep tapping your screen anyway, as if you were busy, so nobody can tell who's awake.</li>
+        <li>Cards can be swapped in the night. You might not be what you were dealt. Your team is the card you have at the end.</li>
+    </ol>
+    <h4>Day</h4>
+    <ol class="guide-steps">
+        <li>Talk. Say what you are and what you saw, or lie if it helps your team.</li>
+        <li>When the time runs out, or everyone taps Vote now, it's time to vote.</li>
+        <li>Pick a player, or No one, and lock it in. Whoever gets the most votes dies. If it's a tie, everyone tied dies.</li>
+        <li>Then the cards are turned over and you see what happened in the night.</li>
+    </ol>
+    <h4>Who wins</h4>
+    <ul class="guide-wins">
+        <li><strong class="team-village">The village</strong> wins if a Werewolf dies. If nobody has a Werewolf card, they win if nobody dies.</li>
+        <li><strong class="team-wolves">The Werewolves</strong> win if someone has a Werewolf card and no Werewolf dies.</li>
+        <li>Some roles win on their own, like <strong class="team-solo">the Jester</strong>, who wins by dying. See Roles.</li>
+    </ul>
+}
+
+@code {
+    [Parameter] public GameMode Mode { get; set; }
+}

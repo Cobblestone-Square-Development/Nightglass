@@ -1,0 +1,12 @@
+@* Day in a classic game: the news is written over the table; the night's questions are for talking over, out loud.
+   Anyone still in can ask to vote now. *@
+@if (View.YourSeat is { } me && View.Classic!.Alive.Contains(me))
+{
+    <div class="screen">
+        <VoteNow View="View" />
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+}

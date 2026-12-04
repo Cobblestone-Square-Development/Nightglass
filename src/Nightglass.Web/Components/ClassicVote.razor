@@ -1,0 +1,40 @@
+@inject GameClient Client
+
+@{
+    var c = View.Classic!;
+    var me = View.YourSeat;
+    var alive = me is { } m && c.Alive.Contains(m);
+    var revote = c.VoteRound == 2;
+}
+
+<div class="screen">
+    @if (alive)
+    {
+        <div class="choices">
+            @foreach (var seat in c.Candidates.Where(s => s != me))
+            {
+                var s = seat;
+                <button class="choice @(View.YourVote == VoteChoice.For(s) ? "selected" : "")" disabled="@View.YourVoteLocked"
+                        @onclick="() => Client.Do(HubMethods.SelectVote, VoteChoice.For(s))">@View.SeatNames[s]</button>
+            }
+            <button class="choice wide @(View.YourVote == VoteChoice.NoOne ? "selected" : "")" disabled="@View.YourVoteLocked"
+                    @onclick="() => Client.Do(HubMethods.SelectVote, VoteChoice.NoOne)">No one</button>
+        </div>
+    }
+
+    <div class="screen-bottom">
+        @if (alive && !View.YourVoteLocked)
+        {
+            <button class="btn btn-primary btn-block" disabled="@(View.YourVote is not { Kind: not VoteKind.Abstain })"
+                    @onclick="() => Client.Do(HubMethods.LockVote)">Lock my vote</button>
+        }
+        else if (alive)
+        {
+            <p class="center dim">Waiting for other players</p>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+}

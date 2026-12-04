@@ -47,3 +47,4 @@ Ideas that came up during design and are deliberately out of v1. See
 - **Pairing survives a server restart** fully: TVs already remember their
   pairing, but which room the host is in is in memory (the phone re-announces
   on reconnect, so this mostly heals itself).
+

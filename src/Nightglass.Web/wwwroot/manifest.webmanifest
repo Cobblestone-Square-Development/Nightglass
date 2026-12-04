@@ -1,7 +1,7 @@
 {
   "name": "Nightglass",
   "short_name": "Nightglass",
-  "description": "One night. One vote. Someone is lying.",
+  "description": "A werewolf party game.",
   "start_url": "/",
   "scope": "/",
   "display": "fullscreen",

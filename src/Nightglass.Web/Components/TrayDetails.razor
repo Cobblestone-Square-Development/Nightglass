@@ -1,0 +1,25 @@
+@* The tray's upper part, shown when it's slid up: your card (slide to peek), or the lobby's setup, or the review at the
+   end. The Roles, What you know (?) and Settings icons sit under it (RoomPage). *@
+@switch (View.Phase)
+{
+    case RoomPhase.Lobby:
+        <Lobby View="View" Details />
+        break;
+    case RoomPhase.Results when View.Classic is not null:
+        <ClassicResults View="View" Details />
+        break;
+    case RoomPhase.Results:
+        <ResultsScreen View="View" Details />
+        break;
+    default:
+        @if (View.StartingRole is { } role)
+        {
+            @* What you've learned is behind the ? button, under the card. *@
+            <RoleReveal Role="role" Seat="View.YourSeat ?? 0" Hint="Slide to see your card" />
+        }
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+}

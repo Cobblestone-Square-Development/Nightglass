@@ -45,11 +45,11 @@ public class Wave2UiTests
         t.Start();
         t.SkipTo(WolfShaman);
         var cut = t.Render();
-        Assert.Equal("The Wolf Shaman wakes", cut.Find(".night-head h2").TextContent.Trim());
+        Assert.Equal("The Wolf Shaman wakes", cut.HudTitle());
         Assert.Equal(["The Werewolves: P0. The Spy: P1."], cut.RevealLines());
         cut.Press("Got it");
         Assert.Equal(["Acknowledge"], t.Client.Calls);
-        Assert.Contains("done", cut.Eyebrow());
+        Assert.Contains("Done", cut.Eyebrow());
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public class Wave2UiTests
         var cut = t.Render();
         Assert.Equal(["The Jester: P1."], cut.RevealLines());
         cut.Press("Got it");
-        Assert.Contains("done", cut.Eyebrow());
+        Assert.Contains("Done", cut.Eyebrow());
     }
 
     [Fact]
@@ -90,14 +90,14 @@ public class Wave2UiTests
     }
 
     [Fact]
-    public void Matchmaker_decoy_offers_everyone_including_you()
+    public void Matchmakers_step_is_not_your_turn()
     {
         using var t = new Table(2, Matchmaker, Werewolf, Villager, Seer, Villager, Hunter);
         t.Start();
         t.SkipTo(Matchmaker);
         var cut = t.Render();
-        Assert.Contains("Not your turn", cut.Eyebrow());
-        Assert.Equal(["P0", "P1", "You"], cut.Choices());
+        Assert.Equal("Not your turn", cut.HudTitle());
+        Assert.Empty(cut.Choices());
     }
 
     /// <summary>P0 Protector, P1 Matchmaker, P2 Werewolf, P3 and P4 Villagers. P2 and P3 are bound.</summary>
@@ -153,11 +153,15 @@ public class Wave2UiTests
     {
         using var t = BoundGame(4, 3, 3, 4, 3);
         var cut = t.Render();
-        Assert.Equal(["P2 is bound to P3 and dies with them."], cut.FindAll(".fate").Select(f => f.TextContent.Trim()));
+        Assert.Equal("P3 is voted out. P2 is bound to P3 and dies with them.", cut.Find(".result-fates").TextContent.Trim());
+        Assert.Equal("The vote is over", cut.Find(".reveal-show h2").TextContent.Trim());   // the build-up plays first
+        var vote = t.View.Result!.Story!.Single(sec => sec.Heading == "The vote").Lines;
+        Assert.Contains("P3 is voted out.", vote);
+        Assert.Contains("P2 is bound to P3 and dies with them.", vote);
 
         using var saved = BoundGame(2, 3, 3, 2, 3);
         var cut2 = saved.Render();
-        Assert.Equal(["P2 is saved by the Protector, P0."], cut2.FindAll(".fate").Select(f => f.TextContent.Trim()));
+        Assert.Equal("P3 is voted out. P2 is saved by the Protector, P0.", cut2.Find(".result-fates").TextContent.Trim());
     }
 
     [Fact]
@@ -175,8 +179,8 @@ public class Wave2UiTests
             t.Act(seat, s => new LockVote(s));
         }
         var cut = t.Render();
-        Assert.Equal("You won", cut.Find(".verdict h1").TextContent.Trim());
-        Assert.Equal("The werewolves, the Jester and the Apprentice Jester win.", cut.FindAll(".verdict p")[0].TextContent.Trim());
+        Assert.Equal("You won", cut.HudTitle());
+        Assert.Equal("The werewolves, the Jester and the Apprentice Jester win.", cut.Instruction());
     }
 
     [Fact]
@@ -214,8 +218,8 @@ public class Wave2UiTests
         t.ToDay();
         Assert.Null(t.Room.StartVotingNow(t.Host));
         t.Advance(20);
-        var cut = t.Render();
-        cut.FindAll(".tabs button").Single(b => b.TextContent == "Replay").Click();
+        // The sliding-card replay (on the TV's table screen).
+        var cut = t.Render<NightReplay>(ps => ps.Add(p => p.Result, t.View.Result!).Add(p => p.Names, t.View.SeatNames));
 
         string Line() => cut.Find(".replay-line").TextContent.Trim();
         for (var i = 0; i < 20 && !Line().Contains("bound"); i++)

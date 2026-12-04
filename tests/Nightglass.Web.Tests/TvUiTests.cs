@@ -37,6 +37,7 @@ public class TvUiTests
         using var t = new Table(0, Seer, Werewolf, Villager, Villager, Villager, Meddler);
         var cut = t.Render();
         Assert.Contains(HubMethods.ShowOnScreens, t.Client.Background);
-        Assert.Contains("Show on a TV", cut.Find(".tv-pair summary").TextContent);
+        cut.OpenParty();
+        Assert.Contains("Show the table on a TV", cut.Find(".tv-pair summary").TextContent);
     }
 }

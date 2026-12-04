@@ -26,7 +26,8 @@ public class NightUiTests
         cut.Press("Confirm");
         Assert.Equal(["ChooseCenter"], t.Client.Calls);
         Assert.Equal(["Your fellow wolf: P2."], cut.RevealLines()); // nothing new: the tap was blind
-        Assert.Contains("done", cut.Eyebrow());
+        Assert.Contains("No center card for you", cut.Find(".blind-note").TextContent);
+        Assert.Contains("Done", cut.Eyebrow());
     }
 
     [Fact]
@@ -44,19 +45,20 @@ public class NightUiTests
     }
 
     [Fact]
-    public void Decoy_has_the_same_shape_and_never_sends_anything()
+    public void Not_your_turn_says_so_over_the_table_and_leaves_the_bar_empty()
     {
         using var t = new Table(1, Werewolf, Villager, Werewolf, Seer, Villager, Villager);
         t.Start();
         var cut = t.Render();
 
-        Assert.Contains("Not your turn", cut.Eyebrow());
-        Assert.Equal(["1", "2", "3"], cut.Choices());
+        Assert.Equal("Not your turn", cut.HudTitle());
+        Assert.Equal("", cut.Instruction());               // just the title
+        Assert.Empty(cut.FindAll(".table-hud .steps"));
+        Assert.DoesNotContain("your-turn", cut.Find(".table-tray").ClassName);
+        Assert.Empty(cut.Choices());
         Assert.Empty(cut.RevealLines());
-        cut.Choose("1");
-        cut.Press("Confirm");
+        Assert.False(cut.HasButton("Confirm"));
         Assert.Empty(t.Client.Calls);
-        Assert.True(cut.HasButton("✓"));
     }
 
     [Fact]
@@ -70,7 +72,7 @@ public class NightUiTests
         Assert.Equal(["The Werewolves: P0 and P2."], cut.RevealLines());
         cut.Press("Got it");
         Assert.Equal(["Acknowledge"], t.Client.Calls);
-        Assert.Contains("done", cut.Eyebrow());
+        Assert.Contains("Done", cut.Eyebrow());
     }
 
     [Fact]
@@ -198,17 +200,6 @@ public class NightUiTests
     }
 
     [Fact]
-    public void Step_header_counts_steps()
-    {
-        using var t = new Table(0, Seer, Werewolf, Villager, Villager, Villager, Meddler);
-        t.Start();
-        var cut = t.Render();
-        Assert.Equal("Night · 1 of 3", cut.Find(".night-head .eyebrow").TextContent.Trim());
-        Assert.Equal("The Werewolves wake", cut.Find(".night-head h2").TextContent.Trim());
-        Assert.Equal(3, cut.FindAll(".steps span").Count);
-    }
-
-    [Fact]
     public void Seer_result_stays_up_after_the_step_moves_on_until_read()
     {
         // Seer, then Meddler: the Seer acts late, so the step advances the moment after the result arrives.
@@ -253,15 +244,15 @@ public class NightUiTests
     }
 
     [Fact]
-    public void Decoy_taps_never_hold_anything()
+    public void Not_your_turn_stays_empty_step_after_step()
     {
         using var t = new Table(1, Werewolf, Villager, Seer, Villager, Meddler, Villager);
         t.Start();
         var cut = t.Render();
-        cut.Choose("1");
-        cut.Press("Confirm");
         t.SkipTo(Seer);
-        Assert.Contains("Not your turn", cut.Eyebrow());
+        Assert.Equal("Not your turn", cut.HudTitle());
+        Assert.Empty(cut.Choices());
         Assert.Empty(cut.RevealLines());
+        Assert.Empty(t.Client.Calls);
     }
 }

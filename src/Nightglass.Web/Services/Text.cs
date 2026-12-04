@@ -53,12 +53,17 @@ public static class Text
     {
         PlayerDied { Cause: DeathCause.Hunter, CausedBy: { } by } d => $"{names[d.Seat]} is taken down by the Hunter, {names[by]}",
         PlayerDied { Cause: DeathCause.Bond, CausedBy: { } by } d => $"{names[d.Seat]} is bound to {names[by]} and dies with them",
+        PlayerDied { Cause: DeathCause.Wolves } d => $"{names[d.Seat]} is killed by the Werewolves",
         PlayerDied d => $"{names[d.Seat]} dies",
         PlayerSaved s => $"{names[s.Seat]} is saved by the Protector, {names[s.Protector]}",
         _ => "",
     };
 
     /// <summary>Deaths and saves together, in the order they happened.</summary>
+    /// <summary>A fate for the end of the night's story: a vote death reads "Cleo is voted out".</summary>
+    public static string FateLine(GameEvent e, IReadOnlyList<string> names) =>
+        e is PlayerDied { Cause: DeathCause.Vote } d ? $"{names[d.Seat]} is voted out" : Fate(e, names);
+
     public static IReadOnlyList<GameEvent> Fates(IReadOnlyList<PlayerDied> deaths, IReadOnlyList<PlayerSaved> saves) =>
         deaths.Cast<GameEvent>().Concat(saves).OrderBy(e => e.Sequence).ToList();
 
@@ -114,7 +119,7 @@ public static class Text
         {
             RoleId.Mimic => "Choose a player. You'll become their role.",
             RoleId.Spy => "Remember the Werewolves: they think you're one of them. Tap any center card to carry on (you won't see it).",
-            RoleId.Werewolf when prompt.Blind => "Remember your fellow wolves. Tap any center card to carry on (you won't see it).",
+            RoleId.Werewolf when prompt.Blind => "There's more than one Werewolf: you see your fellow wolves instead of a center card. Tap any center card to carry on.",
             RoleId.Werewolf => "You're the only Werewolf. You may look at one center card.",
             RoleId.Henchman => "Remember the Werewolves, then tap Got it.",
             RoleId.Sibling => "Remember your Sibling, then tap Got it.",

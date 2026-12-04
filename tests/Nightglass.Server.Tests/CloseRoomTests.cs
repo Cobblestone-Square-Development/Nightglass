@@ -10,7 +10,7 @@ public class CloseRoomTests
 {
     private static readonly TimeSpan Idle = TimeSpan.FromHours(2);
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 1, 1, 20, 0, 0, TimeSpan.Zero));
-    private readonly RoomOptions _options = new() { AllowBots = true, IdleExpiry = Idle };
+    private readonly RoomOptions _options = new() { AllowBots = true, IdleExpiry = Idle, WaitForReady = false };
     private readonly Room _room;
 
     public CloseRoomTests() => _room = new Room("TEST", _time, _options);

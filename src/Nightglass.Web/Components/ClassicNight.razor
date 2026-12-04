@@ -1,0 +1,85 @@
+@inject GameClient Client
+
+@* A classic night: one Werewolf chooses the victim and confirms it; everyone else answers their own question. *@
+@{
+    var c = View.Classic!;
+    var me = View.YourSeat;
+    var names = View.SeatNames;
+    var alive = me is { } m && c.Alive.Contains(m);
+    var wolf = c.FellowWolves is not null;
+    var victim = (c.WolfPicks ?? []).FirstOrDefault()?.Target;
+    var choosing = c.WolfChooser == me && victim is null;
+}
+
+<div class="screen">
+    @if (alive && !View.Paused && wolf)
+    {
+        @* One Werewolf chooses (the title says who); a tap picks, the red button confirms, and it's final. The rest of
+           the pack sees the names, and the victim once it's chosen. *@
+        <div class="panel stack">
+            <div class="choices">
+                @foreach (var seat in c.Alive.Where(s => s != me && !c.FellowWolves!.Contains(s)))
+                {
+                    var s = seat;
+                    var shown = victim ?? (choosing ? _pick : null);
+                    <button class="choice kill-choice @(shown == s ? "selected" : "")" disabled="@(!choosing)" @onclick="() => _pick = s">@names[s]</button>
+                }
+            </div>
+            @if (choosing && _pick is { } p && c.Alive.Contains(p))
+            {
+                <button class="btn btn-danger btn-block btn-kill" @onclick="() => Kill(p)">Kill @names[p]</button>
+            }
+        </div>
+    }
+    else if (alive && !View.Paused)
+    {
+        @* Everyone else answers their own question, written over the table: a tap picks a name, Submit sends it. *@
+        var answered = c.YourSuspect is not null;
+        <div class="panel stack">
+            <div class="choices">
+                @foreach (var seat in c.Alive.Where(s => s != me))
+                {
+                    var s = seat;
+                    var shown = c.YourSuspect ?? _answer;
+                    <button class="choice @(shown == s ? "selected" : "")" disabled="@answered" @onclick="() => _answer = s">@names[s]</button>
+                }
+            </div>
+            @if (answered)
+            {
+                <button class="btn btn-block" disabled>Waiting for other players</button>
+            }
+            else
+            {
+                <button class="btn btn-primary btn-block" disabled="@(_answer is null)" @onclick="Submit">Submit</button>
+            }
+        </div>
+    }
+
+    @if (View.YouAreHost && View.Step is { Overdue: true })
+    {
+        <button class="btn btn-block" @onclick="() => Client.Do(HubMethods.ForceStep)">End the night</button>
+    }
+
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+
+    private int? _pick, _answer;
+    private int _night;
+
+    private async Task Submit()
+    {
+        if (_answer is { } s && !await Client.Do(HubMethods.Suspect, s)) _answer = null;
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (View.Classic!.Day != _night) { _night = View.Classic.Day; _pick = null; _answer = null; }
+    }
+
+    private async Task Kill(int seat)
+    {
+        if (!await Client.Do(HubMethods.ChoosePlayers, new[] { seat })) _pick = null;
+    }
+}

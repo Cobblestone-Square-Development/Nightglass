@@ -101,7 +101,7 @@ public class MimicUiTests
         cut.WaitForAssertion(() => Assert.Contains($"You wake as {Text.WithArticle(copied)} (Mimic)", cut.Eyebrow()));
         var atWake = cut.RevealLines();
         ActThroughUi(cut);
-        cut.WaitForAssertion(() => Assert.Contains("done", cut.Eyebrow()));
+        cut.WaitForAssertion(() => Assert.Contains("Done", cut.Eyebrow()));
         cut.AssertNoDuplicateLines();
 
         // Info roles learn on waking; everyone else learns (or is told what they did) after acting.
@@ -131,6 +131,8 @@ public class DayVoteResultsUiTests
         t.ToDay();
         var cut = t.Render();
 
+        Assert.Empty(cut.FindAll(".role-card"));    // the card is in the tray's upper part
+        cut.OpenTray();
         Assert.Empty(cut.Find(".role-card .front").TextContent.Trim());
         Assert.Empty(cut.FindAll(".knowledge li"));
 
@@ -138,12 +140,15 @@ public class DayVoteResultsUiTests
         slider.PointerDown(new() { ClientX = 0, PointerId = 1 });
         slider.PointerMove(new() { ClientX = 500, PointerId = 1 });
         Assert.Contains("Seer", cut.Find(".role-card .front").TextContent);
-        Assert.Equal(["You were dealt the Seer.", "P1's card: Werewolf."],
-            cut.FindAll(".knowledge li").Select(l => l.TextContent.Trim()));
 
         slider.PointerUp(new() { ClientX = 500, PointerId = 1 });
         Assert.Empty(cut.Find(".role-card .front").TextContent.Trim());
+
+        // What you know is under your card.
         Assert.Empty(cut.FindAll(".knowledge li"));
+        cut.Button("What you know").Click();
+        Assert.Equal(["You were dealt the Seer.", "P1's card: Werewolf."],
+            cut.FindAll(".knowledge li").Select(l => l.TextContent.Trim()));
     }
 
     [Fact]
@@ -152,14 +157,15 @@ public class DayVoteResultsUiTests
         using var t = new Table(0, Seer, Werewolf, Villager, Villager, Villager, Meddler);
         t.Start();
         t.ToDay();
+        Assert.Null(t.Room.StartVotingNow(t.Host));
+        t.Client.Sync();
         var cut = t.Render();
-        cut.Press("Everyone's ready: vote now");
 
         Assert.Equal(["P1", "P2", "No one"], cut.FindAll(".choice").Select(c => c.TextContent.Trim()));
         Assert.True(cut.Button("Lock my vote").HasAttribute("disabled"));
         cut.FindAll(".choice").Single(c => c.TextContent.Trim() == "P1").Click();
         cut.Press("Lock my vote");
-        Assert.Contains("Locked in", cut.Markup);
+        Assert.Contains("Waiting for other players", cut.Markup);
         Assert.All(cut.FindAll(".choice"), c => Assert.True(c.HasAttribute("disabled")));
     }
 
@@ -179,8 +185,9 @@ public class DayVoteResultsUiTests
         foreach (var seat in new[] { 0, 1, 2 }) t.Act(seat, s => new LockVote(s));
 
         var cut = t.Render();
-        Assert.Equal("You won", cut.Find(".verdict h1").TextContent.Trim());
-        Assert.Equal("The werewolves win.", cut.FindAll(".verdict p")[0].TextContent.Trim());
+        Assert.Equal("You won", cut.HudTitle());
+        Assert.Equal("The werewolves win.", cut.Instruction());
+        cut.OpenTray();
         Assert.Equal(3, cut.FindAll(".result-row").Count);
         var mine = cut.FindAll(".result-row")[0];
         Assert.Contains("Pickpocket", mine.TextContent);

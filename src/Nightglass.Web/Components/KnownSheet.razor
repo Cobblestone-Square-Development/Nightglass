@@ -1,0 +1,31 @@
+@* The ? button: everything you know so far (your card as dealt, what you saw at night, your pack). Only on your phone. *@
+<div class="sheet-backdrop" @onclick="OnClose"></div>
+<div class="sheet" role="dialog" aria-label="What you know">
+    <SheetBack OnBack="Back" />
+    <div class="stack" style="gap:14px">
+        <h2>What you know</h2>
+        @if (Lines.Count == 0)
+        {
+            <p class="dim">Nothing yet.</p>
+        }
+        else
+        {
+            <ul class="knowledge">
+                @foreach (var line in Lines)
+                {
+                    <li class="fresh">@line</li>
+                }
+            </ul>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PlayerView View { get; set; } = default!;
+    [Parameter] public EventCallback OnClose { get; set; }
+    /// <summary>Where ← Back goes: back to the ☰ menu when the sheet was opened from it; otherwise the sheet closes.</summary>
+    [Parameter] public EventCallback OnBack { get; set; }
+    private Task Back() => OnBack.HasDelegate ? OnBack.InvokeAsync() : OnClose.InvokeAsync();
+
+    private List<string> Lines => View.Knowledge.Select(e => Text.Describe(e, View.SeatNames, View.YourSeat)).OfType<string>().ToList();
+}

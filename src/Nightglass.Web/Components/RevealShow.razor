@@ -1,0 +1,148 @@
+@implements IDisposable
+
+@* The build-up after a vote, over the whole screen: one beat at a time (the vote is over → the tally → each card
+   turned over → who won), then back to the table. In classic, dawn gets one too: the night is over → the victim. Short lines move on by themselves; the tally, a turned card and
+   who won stay until someone taps ›. ‹ goes back a beat; » skips to the table. *@
+@if (_index < Beats.Count)
+{
+    var beat = Beats[_index];
+    <div class="reveal-show" role="dialog" aria-live="assertive">
+        <div class="reveal-beat @(beat.Kind == BeatKind.Win ? $"reveal-win {beat.Team}" : "")" @key="_index">
+            @switch (beat.Kind)
+            {
+                case BeatKind.Tally:
+                    <h2>@beat.Title</h2>
+                    @if (beat.Tally is { Count: > 0 } rows)
+                    {
+                        var max = Math.Max(1, rows.Max(r => r.Count));
+                        <div class="reveal-tally">
+                            @for (var i = 0; i < rows.Count; i++)
+                            {
+                                var row = rows[i];
+                                <div class="tally-row @(row.Top ? "top" : "")" style="--delay:@(0.3 + i * 0.35)s">
+                                    <span class="tally-name">@row.Label</span>
+                                    <span class="tally-bar"><i style="--w:@(row.Count * 100 / max)%"></i></span>
+                                    <span class="tally-n">@row.Count</span>
+                                    <span class="tally-voters">@row.Voters</span>
+                                </div>
+                            }
+                        </div>
+                    }
+                    break;
+                case BeatKind.Card:
+                    <h2>@beat.Title@(_flipped ? "" : "…")</h2>
+                    <div class="reveal-card @(_flipped ? "flipped" : "")">
+                        <div class="reveal-card-in">
+                            <div class="reveal-card-back"></div>
+                            <div class="reveal-card-face @beat.Team">
+                                @if (beat.Role is { } role)
+                                {
+                                    <RoleArt Role="role" Seat="beat.Seat" />
+                                    <strong>@Text.Name(role)</strong>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    @if (_flipped && beat.Sub is { } sub)
+                    {
+                        <p class="reveal-sub">@sub</p>
+                    }
+                    break;
+                case BeatKind.Kill:
+                    @* Their card, face down: three claw marks slash across it and it goes dark. *@
+                    <h2>@beat.Title</h2>
+                    <div class="kill-card">
+                        <div class="reveal-card-back"></div>
+                        <svg class="kill-claw" viewBox="0 0 170 238" aria-hidden="true">
+                            <path style="--i:0" pathLength="1" d="M104 22 Q84 110 40 196" />
+                            <path style="--i:1" pathLength="1" d="M128 34 Q108 124 66 212" />
+                            <path style="--i:2" pathLength="1" d="M150 50 Q130 136 92 222" />
+                        </svg>
+                    </div>
+                    <p class="reveal-sub kill-sub">@beat.Sub</p>
+                    break;
+                default:
+                    <h2>@beat.Title</h2>
+                    @if (beat.Sub is { } line)
+                    {
+                        <p class="reveal-sub">@line</p>
+                    }
+                    break;
+            }
+        </div>
+        <nav class="reveal-nav" aria-label="Results">
+            <button class="reveal-arrow" aria-label="Back" disabled="@(_index == 0)" @onclick="Back">‹</button>
+            <button class="reveal-arrow reveal-next" aria-label="@(_index == Beats.Count - 1 ? "Back to the table" : "Next")" @onclick="Advance">›</button>
+            <button class="reveal-arrow" aria-label="Skip to the table" @onclick="Finish">»</button>
+        </nav>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<RevealBeat> Beats { get; set; } = [];
+    [Parameter] public EventCallback OnDone { get; set; }
+
+    private int _index;
+    private bool _flipped;
+    private Timer? _timer;
+    private IReadOnlyList<RevealBeat>? _for;
+
+    /// <summary>A face-down card waits this long before it turns over.</summary>
+    private const int FlipMs = 1500;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_for, Beats)) return;
+        _for = Beats;
+        _index = 0;
+        Start();
+    }
+
+    private void Start(bool flipped = false)
+    {
+        _flipped = flipped;
+        _timer?.Dispose();
+        _timer = null;
+        if (_index >= Beats.Count) return;
+        var beat = Beats[_index];
+        // Short lines move on by themselves; a card turns over by itself, then waits like the tally and the winners.
+        if (beat.Kind is BeatKind.Title or BeatKind.Kill)
+            _timer = new Timer(_ => InvokeAsync(async () => { await Next(); StateHasChanged(); }), null, beat.Ms, Timeout.Infinite);
+        else if (beat.Kind == BeatKind.Card && !flipped)
+            _timer = new Timer(_ => InvokeAsync(() => { _flipped = true; StateHasChanged(); }), null, FlipMs, Timeout.Infinite);
+    }
+
+    private void Back()
+    {
+        if (_index == 0) return;
+        _index--;
+        Start(flipped: true);
+    }
+
+    private async Task Advance()
+    {
+        if (_index < Beats.Count && Beats[_index].Kind == BeatKind.Card && !_flipped)
+        {
+            _timer?.Dispose();
+            _flipped = true;
+            return;
+        }
+        await Next();
+    }
+
+    private async Task Next()
+    {
+        _index++;
+        if (_index >= Beats.Count) { _timer?.Dispose(); await OnDone.InvokeAsync(); return; }
+        Start();
+    }
+
+    private async Task Finish()
+    {
+        _timer?.Dispose();
+        _index = Beats.Count;
+        await OnDone.InvokeAsync();
+    }
+
+    public void Dispose() => _timer?.Dispose();
+}

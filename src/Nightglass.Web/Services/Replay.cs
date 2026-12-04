@@ -49,18 +49,17 @@ public static class Replay
             bonds = frame.Bonds;
         }
 
-        var deaths = result.Deaths.Count == 0
-            ? "Nobody died."
-            : Text.List(result.Deaths.Select(d => names[d.Seat])) + " died.";
+        var fates = Text.Fates(result.Deaths, result.Saves).Select(f => Text.FateLine(f, names) + ".").ToList();
+        var deaths = fates.Count == 0 ? "Nobody died." : string.Join(" ", fates);
         steps.Add(new ReplayStep("Dawn", $"These are the final cards. {deaths} {Text.Winners(result.Outcome)}",
             players, center, none, none, null, bonds));
         return steps;
     }
 
-    private sealed record Beat(string Line, IReadOnlySet<SlotRef> Looked, IReadOnlySet<SlotRef> Moved, int Actor);
+    internal sealed record Beat(string Line, IReadOnlySet<SlotRef> Looked, IReadOnlySet<SlotRef> Moved, int Actor);
 
     /// <summary>Third-person caption text for the review (on-screen text only, no audio) (everything is visible once the game is over).</summary>
-    private static Beat? Caption(GameEvent e, IReadOnlyList<string> names, IReadOnlyList<RoleId> starting, IReadOnlyList<int> pack)
+    internal static Beat? Caption(GameEvent e, IReadOnlyList<string> names, IReadOnlyList<RoleId> starting, IReadOnlyList<int> pack)
     {
         string Who(int seat, RoleId actingAs) =>
             starting[seat] == RoleId.Mimic && actingAs != RoleId.Mimic

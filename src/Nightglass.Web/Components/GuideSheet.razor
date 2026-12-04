@@ -1,0 +1,89 @@
+@inject UiState Ui
+
+@* ☰ → How to play: what to do right now (in a room), then the whole game in plain steps. *@
+<div class="sheet-backdrop" @onclick="OnClose"></div>
+<div class="sheet" role="dialog" aria-label="How to play">
+    <SheetBack OnBack="Back" />
+    <div class="stack guide" style="gap:6px">
+        <h2>How to play</h2>
+        <div class="tabs" role="tablist" aria-label="Game">
+            <button role="tab" aria-selected="@(_mode == GameMode.OneNight ? "true" : "false")" class="@(_mode == GameMode.OneNight ? "active" : "")"
+                    @onclick="() => _mode = GameMode.OneNight">One night</button>
+            <button role="tab" aria-selected="@(_mode == GameMode.Classic ? "true" : "false")" class="@(_mode == GameMode.Classic ? "active" : "")"
+                    @onclick="() => _mode = GameMode.Classic">Classic</button>
+        </div>
+        @if (View is not null && RightNow is { } now && _mode == ViewMode)
+        {
+            <h4>Right now</h4>
+            <p class="guide-now">@now</p>
+        }
+        <HowToPlay Mode="_mode" />
+    </div>
+</div>
+
+@code {
+    /// <summary>The room's view, or null on the home screen.</summary>
+    [Parameter] public PlayerView? View { get; set; }
+    /// <summary>The round has just started and this phone is showing only the card.</summary>
+    [Parameter] public bool CardFirst { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    /// <summary>Where ← Back goes: back to the ☰ menu when the sheet was opened from it; otherwise the sheet closes.</summary>
+    [Parameter] public EventCallback OnBack { get; set; }
+    private Task Back() => OnBack.HasDelegate ? OnBack.InvokeAsync() : OnClose.InvokeAsync();
+
+    private GameMode _mode;
+
+    private GameMode ViewMode => View is null ? GameMode.OneNight : View.Classic is not null ? GameMode.Classic : View.Settings.Mode;
+
+    protected override void OnInitialized() => _mode = ViewMode;
+
+    /// <summary>One or two plain sentences: what's happening and what you should do.</summary>
+    private string? RightNow
+    {
+        get
+        {
+            var v = View!;
+            var me = v.YourSeat;
+            if (CardFirst) return "Slide to look at your card. Keep it secret, then tap Continue. The night starts when everyone has.";
+            if (v.Phase == RoomPhase.Lobby)
+                return v.YouAreHost
+                    ? "Invite everyone, then choose the game in the bar at the bottom (slide it up). Tap Deal when everyone's here."
+                    : "Waiting for the host to start. Slide up the bar at the bottom to see the game they've chosen.";
+            if (me is null && v.Phase != RoomPhase.Results) return "A game is already going. You'll be dealt in next round.";
+            if (v.Paused) return "The host has paused the game.";
+            if (v.Classic is { } c) return Classic(v, c, me);
+            return v.Phase switch
+            {
+                RoomPhase.Reveal => "Everyone is looking at their card.",
+                RoomPhase.Night when v.Prompt is { IsDecoy: false } p => $"It's your turn. Open the bar at the bottom: {Lower(Text.Instruction(p))}",
+                RoomPhase.Night when v.Step is { } s => $"{Text.StepTitle(s.Role)}. It's not your turn: keep tapping your screen so nobody can tell who's awake.",
+                RoomPhase.Day => "Talk it over and work out who the Werewolves are. Tap Vote now when you're ready to vote.",
+                RoomPhase.Voting => "Pick who you vote for, or No one, and lock it in.",
+                RoomPhase.Results => "The game's over. Slide up the bar for everyone's cards and what happened in the night.",
+                _ => null,
+            };
+        }
+    }
+
+    private static string? Classic(PlayerView v, ClassicInfo c, int? me)
+    {
+        var alive = me is { } m && c.Alive.Contains(m);
+        if (!alive && v.Phase is RoomPhase.Night or RoomPhase.Day or RoomPhase.Voting)
+            return "You're out. Keep watching, but stay quiet and don't give anything away.";
+        var names = v.SeatNames;
+        return v.Phase switch
+        {
+            RoomPhase.Reveal => "Everyone is looking at their card.",
+            RoomPhase.Night when c.WolfChooser == me => "You choose who the Werewolves kill tonight. Tap a name, then tap Kill to confirm.",
+            RoomPhase.Night when c.WolfChooser is { } w => $"{names[w]} chooses who the Werewolves kill tonight.",
+            RoomPhase.Night => "Answer your question by tapping a player. Nobody else sees your answer until morning.",
+            RoomPhase.Day => "Talk about your questions and who the Werewolves might be. Tap Vote now when you're ready.",
+            RoomPhase.Voting when c.VoteRound == 2 => "It was a tie. Vote again between the tied players, or No one.",
+            RoomPhase.Voting => "Pick who to vote out, or No one, and lock it in.",
+            RoomPhase.Results => "The game's over. Slide up the bar to see everyone's card.",
+            _ => null,
+        };
+    }
+
+    private static string Lower(string s) => s.Length > 0 ? char.ToLowerInvariant(s[0]) + s[1..] : s;
+}

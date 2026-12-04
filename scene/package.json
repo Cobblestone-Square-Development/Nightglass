@@ -1,0 +1,16 @@
+{
+  "name": "nightglass-scene",
+  "private": true,
+  "description": "The 3D table scene served at /scene/table.html (web and the iOS app's web view).",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2020 --outfile=../src/Nightglass.Web/wwwroot/scene/table-scene.js --legal-comments=eof"
+  },
+  "dependencies": {
+    "@microsoft/signalr": "^9.0.6",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

@@ -21,6 +21,7 @@ public class PresetUiTests
     {
         using var t = new Table(0, Five);
         var cut = t.Render();
+        cut.OpenTray();
         Assert.Equal(["Classic", "Moonrise", "Witching Hour", "Custom"], Tabs(cut));
         Assert.Equal("Custom", Selected(cut));
 
@@ -38,6 +39,7 @@ public class PresetUiTests
     {
         using var t = new Table(0, Five);
         var cut = t.Render();
+        cut.OpenTray();
         cut.FindAll(".preset-tabs button").Single(b => b.TextContent.Trim() == "Moonrise").Click();
         cut.FindAll(".preset-tabs button").Single(b => b.TextContent.Trim() == "Custom").Click();
 
@@ -47,13 +49,4 @@ public class PresetUiTests
         Assert.NotEmpty(cut.FindAll("button[aria-label^=\"Add \"]"));
     }
 
-    [Fact]
-    public void Everyone_sees_which_preset_is_in_play()
-    {
-        using var t = new Table(1, Five);
-        Assert.Null(t.Room.SetPreset(t.Host, "moonrise"));
-        var cut = t.Render();
-        Assert.Empty(cut.FindAll(".preset-tabs")); // only the host chooses
-        Assert.StartsWith("Moonrise.", cut.Find(".preset-blurb").TextContent.Trim());
-    }
 }

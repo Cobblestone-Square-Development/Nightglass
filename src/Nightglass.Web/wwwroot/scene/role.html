@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nightglass · Role</title>
+    <style>
+        html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+        .role-model { position: fixed; inset: 0; display: block; }
+        .role-model-canvas { width: 100%; height: 100%; display: block; }
+    </style>
+</head>
+<body>
+    <!-- One role's animated model (from /models, built in art/), for the iOS app's card. ?role=Seer -->
+    <span id="host" class="role-model"><canvas class="role-model-canvas"></canvas></span>
+    <script type="module" src="role.js"></script>
+</body>
+</html>

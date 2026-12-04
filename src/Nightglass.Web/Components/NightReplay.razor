@@ -64,6 +64,7 @@
         <button class="btn btn-small" @onclick="TogglePlay">@(_playing ? "Pause" : _index == Steps.Count - 1 ? "Play again" : "Play")</button>
         <button class="btn btn-ghost btn-small" @onclick="Next" disabled="@(_index == Steps.Count - 1)" aria-label="Next step">▶</button>
     </div>
+
 </div>
 
 @code {

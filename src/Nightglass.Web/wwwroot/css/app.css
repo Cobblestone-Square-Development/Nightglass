@@ -272,16 +272,24 @@ select.input { font-size: 1rem; }
 .role-card .front {
   transform: rotateY(180deg);
   background:
-    radial-gradient(circle at 50% 30%, var(--team-soft), transparent 60%),
+    radial-gradient(circle at 50% 34%, var(--team-soft), transparent 62%),
     linear-gradient(160deg, var(--ink-3), var(--ink-1));
   border-color: color-mix(in srgb, var(--team) 55%, transparent);
   box-shadow: 0 0 40px var(--team-soft);
-  align-content: center; gap: 10px;
+  /* One centred column: the character, then the words. Sizes follow the card's width, so the small card under the
+     tray and the big one at the deal look the same. */
+  container-type: inline-size;
+  grid-template-rows: auto auto auto auto; align-content: center; justify-items: center;
+  gap: 4px; padding: 16px 14px 18px;
 }
-.role-card .front .role-icon { width: 64px; height: 64px; }
-.role-card .front .role-name { font-family: var(--serif); font-size: 1.7rem; }
-.role-card .front .role-team { font-size: 0.75rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--team); }
-.role-card .front .role-summary { font-size: 0.9rem; color: var(--text-dim); }
+.role-art-box { position: relative; justify-self: stretch; align-self: stretch; min-width: 0; min-height: 0; }
+.role-art-box .role-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.role-card .front .role-art-box { height: 60cqi; margin-bottom: 10px; }
+.role-card .front .role-art { filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.45)); }
+/* Letter spacing adds a gap after the last letter too; the same gap before it keeps the word centred. */
+.role-card .front .role-team { margin: 0; padding-left: 0.18em; font-size: clamp(0.6rem, 4.2cqi, 0.78rem); font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--team); opacity: 1; }
+.role-card .front .role-name { font-family: var(--serif); font-size: clamp(1.25rem, 10.5cqi, 1.9rem); line-height: 1.1; text-wrap: balance; }
+.role-card .front .role-summary { font-size: clamp(0.76rem, 5.4cqi, 0.95rem); line-height: 1.35; color: var(--text-dim); max-width: 28ch; text-wrap: pretty; }
 
 /* Narrow and centred: a thumb at the screen's left edge starts the browser's swipe-back gesture instead. */
 .slider {
@@ -378,6 +386,18 @@ select.input { font-size: 1rem; }
 }
 .sheet .grab { width: 40px; height: 4px; border-radius: 2px; background: var(--ink-4); margin: 0 auto 14px; }
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+
+/* ← Back at the top of every sheet, kept in view while the sheet scrolls. */
+.sheet-head { position: sticky; top: -10px; z-index: 2; margin: -10px -20px 10px; padding: 12px 20px 10px; background: var(--ink-3); }
+.back-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px 8px 10px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line-strong); background: var(--ink-4); color: var(--moon); font: inherit; font-size: 0.95rem; font-weight: 600;
+}
+.back-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.back-btn:hover, .back-btn:focus-visible { border-color: var(--moon); }
+.menu-back { display: none; }
+
+@keyframes sheet-in { from { transform: translateX(100%); } to { transform: none; } }
 
 .role-sheet-head { display: flex; align-items: center; gap: 14px; }
 .role-sheet-head .role-icon { width: 48px; height: 48px; }
@@ -600,3 +620,305 @@ button.link { background: none; border: 0; padding: 0; color: var(--moon); font:
 
 .row-buttons { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .confirm-box { padding: 12px; border: 1px solid rgba(217, 71, 90, 0.5); border-radius: 12px; gap: 8px; }
+
+/* ── The room: the 3D table fills the screen ───────────────────────────────
+   Instructions are written over the top of the table; the controls sit in a tray that stays at the bottom.
+   The scene frames the table in the space between them (nightglass.table in js/nightglass.js). */
+.table-scene { display: none; position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 0; background: var(--ink-0); }
+body.on-table { background: var(--ink-0); overflow: hidden; }
+body.on-table .table-scene { display: block; }
+body.on-table .shell { position: relative; z-index: 1; height: 100dvh; min-height: 0; padding-bottom: 0; pointer-events: none; }
+body.on-table .shell > * { pointer-events: auto; }
+body.on-table .shell > .table-hud { pointer-events: none; }
+body.on-table .topbar { padding-bottom: 4px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); }
+/* Own layers, so they always draw over the WebGL table. */
+body.on-table .topbar, body.on-table .table-hud { will-change: transform; }
+.table-hud .eyebrow { color: var(--village); }
+
+.table-hud-inner {
+  display: grid; justify-items: center; gap: 4px; padding: 2px 4px 10px; text-align: center;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.9), 0 0 3px rgba(0, 0, 0, 0.7);
+}
+.hud-title {
+  font-family: var(--serif); font-weight: 500; color: var(--moon); text-wrap: balance;
+  font-size: clamp(1.45rem, 6.2vw, 2.1rem); line-height: 1.15;
+}
+.hud-title.hud-code { font-size: 2.6rem; letter-spacing: 0.3em; margin-right: -0.3em; }
+.hud-sub { max-width: 34ch; font-size: 0.95rem; color: var(--text); opacity: 0.88; text-wrap: balance; }
+.table-hud .steps { margin: 4px 0 2px; }
+.table-hud .countdown { font-size: 3.2rem; }
+.table-hud .countdown-small { font-size: 2rem; }
+
+.table-tray {
+  margin: auto -18px 0; max-height: 46dvh; overflow-y: auto; overscroll-behavior: contain;
+  padding: 0 18px max(env(safe-area-inset-bottom), 14px);
+  background: rgba(9, 10, 18, 0.55); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+  border-top: 1px solid var(--line-strong); border-radius: 18px 18px 0 0; box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.3);
+  transition: max-height .35s var(--ease);
+}
+.table-tray.open { max-height: 86dvh; }
+.tray-handle {
+  display: block; width: 100%; height: 26px; padding: 0; margin: 0; border: 0; background: none; cursor: grab;
+  touch-action: none; position: sticky; top: 0; z-index: 1;
+}
+.tray-handle svg { display: block; width: 26px; height: 18px; margin: 4px auto 0; fill: none; stroke: var(--text-dim); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .3s var(--ease); }
+.table-tray.open .tray-handle svg { transform: rotate(180deg); }
+.tray-actions:empty { display: none; }
+.tray-actions > .screen { gap: 12px; animation: none; padding-bottom: 4px; }
+.tray-actions .screen-bottom { margin-top: 4px; }
+.tray-actions .panel { padding: 0; background: none; border: 0; box-shadow: none; }
+.table-tray .choice { background: rgba(29, 34, 54, 0.7); }
+.tray-more { display: grid; gap: 18px; padding: 16px 0 4px; border-top: 1px solid var(--line); margin-top: 10px; animation: rise .35s var(--ease); }
+.tray-more > .screen { animation: none; }
+.tray-more .role-card { width: min(48vw, 190px); }
+.lobby-actions { display: flex; gap: 10px; }
+.lobby-actions .btn { flex: 1; }
+.deal-card { display: grid; gap: 12px; }
+/* The deal: the card is the whole point, so the bar grows to hold a big one. */
+.table-tray:has(.deal-card) { max-height: 88dvh; }
+.deal-card .role-card { width: min(70vw, calc((88dvh - 230px) * 5 / 7), 320px); }
+.role-line {
+  display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 10px; width: 100%; text-align: left;
+  padding: 10px 12px; border-radius: var(--radius-sm); background: var(--ink-3); border: 1px solid var(--line); cursor: pointer;
+}
+.role-line-summary { font-size: 0.9rem; color: var(--text-dim); }
+/* ☰ menu (top right, in a room and at home). */
+.topbar { position: relative; }
+.topbar:has(.menu) { z-index: 60; }
+.menu-btn {
+  margin-left: auto; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  background: rgba(11, 13, 23, 0.6); border: 1px solid var(--line-strong); pointer-events: auto; padding: 0;
+}
+.menu-btn span, .menu-btn span::before, .menu-btn span::after {
+  display: block; width: 17px; height: 2px; border-radius: 2px; background: var(--text); position: relative; content: "";
+}
+.menu-btn span::before { position: absolute; top: -5.5px; }
+.menu-btn span::after { position: absolute; top: 5.5px; }
+.menu-btn:hover, .menu-btn:focus-visible, .menu-btn.on { border-color: var(--moon); background: var(--ink-4); }
+.menu-scrim { position: fixed; inset: 0; background: rgba(4, 5, 10, 0.55); pointer-events: auto; animation: fade .15s; z-index: 0; }
+.menu {
+  position: absolute; top: calc(100% + 2px); right: 0; z-index: 1; width: min(250px, 80vw); padding: 6px; pointer-events: auto;
+  background: var(--ink-2); border: 1px solid var(--line-strong); border-radius: 18px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  display: grid; animation: rise .2s var(--ease); text-shadow: none;
+}
+.menu-item {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 12px; border: 0; border-radius: 12px; cursor: pointer;
+  background: none; color: var(--text); font: inherit; font-size: 1rem; text-align: left;
+}
+.menu-item + .menu-item { border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; }
+.menu-item:hover, .menu-item:focus-visible { background: var(--ink-3); }
+.menu-item svg { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--moon); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.menu-chev { margin-left: auto; color: var(--text-faint); font-size: 1.2rem; }
+.menu-badge { margin-left: auto; font-size: 0.72rem; font-weight: 700; color: #15131a; background: var(--moon); border-radius: 20px; padding: 2px 9px; }
+.home-bar { padding-bottom: 0; }
+
+/* The guide, night order and roles sheets. */
+.guide h4, .sheet h4 { margin: 14px 0 6px; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-faint); font-weight: 700; }
+.guide-now { margin: 0; padding: 12px 14px; border-radius: var(--radius-sm); background: rgba(243, 236, 214, 0.07); border: 1px solid rgba(243, 236, 214, 0.25); }
+.guide-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 10px; }
+.guide-steps li { counter-increment: step; display: grid; grid-template-columns: 24px 1fr; gap: 10px; line-height: 1.45; }
+.guide-steps li::before {
+  content: counter(step); width: 24px; height: 24px; border-radius: 50%; background: var(--ink-3); color: var(--text-dim);
+  display: grid; place-items: center; font-size: 0.75rem; font-weight: 700;
+}
+.guide-wins { margin: 0; padding-left: 1.1em; display: grid; gap: 8px; line-height: 1.45; }
+.guide-wins strong { color: var(--team); }
+.night-order { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.night-order li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--line); }
+.night-order li.done { opacity: 0.5; }
+.night-order li.now { border-color: var(--moon); background: rgba(243, 236, 214, 0.06); }
+.night-order .n { width: 26px; height: 26px; border-radius: 50%; background: var(--ink-3); display: grid; place-items: center; font-size: 0.8rem; font-weight: 700; color: var(--text-dim); }
+.night-order strong, .link-role { color: var(--team); font-weight: 700; }
+.link-role { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; cursor: pointer; }
+.night-order p { margin: 2px 0 0; color: var(--text-dim); font-size: 0.92rem; line-height: 1.4; }
+.now-tag { margin-left: 6px; border-color: var(--moon); color: var(--moon); }
+.role-list { display: grid; gap: 8px; }
+.role-row {
+  display: grid; gap: 4px; width: 100%; text-align: left; padding: 12px 14px; border-radius: var(--radius-sm); cursor: pointer;
+  background: var(--ink-2); border: 1px solid var(--line); border-left: 3px solid var(--team); color: var(--text); font: inherit;
+}
+.role-row-head { display: flex; align-items: center; gap: 8px; }
+.role-row-head strong { color: var(--team); }
+.role-team { margin-left: auto; font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 700; color: var(--team); opacity: 0.85; }
+.role-row-what { font-size: 0.95rem; line-height: 1.4; }
+.role-row-win { font-size: 0.85rem; color: var(--text-dim); line-height: 1.4; }
+.party-code { font-family: var(--serif); letter-spacing: 0.25em; font-size: 1.1rem; }
+.btn-end { color: #ffb3bd; }
+.known-btn { margin-top: -6px; }
+
+/* Lobby: only the host sees what stops the deal, behind the red ! */
+.issue-btn {
+  flex: none !important; width: 48px; border-radius: 14px; cursor: pointer; font-weight: 800; font-size: 1.2rem;
+  background: var(--wolves-soft); border: 1px solid var(--wolves); color: var(--wolves);
+}
+.issue-btn.warn { background: var(--village-soft); border-color: var(--village); color: var(--village); }
+.issue-pop { padding: 12px 14px; border-radius: 14px; background: var(--ink-2); border: 1px solid var(--wolves); display: grid; gap: 4px; animation: rise .2s var(--ease); }
+.issue-pop strong { color: var(--wolves); }
+.issue-pop.warn, .issue-pop.warn strong { border-color: var(--village); color: var(--village); }
+.issue-pop p { margin: 0; color: var(--text); font-size: 0.95rem; }
+
+/* Classic: the kill is confirmed with a red button. */
+.kill-choice.selected { border-color: var(--wolves); background: var(--wolves-soft); }
+.choice.kill-choice:disabled { opacity: 1; }
+.btn-kill { background: var(--wolves); border-color: transparent; color: #fff; font-weight: 700; }
+
+/* Your turn: the bar bounces (and its edge glows) until you've acted. Phones only; on a computer it's the side panel. */
+@keyframes tray-bounce {
+  0%, 55%, 100% { transform: translateY(0); }
+  64% { transform: translateY(-14px); }
+  74% { transform: translateY(0); }
+  82% { transform: translateY(-6px); }
+  90% { transform: translateY(0); }
+}
+@keyframes tray-glow { 0%, 100% { box-shadow: -4px 0 0 0 transparent; } 50% { box-shadow: -4px 0 0 0 var(--moon); } }
+.table-tray.your-turn { border-top-color: rgba(243, 236, 214, 0.6); box-shadow: 0 -8px 30px rgba(243, 236, 214, 0.12); }
+.table-tray.your-turn .tray-handle svg { stroke: var(--moon); }
+@media (max-width: 899px) { .table-tray.your-turn { animation: tray-bounce 2.2s cubic-bezier(.3, .7, .3, 1) infinite; } }
+@media (min-width: 900px) { body.on-table .table-tray.your-turn { animation: tray-glow 2.2s ease-in-out infinite; } }
+@media (prefers-reduced-motion: reduce) { .table-tray.your-turn { animation: none !important; } }
+
+@media (min-width: 520px) { .table-tray { margin-inline: 0; border-inline: 1px solid var(--line-strong); } }
+
+/* On a computer the tray is a panel at the side of the table, always open. */
+@media (min-width: 900px) {
+  body.on-table { --side: 400px; }
+  body.on-table .shell { max-width: none; width: calc(100% - var(--side)); margin: 0; padding-inline: 32px; }
+  body.on-table .table-tray {
+    position: fixed; top: 0; right: 0; bottom: 0; width: var(--side); max-height: none; margin: 0;
+    padding: 22px 24px; border-radius: 0; border-top: 0; border-inline: 0; border-left: 1px solid var(--line-strong);
+    box-shadow: -12px 0 40px rgba(0, 0, 0, 0.45); transition: none;
+  }
+  body.on-table .tray-handle { display: none; }
+  body.on-table .tray-more { margin-top: 18px; }
+  body.on-table .hud-title { font-size: 2.4rem; }
+  /* The card and its slider fill the side panel's width. */
+  body.on-table .table-tray .role-card { width: min(300px, 100%); }
+  body.on-table .table-tray .slider { width: min(320px, 100%); }
+  /* The deal: a wider panel and a card as tall as the screen allows. */
+  body.on-table:has(.deal-card) { --side: 480px; }
+  body.on-table .table-tray .deal-card .role-card { width: min(100%, calc((100dvh - 220px) * 5 / 7)); }
+}
+
+/* How to play, on the home screen */
+
+/* The moon over a dark room while the 3D table loads */
+.table-loading { display: none; }
+body.on-table .table-loading {
+  display: grid; place-content: center; justify-items: center; gap: 18px; position: fixed; inset: 0; z-index: 0;
+  background: var(--ink-0); color: var(--text-dim); transition: opacity .6s var(--ease);
+}
+body.on-table .table-loading .moon { animation: pulse 2.4s ease-in-out infinite; }
+body.table-ready .table-loading { opacity: 0; pointer-events: none; }
+
+/* What happened in the night, at the end of a one-night game */
+
+/* What happened: the night's story, full screen. */
+.story-screen {
+  position: fixed; inset: 0; z-index: 45; background: var(--ink-0); display: flex; flex-direction: column;
+  padding: max(env(safe-area-inset-top), 12px) 16px max(env(safe-area-inset-bottom), 16px); animation: fade .25s;
+}
+.story-top { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px 10px; }
+.story-top h2 { font-size: 1.5rem; }
+.story-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; max-width: 640px; width: 100%; margin: 0 auto; }
+.result-bar { gap: 10px; }
+.result-fates { margin: 0; text-align: center; font-weight: 600; color: var(--moon); }
+
+/* The build-up after a vote: one beat at a time over the whole screen. */
+.reveal-show {
+  position: fixed; inset: 0; z-index: 55; display: grid; place-items: center; text-align: center;
+  padding: max(env(safe-area-inset-top), 24px) 24px max(env(safe-area-inset-bottom), 24px);
+  background: rgba(5, 6, 12, 0.84); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); animation: fade .4s;
+}
+.reveal-nav {
+  position: absolute; left: 0; right: 0; bottom: max(env(safe-area-inset-bottom), 22px); display: flex; justify-content: center; gap: 18px;
+}
+.reveal-arrow {
+  width: 56px; height: 56px; border-radius: 50%; cursor: pointer; font: inherit; font-size: 1.7rem; line-height: 1;
+  display: grid; place-items: center; padding-bottom: 4px;
+  background: var(--ink-2); color: var(--text); border: 1px solid var(--line-strong);
+}
+.reveal-arrow:disabled { opacity: 0.3; cursor: default; }
+.reveal-arrow.reveal-next { width: 68px; height: 68px; background: var(--moon); color: #15131a; border-color: transparent; font-size: 2.1rem; }
+.reveal-arrow:focus-visible { outline: 2px solid var(--moon); outline-offset: 3px; }
+.reveal-beat { display: grid; justify-items: center; gap: 18px; max-width: 420px; animation: beat-in .5s var(--ease) both; }
+@keyframes beat-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+.reveal-beat h2 { font-size: clamp(1.9rem, 7vw, 2.6rem); line-height: 1.15; }
+.reveal-sub { margin: 0; color: var(--text-dim); font-size: 1rem; line-height: 1.45; animation: beat-in .5s var(--ease) both; }
+.reveal-tally { width: min(300px, 80vw); display: grid; gap: 12px; text-align: left; }
+.tally-row { display: grid; grid-template-columns: 70px 1fr 22px; align-items: center; gap: 4px 10px; opacity: 0; animation: beat-in .4s var(--ease) var(--delay) forwards; }
+.tally-name { font-weight: 600; }
+.tally-bar { height: 12px; border-radius: 6px; background: var(--ink-3); overflow: hidden; }
+.tally-bar i { display: block; height: 100%; width: 0; border-radius: 6px; background: var(--moon); animation: grow .7s var(--ease) var(--delay) forwards; }
+@keyframes grow { to { width: var(--w); } }
+.tally-n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.tally-voters { grid-column: 2 / 4; color: var(--text-faint); font-size: 0.8rem; }
+.tally-row.top .tally-name, .tally-row.top .tally-n { color: var(--wolves); }
+.tally-row.top .tally-bar i { background: var(--wolves); }
+.reveal-card { width: 170px; height: 238px; perspective: 900px; }
+.reveal-card-in { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .9s cubic-bezier(.3, .7, .2, 1); }
+.reveal-card.flipped .reveal-card-in { transform: rotateY(180deg); }
+.reveal-card-back, .reveal-card-face {
+  position: absolute; inset: 0; border-radius: 18px; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  border: 1px solid var(--line-strong); display: grid; justify-items: center; text-align: center;
+}
+.reveal-card-back { background: repeating-linear-gradient(45deg, var(--ink-3) 0 9px, var(--ink-2) 9px 18px); }
+.reveal-card-face {
+  transform: rotateY(180deg); background: linear-gradient(160deg, var(--team-soft), var(--ink-1)); border-color: var(--team); color: var(--team);
+  grid-template-rows: minmax(0, 1fr) auto; gap: 8px; padding: 14px 10px 16px;
+}
+.reveal-card-face .role-art { filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.45)); }
+.reveal-card-face strong { font-family: var(--serif); font-size: 1.4rem; line-height: 1.1; text-wrap: balance; }
+.reveal-win h2 { color: var(--team); font-size: clamp(2.2rem, 9vw, 3rem); }
+@media (prefers-reduced-motion: reduce) { .reveal-card-in { transition: none; } .tally-bar i { animation-duration: .01s; } }
+
+/* The night's victim: their card, face down, takes three claw marks, shudders and goes dark. */
+.kill-card { position: relative; width: 170px; height: 238px; animation: kill-hit .45s .75s ease-out, kill-dim .9s 1.25s ease forwards; }
+.kill-card .reveal-card-back { backface-visibility: visible; -webkit-backface-visibility: visible; }
+.kill-claw { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); overflow: visible; }
+.kill-claw path {
+  fill: none; stroke: var(--wolves); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1;
+  filter: drop-shadow(0 0 6px rgba(217, 71, 90, 0.6)); animation: claw .26s calc(.55s + var(--i) * .1s) cubic-bezier(.5, 0, .9, .6) forwards;
+}
+.kill-sub { animation-delay: 1.6s; }
+@keyframes claw { to { stroke-dashoffset: 0; } }
+@keyframes kill-hit { 20% { transform: translateX(-7px) rotate(-2deg); } 45% { transform: translateX(6px) rotate(1.5deg); } 70% { transform: translateX(-3px); } }
+@keyframes kill-dim { to { filter: brightness(.5) saturate(.7); transform: rotate(-3deg) scale(.97); } }
+@media (prefers-reduced-motion: reduce) {
+  .kill-card { animation: none; filter: brightness(.5) saturate(.7); }
+  .kill-claw path { animation: none; stroke-dashoffset: 0; }
+}
+
+/* What happened: plain bullets, appearing one after another. */
+.story-body { padding-bottom: 24px; }
+.story-head {
+  margin: 18px 0 6px; font-size: 0.72rem; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-faint); font-weight: 700;
+  opacity: 0; animation: beat-in .4s var(--ease) var(--delay) forwards;
+}
+.story-lines { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.story-lines li { line-height: 1.45; opacity: 0; animation: beat-in .4s var(--ease) var(--delay) forwards; }
+.story-lines li.story-note { list-style: none; margin-left: -0.2em; color: var(--moon); font-size: 0.92rem; }
+.story-lines li.story-note::before { content: "→ "; color: var(--text-faint); }
+@media (prefers-reduced-motion: reduce) { .story-head, .story-lines li, .tally-row, .reveal-beat { animation: none; opacity: 1; } }
+
+/* On a computer, the ☰ menu and the sheets open as a panel down the right-hand side, over the side panel. */
+@media (min-width: 900px) {
+  .sheet {
+    top: 0; left: auto; right: 0; bottom: 0; width: var(--side, 420px); max-width: none; max-height: none; margin: 0;
+    border: 0; border-left: 1px solid var(--line-strong); border-radius: 0; padding: 10px 24px 28px;
+    box-shadow: -12px 0 40px rgba(0, 0, 0, 0.45); animation: sheet-in .28s var(--ease);
+  }
+  .sheet .sheet-head { margin-inline: -24px; padding-inline: 24px; }
+  .sheet-backdrop { background: rgba(4, 5, 10, 0.35); }
+  body.on-table .topbar:has(.menu) { will-change: auto; }      /* so the panel can fill the window's height */
+  body.on-table .shell:has(.menu) { z-index: 40; }            /* and draw over the side panel */
+  .menu {
+    position: fixed; top: 0; right: 0; bottom: 0; width: var(--side, 420px); padding: 10px 14px; border: 0;
+    border-left: 1px solid var(--line-strong); border-radius: 0; align-content: start; gap: 2px;
+    background: linear-gradient(180deg, var(--ink-3), var(--ink-2)); animation: sheet-in .28s var(--ease);
+  }
+  .menu-back { display: block; }
+  .menu-back .sheet-head { position: static; margin: 0 0 8px; padding: 2px 4px; background: none; }
+  .menu-item { padding: 15px 12px; font-size: 1.05rem; }
+  .menu-item + .menu-item { border-radius: 12px; }
+  .menu-scrim { background: rgba(4, 5, 10, 0.35); }
+}

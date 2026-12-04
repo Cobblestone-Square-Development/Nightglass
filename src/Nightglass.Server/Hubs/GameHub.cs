@@ -137,6 +137,8 @@ public sealed class GameHub(RoomManager rooms, RoomNotifier notifier, ScreenRegi
     public Task<string?> ChoosePlayers(int[] targets) => Act(seat => new ChoosePlayers(seat, targets));
     public Task<string?> ChooseCenter(int[] indices) => Act(seat => new ChooseCenter(seat, indices));
     public Task<string?> PickpocketDecide(bool swap) => Act(seat => new PickpocketDecide(seat, swap));
+    /// <summary>Classic games: answer the night question "Who do you suspect?".</summary>
+    public Task<string?> Suspect(int target) => Act(seat => new NameSuspect(seat, target));
     public Task<string?> Acknowledge() => Act(seat => new Acknowledge(seat));
     public Task<string?> Pass() => Act(seat => new Pass(seat));
 
@@ -149,6 +151,7 @@ public sealed class GameHub(RoomManager rooms, RoomNotifier notifier, ScreenRegi
 
     public Task<string?> SetRoster(RoleId[]? roster) => Host((room, me) => room.SetRoster(me, roster));
     public Task<string?> SetPreset(string presetId) => Host((room, me) => room.SetPreset(me, presetId));
+    public Task<string?> SetMode(GameMode mode) => Host((room, me) => room.SetMode(me, mode));
     public Task<string?> SetDaySeconds(int? seconds) => Host((room, me) => room.SetDaySeconds(me, seconds));
     public Task<string?> MoveSeat(string playerId, int index) => Host((room, me) => room.MoveSeat(me, playerId, index));
     public Task<string?> AddBots(int count) => Host((room, me) => room.AddBots(me, Math.Clamp(count, 1, 12)));
@@ -159,6 +162,7 @@ public sealed class GameHub(RoomManager rooms, RoomNotifier notifier, ScreenRegi
     public Task<string?> Pause() => Host((room, me) => room.Pause(me));
     public Task<string?> Unpause() => Host((room, me) => room.Resume(me));
     public Task<string?> ForceStep() => Host((room, me) => room.ForceStep(me));
+    public Task<string?> Ready() => Host((room, me) => room.Ready(me));
     public Task<string?> StartVotingNow() => Host((room, me) => room.StartVotingNow(me));
 
     public async Task<string?> Kick(string playerId)

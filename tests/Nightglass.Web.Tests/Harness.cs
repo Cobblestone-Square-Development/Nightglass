@@ -78,6 +78,9 @@ public sealed class RoomClient(Room room, string playerId, NavigationManager nav
             HubMethods.LockVote => room.Act(me, s => new LockVote(s)),
             HubMethods.StartVotingNow => room.StartVotingNow(me),
             HubMethods.ForceStep => room.ForceStep(me),
+            HubMethods.Ready => room.Ready(me),
+            HubMethods.Suspect => room.Act(me, s => new NameSuspect(s, (int)args[0]!)),
+            HubMethods.SetMode => room.SetMode(me, (GameMode)args[0]!),
             HubMethods.StartGame => room.StartGame(me),
             HubMethods.ReturnToLobby => room.ReturnToLobby(me),
             HubMethods.Pause => room.Pause(me),
@@ -132,9 +135,12 @@ public sealed class Table : BunitContext
             new RoomClient(Room, playerId, sp.GetRequiredService<NavigationManager>(), sp.GetRequiredService<IJSRuntime>()));
     }
 
-    public void Start()
+    /// <param name="ready">Everyone taps Continue on the card screen, so the night starts (CardFirstUiTests covers that screen).</param>
+    public void Start(bool ready = true)
     {
         Assert.Null(Room.StartGame(Host));
+        if (ready)
+            foreach (var id in Ids) Assert.Null(Room.Ready(id));
         Client.Sync();
     }
 

@@ -1,0 +1,37 @@
+/* The 3D table page (/scene/table.html). Colours and type follow css/app.css. */
+:root {
+  --ink-0: #05060d; --text: #e8e6df; --text-dim: #a19fae; --moon: #f3ecd6; --village: #e8a94f;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+html, body { margin: 0; height: 100%; background: var(--ink-0); color: var(--text); font-family: var(--sans); overflow: hidden; }
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#labels { position: fixed; inset: 0; pointer-events: none; }
+.scene-label {
+  position: absolute; left: 0; top: 0; padding: 3px 10px; border-radius: 999px; white-space: nowrap;
+  font-size: clamp(12px, 1.4vw, 17px); font-weight: 600; color: var(--moon);
+  background: rgba(11, 13, 23, 0.55); border: 1px solid rgba(220, 226, 255, 0.14);
+}
+.scene-label.you { border-color: var(--village); color: var(--village); }
+.scene-label.away { opacity: 0.45; }
+.scene-label.dead { text-decoration: line-through; opacity: 0.6; }
+.hud-top { position: fixed; top: max(16px, env(safe-area-inset-top)); left: 20px; right: 20px; display: flex; gap: 10px; align-items: center; pointer-events: none; }
+.code { font-weight: 700; letter-spacing: 0.18em; color: var(--text-dim); }
+.badge { margin-left: auto; padding: 4px 12px; border-radius: 999px; background: rgba(217, 71, 90, 0.2); border: 1px solid rgba(217, 71, 90, 0.5); font-size: 14px; }
+.hud-center { position: fixed; top: max(40px, calc(env(safe-area-inset-top) + 24px)); left: 0; right: 0; text-align: center; pointer-events: none; }
+.eyebrow { font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--village); font-weight: 600; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
+.title { margin: 6px 0 0; font-family: var(--serif); font-weight: 500; font-size: clamp(26px, 4.4vw, 56px); color: var(--moon); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 2px 18px rgba(0, 0, 0, 0.7); }
+.title.urgent { color: #ff8a7a; }
+.sub { margin: 6px 0 0; color: var(--text-dim); font-size: 15px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 12px rgba(0, 0, 0, 0.6); }
+.steps { display: flex; gap: 6px; justify-content: center; margin-top: 10px; }
+.steps span { width: 8px; height: 8px; border-radius: 50%; background: rgba(220, 226, 255, 0.2); }
+.steps span.done { background: rgba(232, 169, 79, 0.5); }
+.steps span.now { background: var(--village); box-shadow: 0 0 10px var(--village); }
+.join { position: fixed; left: 24px; bottom: 24px; display: flex; gap: 18px; align-items: center; padding: 16px 20px; border-radius: 18px; background: rgba(11, 13, 23, 0.7); border: 1px solid rgba(220, 226, 255, 0.12); backdrop-filter: blur(10px); }
+.qr { width: 120px; height: 120px; border-radius: 10px; background: #fff; }
+.url { font-size: 18px; margin: 2px 0 8px; }
+.big-code { font-size: 40px; font-weight: 700; letter-spacing: 0.2em; color: var(--moon); }
+[hidden] { display: none !important; }
+/* Inside the iOS app the native UI shows the text; keep only the scene and name labels. */
+body.embed .hud-top, body.embed .hud-center { display: none; }
+@media (max-width: 600px) { .join { display: none; } }

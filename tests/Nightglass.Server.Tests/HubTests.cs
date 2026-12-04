@@ -69,6 +69,15 @@ public class HubTests(WebApplicationFactory<Program> factory) : IClassFixture<We
         await ana.WaitFor(v => v.Players.Count == 3);
         Assert.Null(await ana.Connection.InvokeAsync<string?>("StartGame"));
 
+        // Everyone looks at their card first; the night starts once all three are ready.
+        foreach (var c in new[] { ana, ben, cy })
+        {
+            var reveal = await c.WaitFor(v => v.Phase == RoomPhase.Reveal);
+            Assert.NotNull(reveal.StartingRole);
+            Assert.Null(reveal.Prompt);
+            Assert.Null(await c.Connection.InvokeAsync<string?>("Ready"));
+        }
+
         foreach (var c in new[] { ana, ben, cy })
         {
             var view = await c.WaitFor(v => v.Phase == RoomPhase.Night);
@@ -96,20 +105,6 @@ public class HubTests(WebApplicationFactory<Program> factory) : IClassFixture<We
         Assert.Equal(created.PlayerId, rejoined.PlayerId);
         var view = await again.WaitFor(v => v.Players.Single().Connected);
         Assert.True(view.YouAreHost);
-    }
-
-    [Fact]
-    public async Task Votes_travel_as_vote_choices()
-    {
-        await using var ana = await Connect();
-        var created = await ana.Connection.InvokeAsync<JoinResult>("CreateRoom", "Ana");
-        Assert.Null(await ana.Connection.InvokeAsync<string?>("AddBots", 2));
-        Assert.Null(await ana.Connection.InvokeAsync<string?>("StartGame"));
-
-        // It's night, so the vote is refused, but for the phase, which proves the VoteChoice deserialized.
-        var error = await ana.Connection.InvokeAsync<string?>("SelectVote", VoteChoice.For(1));
-        Assert.Equal("Voting is not open.", error);
-        Assert.NotNull(created.Token);
     }
 
     [Fact]

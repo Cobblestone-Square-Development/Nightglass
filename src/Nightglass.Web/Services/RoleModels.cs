@@ -13,10 +13,26 @@ public static class RoleModels
         RoleId.Villager, RoleId.Spy, RoleId.WolfShaman, RoleId.ApprenticeJester, RoleId.Matchmaker, RoleId.Protector,
     ];
 
+    /// <summary>Roles with more than one look: "villager.glb" (a girl), "villager-2.glb" (a bearded villager), and so
+    /// on. A seat always gets the same look (see <see cref="Path"/>), so two Villagers at a table don't look alike.
+    /// The table scene (scene/src/table.js, LOOKS) keeps the same list.</summary>
+    private static readonly Dictionary<RoleId, int> Looks = new() { [RoleId.Villager] = 2 };
+
     public static IReadOnlyCollection<RoleId> All => Available;
 
     public static bool Has(RoleId role) => Available.Contains(role);
 
-    /// <summary>The model's path under wwwroot, e.g. "models/nightwatch.glb".</summary>
-    public static string Path(RoleId role) => $"models/{role.ToString().ToLowerInvariant()}.glb";
+    /// <summary>How many looks a role's model has.</summary>
+    public static int LookCount(RoleId role) => Looks.GetValueOrDefault(role, 1);
+
+    /// <summary>The model's path under wwwroot, e.g. "models/nightwatch.glb". <paramref name="seat"/> picks one of
+    /// the role's looks; the first look is "&lt;role&gt;.glb", the others "&lt;role&gt;-2.glb" and so on.</summary>
+    public static string Path(RoleId role, int seat = 0)
+    {
+        var look = Math.Abs(seat) % LookCount(role);
+        return $"models/{role.ToString().ToLowerInvariant()}{(look == 0 ? "" : $"-{look + 1}")}.glb";
+    }
+
+    /// <summary>Every model file for a role, one per look.</summary>
+    public static IEnumerable<string> Paths(RoleId role) => Enumerable.Range(0, LookCount(role)).Select(k => Path(role, k));
 }

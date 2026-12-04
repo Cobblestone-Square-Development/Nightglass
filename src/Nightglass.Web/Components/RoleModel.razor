@@ -13,23 +13,25 @@
 
 @code {
     [Parameter, EditorRequired] public RoleId Role { get; set; }
+    /// <summary>The player's seat, for roles with more than one look (a seat always gets the same one).</summary>
+    [Parameter] public int Seat { get; set; }
     [Parameter] public string? Class { get; set; }
 
     private ElementReference _host;
     private IJSObjectReference? _module;
-    private RoleId? _shown;
+    private (RoleId, int)? _shown;
     private bool _disposed;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_shown == Role) return;
-        _shown = Role;
+        if (_shown == (Role, Seat)) return;
+        _shown = (Role, Seat);
         try
         {
             _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/rolemodels.js");
             if (_module is null || _disposed) return;
             if (RoleModels.Has(Role))
-                await _module.InvokeVoidAsync("mount", _host, RoleModels.Path(Role));
+                await _module.InvokeVoidAsync("mount", _host, RoleModels.Path(Role, Seat));
             else
                 await _module.InvokeVoidAsync("unmount", _host);
         }

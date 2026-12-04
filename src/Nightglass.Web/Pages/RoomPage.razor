@@ -3,6 +3,7 @@
 @inject GameClient Client
 @inject NavigationManager Nav
 @inject IJSRuntime JS
+@inject UiState Ui
 
 @if (Client.ClosedReason is { } closed)
 {
@@ -26,55 +27,126 @@ else if (View is null)
 }
 else
 {
+    <iframe class="table-scene" src="@SceneUrl" title="The table" aria-hidden="true" tabindex="-1" @ref="_scene"></iframe>
+    @* Until the table is drawn (three.js and the figures take a moment), a moon instead of a blank screen. *@
+    <div class="table-loading" aria-hidden="true"><div class="moon"></div><p>Setting the table…</p></div>
+
     <header class="topbar">
-        <span class="dot @DotClass" title="@Client.State"></span>
-        <span class="code">@View.RoomCode</span>
         @if (Client.State != LinkState.Online)
         {
+            <span class="dot @DotClass" title="@Client.State"></span>
             <span class="faint">reconnecting…</span>
         }
-        <span class="spacer"></span>
-        @if (View.YouAreHost && View.Phase != RoomPhase.Lobby)
-        {
-            <button class="btn btn-ghost btn-small" @onclick="() => _hostSheet = true">Host</button>
-        }
+        <GameMenu @ref="_menu" Items="MenuItems" OnPick="OpenSheet" />
     </header>
 
-    @if (View.Paused)
-    {
-        <div class="banner warn center">Paused by the host</div>
-    }
+    <div class="table-hud" @ref="_hud">
+        @if (!CardFirst)
+        {
+            <TableHud View="View" />
+        }
+    </div>
 
-    @switch (View.Phase)
-    {
-        case RoomPhase.Lobby:
-            <Lobby View="View" />
-            break;
-        case RoomPhase.Night or RoomPhase.Day or RoomPhase.Voting when View.YourSeat is null:
-            <div class="screen center" style="justify-content:center">
-                <div class="moon" style="margin:0 auto"></div>
-                <h2>A game is under way</h2>
-                <p class="dim">You'll be dealt in next round. Grab a drink.</p>
+    @* The tray: only your card and what you can do. Closed, it shows the choice in front of you; slide it up for your
+       card. On your turn it bounces until you've acted. *@
+    <div class="table-tray @(_open ? "open" : "") @(YourTurn && !_open ? "your-turn" : "")" @ref="_tray">
+        <button class="tray-handle" aria-label="@(_open ? "Close" : "Your card")" aria-expanded="@(_open ? "true" : "false")"
+                @onclick="ToggleTray" @onpointerdown="HandleDown" @onpointerup="HandleUp">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" /></svg>
+        </button>
+
+        <div class="tray-actions">
+            @if (CardFirst)
+            {
+                @* A new round starts with only your card, and a button to carry on. *@
+                <div class="screen deal-card">
+                    <RoleReveal Role="View.StartingRole!.Value" Seat="View.YourSeat ?? 0" Hint="Slide to see your card" />
+                    @if (!View.YouAreReady)
+                    {
+                        <button class="btn btn-primary btn-block deal-continue" @onclick="() => Client.Do(HubMethods.Ready)">Continue</button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-block" disabled>Waiting for other players</button>
+                    }
+                </div>
+            }
+            else
+            {
+            @switch (View.Phase)
+            {
+                case RoomPhase.Lobby:
+                    <Lobby View="View" />
+                    break;
+                case RoomPhase.Night or RoomPhase.Day or RoomPhase.Voting when View.YourSeat is null:
+                    break;
+                case RoomPhase.Night when View.Classic is not null:
+                    <ClassicNight View="View" />
+                    break;
+                case RoomPhase.Day when View.Classic is not null:
+                    <ClassicDay View="View" />
+                    break;
+                case RoomPhase.Voting when View.Classic is not null:
+                    <ClassicVote View="View" />
+                    break;
+                case RoomPhase.Results when View.Classic is not null:
+                    <ClassicResults View="View" />
+                    break;
+                case RoomPhase.Night:
+                    <NightScreen View="View" />
+                    break;
+                case RoomPhase.Day:
+                    <DayScreen View="View" />
+                    break;
+                case RoomPhase.Voting:
+                    <VoteScreen View="View" />
+                    break;
+                case RoomPhase.Results:
+                    <ResultsScreen View="View" OnStory="() => _sheet = Sheet.Story" />
+                    break;
+            }
+            }
+        </div>
+
+        @if (_open && !CardFirst)
+        {
+            <div class="tray-more">
+                <TrayDetails View="View" />
+                @if (View.YourSeat is not null && View.StartingRole is not null && View.Phase is not (RoomPhase.Lobby or RoomPhase.Results))
+                {
+                    @* What you've learned goes with your card. *@
+                    <button class="btn btn-block known-btn" @onclick="() => _sheet = Sheet.Known">What you know</button>
+                }
             </div>
-            break;
-        case RoomPhase.Night:
-            <NightScreen View="View" />
-            break;
-        case RoomPhase.Day:
-            <DayScreen View="View" />
-            break;
-        case RoomPhase.Voting:
-            <VoteScreen View="View" />
-            break;
-        case RoomPhase.Results:
-            <ResultsScreen View="View" />
-            break;
-    }
+        }
+    </div>
 
-    @if (_hostSheet)
+    @switch (_sheet)
     {
-        <HostSheet View="View" OnClose="() => _hostSheet = false" />
+        case Sheet.Guide:
+            <GuideSheet View="View" CardFirst="CardFirst" OnClose="() => _sheet = Sheet.None" OnBack="BackToMenu" />
+            break;
+        case Sheet.Roles:
+            <RolesSheet View="View" OnClose="() => _sheet = Sheet.None" OnBack="BackToMenu" />
+            break;
+        case Sheet.Order:
+            <NightOrderSheet View="View" OnClose="() => _sheet = Sheet.None" OnBack="BackToMenu" />
+            break;
+        case Sheet.Party:
+            <PartySheet View="View" OnClose="() => _sheet = Sheet.None" OnBack="BackToMenu" />
+            break;
+        case Sheet.Known:
+            <KnownSheet View="View" OnClose="() => _sheet = Sheet.None" />
+            break;
+        case Sheet.Story:
+            <StorySheet View="View" OnClose="() => _sheet = Sheet.None" />
+            break;
     }
+}
+
+@if (_beats is not null)
+{
+    <RevealShow Beats="_beats" OnDone="() => _beats = null" />
 }
 
 @if (_toast is not null)
@@ -83,9 +155,147 @@ else
 }
 
 @code {
+    // The whole screen is the 3D table (public information only). "You" and the space the instructions and tray
+    // cover are sent to it as they change, so it never reloads.
+    private string SceneUrl => $"/scene/table.html?embed=1&room={Uri.EscapeDataString(Code.ToUpperInvariant())}";
+    private ElementReference _scene, _hud, _tray;
+
+    /// <summary>
+    /// Your role and whether it's your turn, for this phone's own table only: your figure changes into your role as
+    /// the night begins and stays it until the end. (At the end everyone's does, from the public results.)
+    /// </summary>
+    private static object MeFor(PlayerView v)
+    {
+        var acting = v.Phase == RoomPhase.Night && !v.Paused && v.Prompt is { IsDecoy: false };
+        var role = v.Prompt is { IsDecoy: false, ActingAs: { } a } ? a : v.StartingRole;
+        return new { role = role?.ToString(), awake = acting };
+    }
+
     [Parameter] public string Code { get; set; } = "";
 
-    private bool _hostSheet;
+    private enum Sheet { None, Guide, Roles, Order, Party, Known, Story }
+
+    /// <summary>The ☰ menu. During the night, Night order names the role awake now.</summary>
+    private IReadOnlyList<GameMenu.Item> MenuItems =>
+    [
+        new("guide", "How to play", "guide"),
+        new("roles", "Roles", "roles"),
+        new("order", "Night order", "order",
+            View is { Phase: RoomPhase.Night, Classic: null, Paused: false, Step: { } s } ? Text.Name(s.Role) : null),
+        new("party", "Party", "party"),
+    ];
+
+    private void OpenSheet(string key) => _sheet = key switch
+    {
+        "guide" => Sheet.Guide,
+        "roles" => Sheet.Roles,
+        "order" => Sheet.Order,
+        "party" => Sheet.Party,
+        _ => Sheet.None,
+    };
+
+    /// <summary>Something for you to do right now: your night action, your question or kill, or your vote.</summary>
+    private bool YourTurn => View is { Paused: false, YourSeat: { } me } v && (v.Classic is { } c
+        ? v.Phase switch
+        {
+            RoomPhase.Night when c.Alive.Contains(me) => c.WolfChooser == me ? c.WolfPicks is not { Count: > 0 } : c.FellowWolves is null && c.YourSuspect is null,
+            RoomPhase.Voting => c.Alive.Contains(me) && !v.YourVoteLocked,
+            _ => false,
+        }
+        : v.Phase switch
+        {
+            RoomPhase.Night => v.Prompt is { IsDecoy: false } && !(Ui.Unread is { } u && u.Round == v.Round && v.Step is { } st && u.StepIndex == st.Index),
+            RoomPhase.Voting => !v.YourVoteLocked,
+            _ => false,
+        });
+
+    /// <summary>A dealt game starts with only your card: the night begins once everyone has tapped Continue.</summary>
+    private bool CardFirst => View is { Phase: RoomPhase.Reveal, YourSeat: not null, StartingRole: not null };
+    private Sheet _sheet;
+    private GameMenu? _menu;
+
+    /// <summary>← Back on a sheet opened from the ☰ menu: close it and show the menu again.</summary>
+    private void BackToMenu() { _sheet = Sheet.None; _menu?.Open(); }
+    private bool _open;
+    private (int Round, RoomPhase Phase)? _trayFor;
+    private double _downY;
+    private bool _swiped;
+
+    private void ToggleTray()
+    {
+        if (_swiped) { _swiped = false; return; }   // the swipe already moved it
+        _open = !_open;
+    }
+
+    private void HandleDown(PointerEventArgs e) { _downY = e.ClientY; _swiped = false; }
+
+    private void HandleUp(PointerEventArgs e)
+    {
+        var dy = e.ClientY - _downY;
+        if (Math.Abs(dy) < 24) return;               // a tap: the click toggles
+        _open = dy < 0;
+        _swiped = true;
+    }
+
+    protected override void OnParametersSet() => CloseTrayOnNewPhase();
+
+    /// <summary>Every phase starts with the tray closed, showing only what to pick (on a computer it's always open, at the side).</summary>
+    private void CloseTrayOnNewPhase()
+    {
+        if (View is not { } v) return;
+        StartReveal(v);
+        if (_trayFor == (v.Round, v.Phase)) return;
+        _trayFor = (v.Round, v.Phase);
+        _open = _wide;
+        if (_sheet is Sheet.Story or Sheet.Known) _sheet = Sheet.None;
+    }
+
+    /// <summary>The build-up after a vote, over the whole screen; then back to the table.</summary>
+    private IReadOnlyList<RevealBeat>? _beats;
+    private string? _revealed;
+
+    /// <summary>
+    /// Once per vote: at the end of a game (the last vote, each card turned over, who won), and in classic after
+    /// each day's vote (the tally and who's out, or the revote) and at each dawn (who the Werewolves killed).
+    /// </summary>
+    private void StartReveal(PlayerView v)
+    {
+        string? key = null;
+        IReadOnlyList<RevealBeat>? beats = null;
+        if (v is { Phase: RoomPhase.Results, Result: { } r })
+        {
+            key = $"end:{v.Round}";
+            if (key != _revealed) beats = Reveal.ForResult(r, v.SeatNames, v.Classic);
+        }
+        else if (v.Classic is { LastVote: { } lv } c
+                 && (v.Phase == RoomPhase.Night && lv.Day == c.Day - 1 || v.Phase == RoomPhase.Voting && c.VoteRound == 2 && lv.Day == c.Day))
+        {
+            key = $"vote:{v.Round}:{lv.Day}:{lv.Round}";
+            if (key != _revealed) beats = Reveal.ForClassicVote(lv, v.SeatNames);
+        }
+        else if (v is { Phase: RoomPhase.Day, Classic: { } cd } && cd.Dawns.LastOrDefault() is { } dawn && dawn.Day == cd.Day)
+        {
+            key = $"dawn:{v.Round}:{dawn.Day}";
+            if (key != _revealed) beats = Reveal.ForClassicDawn(dawn, v.SeatNames);
+        }
+        if (key is null || key == _revealed) return;
+        _revealed = key;
+        _beats = beats;
+        _sheet = Sheet.None;
+    }
+
+    /// <summary>A wide screen (a computer): the tray sits at the side of the table, fully open.</summary>
+    private bool _wide;
+    private DotNetObjectReference<RoomPage>? _self;
+
+    [JSInvokable]
+    public void SetWide(bool wide)
+    {
+        if (wide == _wide) return;
+        _wide = wide;
+        _open = wide;
+        StateHasChanged();
+    }
     private string? _toast;
     private CancellationTokenSource? _toastTimer;
     private bool? _dayMode;
@@ -109,6 +319,15 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender)
+        {
+            _self = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("nightglass.watchWide", _self);
+        }
+        if (View is { } v && Client.ClosedReason is null && Client.KickedReason is null)
+            await JS.InvokeVoidAsync("nightglass.table", _scene, _hud, _tray, v.YourSeat, MeFor(v));
+        else
+            await JS.InvokeVoidAsync("nightglass.table", null, null, null, null);
         var day = View?.Phase is RoomPhase.Day or RoomPhase.Voting or RoomPhase.Results;
         if (day != _dayMode)
         {
@@ -117,7 +336,7 @@ else
         }
     }
 
-    private void Refresh() => InvokeAsync(StateHasChanged);
+    private void Refresh() => InvokeAsync(() => { CloseTrayOnNewPhase(); StateHasChanged(); });
 
     private void ShowError(string message)
     {
@@ -136,6 +355,9 @@ else
 
     public void Dispose()
     {
+        _ = JS.InvokeVoidAsync("nightglass.watchWide", null).AsTask();
+        _self?.Dispose();
+        _ = JS.InvokeVoidAsync("nightglass.table", null, null, null, null).AsTask();
         Client.Changed -= Refresh;
         Client.Error -= ShowError;
         _toastTimer?.Cancel();

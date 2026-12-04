@@ -35,24 +35,6 @@ public class TableUiTests
     }
 
     [Fact]
-    public void Vote_shows_who_has_locked_but_not_how()
-    {
-        using var t = new Table(0, Seer, Werewolf, Villager, Villager, Villager, Meddler);
-        t.Start();
-        t.ToDay();
-        Assert.Null(t.Room.StartVotingNow(t.Host));
-        t.Act(1, s => new SelectVote(s, VoteChoice.For(0)));
-        t.Act(1, s => new LockVote(s));
-        t.Client.AsTable = true;
-        t.Client.Sync();
-        var cut = t.RenderTable();
-
-        Assert.Equal(["P1"], cut.FindAll(".seat.locked .seat-name").Select(s => s.TextContent.Trim()));
-        Assert.Contains("1 of 3 locked in", cut.Markup);
-        Assert.DoesNotContain("→", cut.Markup);
-    }
-
-    [Fact]
     public void Dawn_reveal_shows_votes_deaths_hunter_chain_verdict_and_cards()
     {
         // P0 Hunter, P1 Werewolf, P2 Villager, P3 Villager.

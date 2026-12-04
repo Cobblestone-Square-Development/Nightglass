@@ -12,6 +12,61 @@ window.nightglass = {
     try { element.setPointerCapture(pointerId); } catch { /* element gone */ }
   },
 
+  // The room page: the 3D table fills the screen behind the instructions (top) and the tray (bottom). Tell the scene
+  // which seat is "you" and how much of the screen they cover, so it frames the table in the space between.
+  table(scene, hud, tray, you, me) {
+    const t = (this._table ??= { scene: null, ro: null, you: undefined, me: "", last: "" });
+    const on = !!(scene && hud && tray);
+    document.body.classList.toggle("on-table", on);
+    if (!on) { t.ro?.disconnect(); t.ro = null; t.scene = null; t.last = ""; t.you = undefined; t.me = ""; document.body.classList.remove("table-ready"); return; }
+    // The scene says when its first frame is drawn: drop the loading screen.
+    if (!t.onReady) {
+      t.onReady = (e) => { if (e.data?.type === "nightglass:ready" && e.source === t.scene?.contentWindow) document.body.classList.add("table-ready"); };
+      window.addEventListener("message", t.onReady);
+    }
+    const send = (msg) => { try { scene.contentWindow?.postMessage(msg, location.origin); } catch { /* not loaded */ } };
+    const insets = (force) => {
+      const wide = this._wide?.mq.matches;
+      // While the tray is slid up over the table, keep framing the table as for the closed tray.
+      if (!wide && tray.classList.contains("open") && t.last) return;
+      const top = Math.round(hud.getBoundingClientRect().bottom);
+      // On a computer the tray is a panel at the side; on a phone it's at the bottom.
+      const right = wide ? Math.round(window.innerWidth - tray.getBoundingClientRect().left) : 0;
+      const bottom = wide ? 0 : Math.round(window.innerHeight - tray.getBoundingClientRect().top);
+      const key = `${top}:${bottom}:${right}`;
+      if (!force && key === t.last) return;
+      t.last = key;
+      send({ type: "nightglass:insets", top, bottom, left: 0, right });
+    };
+    if (t.scene !== scene) {
+      t.ro?.disconnect();
+      t.scene = scene;
+      t.ro = new ResizeObserver(() => insets(false));
+      t.ro.observe(hud); t.ro.observe(tray); t.ro.observe(document.body);
+      scene.addEventListener("load", () => {
+        insets(true);
+        send({ type: "nightglass:you", seat: t.you ?? null });
+        if (t.me) send({ type: "nightglass:me", ...JSON.parse(t.me) });
+      });
+    }
+    insets(false);
+    if (you !== t.you) { t.you = you; send({ type: "nightglass:you", seat: you ?? null }); }
+    // Your role and whether it's your turn: only ever sent to this phone's own table.
+    const meKey = JSON.stringify(me ?? null);
+    if (meKey !== t.me) { t.me = meKey; if (me) send({ type: "nightglass:me", ...me }); }
+  },
+
+  // Tell the room page whether this is a wide screen (a computer), where the tray sits at the side. null stops.
+  watchWide(dotnetRef) {
+    const w = (this._wide ??= { mq: window.matchMedia("(min-width: 900px)"), ref: null, on: null });
+    if (w.on) { w.mq.removeEventListener("change", w.on); w.on = null; }
+    w.ref = dotnetRef;
+    if (!dotnetRef) return;
+    w.on = () => dotnetRef.invokeMethodAsync("SetWide", w.mq.matches).catch(() => {});
+    w.mq.addEventListener("change", w.on);
+    w.on();
+  },
+
   // Warm the sky at dawn.
   dayMode(on) {
     document.body.classList.toggle("is-day", !!on);
