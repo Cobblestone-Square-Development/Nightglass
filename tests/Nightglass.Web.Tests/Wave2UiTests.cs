@@ -123,7 +123,6 @@ public class Wave2UiTests
     {
         using var t = BoundGame(4, 3, 3, 4, 3);
         var cut = t.RenderTable();
-        cut.Find(".skip").Click();
 
         var deaths = cut.FindAll(".death").Select(d => Normalize(d.TextContent)).ToList();
         Assert.Equal(2, deaths.Count);
@@ -138,7 +137,6 @@ public class Wave2UiTests
         // The Protector votes P2, so the bond from P3's death can't take P2.
         using var t = BoundGame(2, 3, 3, 2, 3);
         var cut = t.RenderTable();
-        cut.Find(".skip").Click();
 
         var lines = cut.FindAll(".death").Select(d => Normalize(d.TextContent)).ToList();
         Assert.Equal(2, lines.Count);

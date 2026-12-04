@@ -9,6 +9,12 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Added
+
+- **The TV plays the end of the game too:** the build-up the phones get after the last vote (the vote is over, the
+  tally, each card turned, who won) plays by itself on the table screen and over the 3D table, larger for reading
+  across the room, then the results. » skips it on a laptop.
+
 ## [1.3.2] - 2026-12-05
 
 ### Fixed
