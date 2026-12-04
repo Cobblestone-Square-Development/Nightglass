@@ -12,9 +12,9 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""          # set your team to run on a device
-    # The game server the app plays on. For now, your Mac on your Wi-Fi (find its address with
-    # `ipconfig getifaddr en0`); later, the hosted server, e.g. https://play.example.com. Run xcodegen after changing it.
-    NIGHTGLASS_SERVER: "http://192.168.1.101:5099"
+    # The game server the app plays on: the hosted one. For a server on your Mac instead, use
+    # http://<its address on your Wi-Fi>:5099 (`ipconfig getifaddr en0`). Run xcodegen after changing it.
+    NIGHTGLASS_SERVER: "https://nightglass.party"
 targets:
   Nightglass:
     type: application
