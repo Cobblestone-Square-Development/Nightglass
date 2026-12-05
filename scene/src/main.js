@@ -122,9 +122,45 @@ const ready = () => {
   try { if (window.parent !== window) window.parent.postMessage({ type: 'nightglass:ready' }, '*'); } catch (_) { /* ignore */ }
   try { window.webkit?.messageHandlers?.nightglass?.postMessage('ready'); } catch (_) { /* ignore */ }
 };
-const scene = mountTable($('stage'), { overlay: $('labels'), hud, onReady: ready, you: youParam != null ? Number(youParam) : null,
-  zoom: embed ? 0.75 : 1,
-  insetTop: Number(q.get('top')) || 0, insetBottom: Number(q.get('bottom')) || 0, insetRight: Number(q.get('right')) || 0 });
+// The scene needs WebGL 2 (three.js dropped WebGL 1). Some browsers turn it off, e.g. Mullvad and Tor Browser against
+// fingerprinting, and some older phone web views lack it. Without it, show the words on a plain night backdrop instead
+// of a blank screen: the room page's instructions and tray work just the same.
+function hasWebGL2() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return !!gl;
+  } catch { return false; }
+}
+
+function flatTable() {
+  document.body.classList.add('no-3d');
+  $('stage').hidden = true;
+  const note = $('no-3d');
+  note.hidden = false;
+  // The 2D table screen shows the players and the night's progress without WebGL.
+  if (!embed && !demo && !server) {
+    const link = $('no-3d-link');
+    link.href = `/table/${encodeURIComponent(room)}`;
+    link.hidden = false;
+  }
+  ready();
+  return { setTable: (v) => hud(v), setYou() {}, setMe() {}, setInsets() {}, dispose() {} };
+}
+
+function mount() {
+  if (!hasWebGL2()) return flatTable();
+  try {
+    return mountTable($('stage'), { overlay: $('labels'), hud, onReady: ready, you: youParam != null ? Number(youParam) : null,
+      zoom: embed ? 0.75 : 1,
+      insetTop: Number(q.get('top')) || 0, insetBottom: Number(q.get('bottom')) || 0, insetRight: Number(q.get('right')) || 0 });
+  } catch (e) {
+    console.warn('The 3D table could not start', e);
+    $('labels').replaceChildren();
+    return flatTable();
+  }
+}
+const scene = mount();
 // For the apps around the scene: which seat is "you", and how much of the screen their UI covers (px).
 window.nightglassScene = { setYou: (seat) => scene.setYou(seat), setInsets: (top, bottom, left, right) => scene.setInsets(top, bottom, left, right),
   setMe: (role, awake) => scene.setMe({ role, awake }) };

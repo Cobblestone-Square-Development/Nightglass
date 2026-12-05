@@ -9,6 +9,14 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The 3D table shows in rooms again on deployed servers.** The security header blocked the room page from
+  showing its own table (`frame-ancestors 'none'`), so phones saw an empty background. It's `'self'` now.
+- **Browsers without WebGL 2 get a message, not a blank screen.** Mullvad, Tor Browser and some phone web views
+  can't draw the 3D table: they now see a night backdrop that says so, with the words on top, and the table
+  screen links to the 2D table. The game itself was never affected.
+
 ## [1.3.0] - 2026-12-04
 
 ### Added
