@@ -9,6 +9,12 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Added
+
+- **Night mini games** (web, One night): when it isn't your turn, the phone says "Stare at your phone it's night
+  time" and offers hand cricket, rock-paper-scissors-lizard-Spock, a card trick, an impossible hangman and a tap
+  counter, so everyone has a reason to be tapping. They run only on your phone.
+
 ## [1.3.0] - 2026-12-04
 
 ### Added

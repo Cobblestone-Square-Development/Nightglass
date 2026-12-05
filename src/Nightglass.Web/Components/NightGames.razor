@@ -1,0 +1,146 @@
+@implements IDisposable
+@inject UiState Ui
+
+@* Something to tap at when it isn't your turn. Deliberately unexplained. Taps here never leave the phone. *@
+<div class="night-games">
+    @switch (Games.Open)
+    {
+        case 0:
+            var cricket = Games.Cricket;
+            <div class="ng-ring">
+                <div class="ng-mid" aria-live="polite">
+                    <div>score: @cricket.Score</div>
+                    <div>turn: @(cricket.YourInnings ? "yours" : "theirs")</div>
+                    @if (cricket.Target is { } target)
+                    {
+                        <div>target: @target</div>
+                    }
+                    <div>@cricket.Result</div>
+                </div>
+                @for (var i = 1; i <= 6; i++)
+                {
+                    var n = i;
+                    var angle = 165 - 30 * (n - 1);
+                    <button class="ng-spot @(cricket.Yours == n ? "picked" : "")" style="@At(angle)" @onclick="() => cricket.Play(n)">@n</button>
+                    <div class="ng-spot theirs @(cricket.Theirs == n ? "picked" : "")" style="@At(angle + 180)">@n</div>
+                }
+            </div>
+            break;
+
+        case 1:
+            var hands = Games.Hands;
+            <div class="ng-ring">
+                <div class="ng-mid" aria-live="polite">
+                    <div>score: @hands.Wins – @hands.Losses</div>
+                    <div>@hands.Result</div>
+                </div>
+                @for (var i = 0; i < HandShapes.All.Count; i++)
+                {
+                    var h = i;
+                    var hand = HandShapes.All[h];
+                    var angle = 162 - 36 * h;
+                    <button class="ng-spot ng-hand @(hands.Yours == h ? "picked" : "")" style="@At(angle)" aria-label="@hand.Name" @onclick="() => hands.Throw(h)">@hand.Icon</button>
+                    <div class="ng-spot ng-hand theirs @(hands.Theirs == h ? "picked" : "")" style="@At(angle + 180)">@hand.Icon</div>
+                }
+            </div>
+            break;
+
+        case 2:
+            var trick = Games.Trick;
+            <div class="ng-box">
+                <div class="ng-say" aria-live="polite">@trick.Say</div>
+                <div class="ng-cards @(trick.Gathered ? "gathered" : "") @(trick.Shuffling ? "shuffling" : "")">
+                    @for (var i = 0; i < trick.Cards.Length; i++)
+                    {
+                        var c = i;
+                        var up = trick.FaceUp[c];
+                        var face = !up ? "down" : trick.Cards[c][1] is '♥' or '♦' ? "red" : "";
+                        <button @key="(trick.Round, c)" class="ng-card @face @(trick.Burning == c ? "burning" : "") @(trick.Revealed ? "thrown" : "")"
+                                aria-label="@(up ? trick.Cards[c] : "face-down card")" @onclick="() => trick.Flip(c)">@(up ? trick.Cards[c] : "")</button>
+                    }
+                </div>
+                @if (!trick.Performing)
+                {
+                    <button class="ng-pill" @onclick="Trick">@(trick.Revealed ? "again" : "ok")</button>
+                }
+            </div>
+            break;
+
+        case 3:
+            var hang = Games.Hangman;
+            <div class="ng-box">
+                <div class="ng-word" aria-live="polite">@hang.Shown</div>
+                <div>lives: @hang.Lives @hang.Result</div>
+                <div class="ng-keys">
+                    @for (var c = 'a'; c <= 'z'; c++)
+                    {
+                        var letter = c;
+                        <button disabled="@(hang.Result is not null || hang.Guessed.Contains(letter))" @onclick="() => hang.Guess(letter)">@letter</button>
+                    }
+                </div>
+                @if (hang.Result is not null)
+                {
+                    <button class="ng-pill" @onclick="hang.NewGame">again</button>
+                }
+            </div>
+            break;
+
+        default:
+            var pace = Games.Pace;
+            <div class="ng-box">
+                <div>non playing players tap their phone <span class="ng-average">@pace.Average.ToString("0.0")</span> times a minute on average (citation needed)</div>
+                <button class="ng-pad" aria-label="tap" @onclick="pace.Tap">@pace.Count</button>
+                <div>you: @pace.Rate.ToString("0.0") a minute</div>
+                <div aria-live="polite">@pace.Nudge</div>
+            </div>
+            break;
+    }
+
+    <nav class="ng-tabs">
+        @for (var i = 0; i < 5; i++)
+        {
+            var tab = i;
+            <button aria-pressed="@(Games.Open == tab ? "true" : "false")" @onclick="() => Games.Open = tab">@(tab + 1)</button>
+        }
+    </nav>
+</div>
+
+@code {
+    private NightGamesState Games => Ui.Games;
+    private PeriodicTimer? _tick;
+
+    protected override void OnInitialized()
+    {
+        Games.Changed += Refresh;
+        _tick = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        _ = Tick(_tick);
+    }
+
+    // Your tapping speed falls while you aren't tapping.
+    private async Task Tick(PeriodicTimer timer)
+    {
+        while (await timer.WaitForNextTickAsync())
+            if (Games.Open == 4) await InvokeAsync(StateHasChanged);
+    }
+
+    private void Trick()
+    {
+        if (Games.Trick.Revealed) Games.Trick.Deal();
+        else _ = Games.Trick.Perform();
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    /// <summary>A place on the ring: yours along the bottom, each of theirs straight across from the same one.</summary>
+    private static string At(int degrees)
+    {
+        var a = degrees * Math.PI / 180;
+        return FormattableString.Invariant($"left: {50 + 42 * Math.Cos(a):0.##}%; top: {50 + 42 * Math.Sin(a):0.##}%");
+    }
+
+    public void Dispose()
+    {
+        Games.Changed -= Refresh;
+        _tick?.Dispose();
+    }
+}
