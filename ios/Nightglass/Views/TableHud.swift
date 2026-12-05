@@ -74,9 +74,9 @@ struct TableHud: View {
             guard let step = view.step else { return (nil, nil) }
             var line: String?
             if let p = view.prompt, p.isDecoy {
-                // Not your turn: say so, and nothing else (the bar stays empty).
+                // Not your turn: the mini games are in the bar.
                 let acted = client.unread.map { $0.round == view.round && $0.stepIndex == step.index } ?? false
-                return (acted ? "Done" : "Not your turn", nil)
+                return (acted ? "Done" : "Stare at your phone it's night time", nil)
             }
             if let p = view.prompt {
                 if let acting = p.actingAs, acting != view.startingRole {

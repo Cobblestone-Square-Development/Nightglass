@@ -1,5 +1,6 @@
-// The night, step by step. Every phone gets a prompt of the same shape; players who aren't awake get a
-// decoy and tap along, and decoy taps never leave the phone (see Prompt.cs and NightScreen.razor).
+// The night, step by step. Players who aren't awake get a decoy prompt, and their phone offers the mini games
+// (NightGamesView) so there's still something to tap; none of it leaves the phone (see Prompt.cs and
+// NightScreen.razor).
 
 import SwiftUI
 
@@ -17,21 +18,28 @@ struct NightView: View {
     @State private var blindTapped = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            let held = client.heldLines(view, onlyAfterStep: true)
+        let held = client.heldLines(view, onlyAfterStep: true)
+        return VStack(alignment: .leading, spacing: 18) {
             if !held.isEmpty {
                 HeldResults(lines: held) { client.readResults() }
             } else if !view.paused, let prompt = view.prompt {
                 if prompt.isDecoy {
-                    // Not your turn: the bar stays empty (the line over the table says so), except for what you just saw.
-                    ForEach(fresh, id: \.self) { line in
-                        Text(line).font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.moon)
-                            .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.village.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-                    }
-                    if blindTapped {
-                        // Paired Werewolves tap a center card without seeing it: say so, so nobody waits for a card.
-                        Text("No center card for you: there's more than one wolf.").foregroundStyle(Color.textDim)
+                    // Not your turn: what you just saw, then the mini games, so a tapping phone gives nothing away.
+                    VStack(alignment: .leading, spacing: 12) {
+                        if !fresh.isEmpty || blindTapped {
+                            VStack(alignment: .leading, spacing: 10) {
+                                ForEach(fresh, id: \.self) { line in
+                                    Text(line).font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.moon)
+                                        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                                        .background(Color.village.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                                }
+                                if blindTapped {
+                                    // Paired Werewolves tap a center card without seeing it: say so, so nobody waits for a card.
+                                    Text("No center card for you: there's more than one wolf.").foregroundStyle(Color.textDim)
+                                }
+                            }
+                        }
+                        NightGamesView(belowResult: !fresh.isEmpty)
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 12) { promptBody(prompt) }
@@ -40,6 +48,8 @@ struct NightView: View {
 
             if view.youAreHost, view.step?.overdue == true {
                 Button("Skip their turn") { Task { await client.send("ForceStep") } }.buttonStyle(QuietButton())
+                    // Under the mini games it needs the taller tray, or they'd scroll on a small phone.
+                    .preference(key: NightGamesRoomKey.self, value: view.prompt?.isDecoy == true && held.isEmpty ? .tall : .none)
             }
         }
         .onAppear(perform: track)

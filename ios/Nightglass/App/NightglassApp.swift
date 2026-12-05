@@ -7,12 +7,15 @@ import UIKit
 @main
 struct NightglassApp: App {
     @StateObject private var client = GameClient()
+    /// The night mini games: kept here so they carry on from step to step.
+    @StateObject private var games = NightGamesState()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(client)
+                .environmentObject(games)
                 .preferredColorScheme(.dark)
                 .tint(Color.village)
                 .task { await client.rejoinStored() }
@@ -53,6 +56,8 @@ struct GameScreen: View {
     @State private var trayHeight: CGFloat = 0
     @State private var contentHeight: CGFloat = 200
     @State private var open = false
+    /// Whether the night mini games are in the tray, which then grows to fit them.
+    @State private var gamesRoom = NightGamesRoom.none
     @State private var sheet: MenuSheet?
     @State private var story = false
     /// The build-up after a vote, and which vote it was for (so it plays once).
@@ -82,7 +87,8 @@ struct GameScreen: View {
 
                     Spacer(minLength: 12)
 
-                    tray(maxHeight: root.size.height * (open || cardFirst ? 0.86 : 0.46))
+                    tray(maxHeight: root.size.height * trayShare)
+                        .environment(\.screenHeight, root.size.height)
                         .background(GeometryReader { g in Color.clear.preference(key: TrayHeight.self, value: g.size.height) })
                         // Your turn: the bar bounces until you've acted.
                         .keyframeAnimator(initialValue: 0.0, repeating: true) { content, y in
@@ -110,6 +116,7 @@ struct GameScreen: View {
         // While the tray is slid up over the table, keep framing the table as for the closed tray.
         .onPreferenceChange(HudBottom.self) { hudBottom = $0 }
         .onPreferenceChange(TrayHeight.self) { if !open { trayHeight = $0 } }
+        .onPreferenceChange(NightGamesRoomKey.self) { gamesRoom = $0 }
         // Every phase starts with the tray closed, showing only what to pick.
         .onChange(of: "\(view.round):\(view.phase.rawValue)") { _, _ in
             open = false
@@ -135,6 +142,16 @@ struct GameScreen: View {
         }
         .fullScreenCover(isPresented: $story) { StorySheet(view: view) }
         .animation(.easeInOut(duration: 0.3), value: open)
+    }
+
+    /// The most of the screen the tray may take.
+    private var trayShare: CGFloat {
+        if open || cardFirst { return 0.86 }
+        switch gamesRoom {
+        case .none: return 0.46
+        case .games: return 0.64
+        case .tall: return 0.76
+        }
     }
 
     private func tray(maxHeight: CGFloat) -> some View {
