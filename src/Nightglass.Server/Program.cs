@@ -34,6 +34,7 @@ var app = builder.Build();
 app.UseForwardedHeaders();
 
 // Light hardening. Blazor WebAssembly needs 'wasm-unsafe-eval'; components set inline styles; the share image is a blob.
+// connect-src blob:: three.js fetches the textures inside the role models (.glb) from blob: URLs.
 app.Use(async (context, next) =>
 {
     var headers = context.Response.Headers;
@@ -44,7 +45,7 @@ app.Use(async (context, next) =>
     {
         headers.ContentSecurityPolicy =
             "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
-            "img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; " +
+            "img-src 'self' data: blob:; connect-src 'self' blob:; font-src 'self'; manifest-src 'self'; " +
             // 'self', not 'none': the room page shows the 3D table (/scene/table.html) in a same-origin iframe.
             "frame-ancestors 'self'; base-uri 'self'; form-action 'self'";
     }

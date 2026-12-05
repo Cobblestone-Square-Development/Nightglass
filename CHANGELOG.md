@@ -9,6 +9,12 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The role figures are coloured in again on deployed servers.** The security header stopped Chrome and Firefox
+  from loading the pictures inside the role models, so they showed as plain grey shapes. It allows them now
+  (`connect-src 'self' blob:`).
+
 ## [1.3.1] - 2026-12-05
 
 ### Fixed
