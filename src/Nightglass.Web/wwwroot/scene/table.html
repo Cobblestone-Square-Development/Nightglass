@@ -10,6 +10,12 @@
 <body>
     <canvas id="stage" aria-label="The table and its players" role="img"></canvas>
     <div id="labels" aria-hidden="true"></div>
+    <div id="no-3d" class="no-3d" hidden>
+        <div class="no-3d-moon" aria-hidden="true"></div>
+        <p>This browser can't draw the 3D table.</p>
+        <p class="no-3d-hint">The game works as normal. To see the table, turn on WebGL or try another browser.</p>
+        <a id="no-3d-link" class="no-3d-link" hidden>Open the 2D table</a>
+    </div>
     <header class="hud-top">
         <span id="code" class="code"></span>
         <span id="badge" class="badge" hidden></span>

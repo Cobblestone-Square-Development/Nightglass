@@ -35,3 +35,10 @@ html, body { margin: 0; height: 100%; background: var(--ink-0); color: var(--tex
 /* Inside the iOS app the native UI shows the text; keep only the scene and name labels. */
 body.embed .hud-top, body.embed .hud-center { display: none; }
 @media (max-width: 600px) { .join { display: none; } }
+/* No WebGL 2: a plain night backdrop with the words on top. */
+body.no-3d { background: radial-gradient(ellipse at 50% 30%, #161a33 0%, #0b0d1a 45%, var(--ink-0) 100%); }
+.no-3d { position: fixed; top: 50%; left: 24px; right: 24px; transform: translateY(-50%); text-align: center; color: var(--text-dim); font-size: 15px; }
+.no-3d p { margin: 6px auto 0; max-width: 34em; }
+.no-3d-hint { font-size: 13px; opacity: 0.8; }
+.no-3d-moon { width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 50%; background: var(--moon); opacity: 0.85; box-shadow: 0 0 40px rgba(243, 236, 214, 0.35); }
+.no-3d-link { display: inline-block; margin-top: 14px; padding: 8px 18px; border-radius: 999px; color: var(--moon); text-decoration: none; border: 1px solid rgba(220, 226, 255, 0.25); pointer-events: auto; }

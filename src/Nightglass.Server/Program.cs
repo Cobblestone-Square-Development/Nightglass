@@ -45,7 +45,8 @@ app.Use(async (context, next) =>
         headers.ContentSecurityPolicy =
             "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
             "img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; " +
-            "frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+            // 'self', not 'none': the room page shows the 3D table (/scene/table.html) in a same-origin iframe.
+            "frame-ancestors 'self'; base-uri 'self'; form-action 'self'";
     }
     await next();
 });
