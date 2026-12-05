@@ -201,7 +201,7 @@ action) and **Hermit** (wins if alive with no votes; too easy at larger tables).
 - **Decoy prompts**: non-actors get a prompt of the same shape ("Tap any two
   cards to keep the night quiet"). Taps are discarded and never logged as
   actions.
-- **Mini games** (web, One night): a phone that isn't up shows games to tap at
+- **Mini games** (web and iOS, One night): a phone that isn't up shows games to tap at
   instead of an empty bar. Nothing in them is sent to the server.
 - **Actor prompts** show results inline after acting ("Card 2 is the Seer").
 - **Seating ring**: the host arranges players in a circle in the lobby
