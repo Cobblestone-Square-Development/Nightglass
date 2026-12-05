@@ -26,11 +26,14 @@ public class NightGamesTests
 
         cut.FindAll("button.ng-spot")[3].Click();
         Assert.Contains("turn:", cut.Find(".ng-mid").TextContent);
-        for (var tab = 1; tab < 5; tab++)
+        for (var game = 1; game < NightGamesState.Count; game++)
         {
-            cut.FindAll(".ng-tabs button")[tab].Click();
-            Assert.NotNull(cut.Find(".night-games"));
+            cut.Find("[aria-label='next game']").Click();
+            Assert.NotNull(cut.Find(".ng-ring, .ng-box"));
         }
+        cut.Find(".ng-which").Click();
+        Assert.Equal(NightGamesState.Count, cut.FindAll(".ng-menu button").Count);
+        cut.FindAll(".ng-menu button")[4].Click();
         cut.Find(".ng-pad").Click();
         Assert.Empty(t.Client.Calls);
     }
@@ -189,5 +192,119 @@ public class NightGamesTests
 
         time.Advance(TimeSpan.FromMinutes(2));
         Assert.Equal(0, pace.Rate);
+    }
+
+    private static void Run(FakeTimeProvider time, int ms)
+    {
+        for (var i = 0; i < ms / 50; i++) time.Advance(TimeSpan.FromMilliseconds(50));
+    }
+
+    [Fact]
+    public void The_rock_stays_quiet_for_at_least_eight_pats()
+    {
+        var rock = new PetRock(new Loaded());   // always rolls the lucky number
+        for (var i = 0; i < 8; i++) { rock.Pat(); Assert.Null(rock.Now); }
+        rock.Pat();
+        Assert.NotNull(rock.Now);
+        rock.Pat();
+        Assert.Null(rock.Now);
+    }
+
+    [Fact]
+    public void The_pleas_go_round()
+    {
+        var button = new TheButton();
+        foreach (var plea in TheButton.Pleas) { Assert.Equal(plea, button.Plea); button.Press(); }
+        Assert.Equal("don't", button.Plea);
+    }
+
+    [Fact]
+    public void A_prophecy_takes_an_unbroken_hold()
+    {
+        var time = new FakeTimeProvider();
+        var fortune = new FortuneTeller(new Loaded(), time, () => { });
+        _ = fortune.Press();
+        Run(time, 1000);
+        fortune.Release();
+        Run(time, 1000);
+        Assert.Equal("the spirits require more thumb", fortune.Says);
+        _ = fortune.Press();
+        Run(time, 1600);
+        Assert.Equal("on a tuesday, a goose will recognise you", fortune.Says);
+    }
+
+    [Fact]
+    public void The_elevator_crawls_and_says_nothing_about_seven()
+    {
+        var time = new FakeTimeProvider();
+        var lift = new Elevator(time, () => { });
+        _ = lift.Go(7);
+        Run(time, 900);
+        Assert.Equal((2, true), (lift.Floor, lift.Moving));
+        Run(time, 6000);
+        Assert.Equal((7, false, ""), (lift.Floor, lift.Moving, lift.Says));
+    }
+
+    [Fact]
+    public void What_is_not_a_sheep_is_not_counted()
+    {
+        var sheep = new SheepCount(new Loaded());   // an intruder after every sheep
+        sheep.Tap();
+        Assert.NotNull(sheep.Other);
+        sheep.Tap();
+        Assert.Equal((1, null, "that is a goat"), (sheep.Count, sheep.Other, sheep.Says));
+    }
+
+    [Fact]
+    public void The_clock_hides_after_three_seconds()
+    {
+        var time = new FakeTimeProvider();
+        var game = new StopAtTen(time, () => { });
+        _ = game.Press();
+        Run(time, 2000);
+        Assert.Equal("2.00", game.Clock);
+        Run(time, 2000);
+        Assert.Equal("?.??", game.Clock);
+        Run(time, 6000);
+        _ = game.Press();
+        Assert.Equal(("10.00", "witchcraft"), (game.Clock, game.Says));
+    }
+
+    [Fact]
+    public void A_whole_circle_scores_and_half_of_one_does_not()
+    {
+        (double, double)[] Arc(int steps) =>
+            [.. Enumerable.Range(0, steps + 1).Select(i => (90 + 60 * Math.Cos(i * Math.PI / 30), 90 + 60 * Math.Sin(i * Math.PI / 30)))];
+        Assert.Equal(100, CircleTrace.Score(Arc(60)));
+        Assert.True(CircleTrace.Score(Arc(30)) < 20);
+        Assert.Null(CircleTrace.Score(Arc(5)));
+    }
+
+    [Fact]
+    public void Higher_or_lower_never_repeats_a_number()
+    {
+        var game = new HigherLower(new Random(1));
+        for (var i = 0; i < 2000; i++)
+        {
+            var was = game.Number;
+            game.Guess(true);
+            Assert.NotEqual(was, game.Number);
+            Assert.InRange(game.Number, 1, 100);
+            Assert.Equal(game.Number > was, game.Says == "yes");
+        }
+    }
+
+    [Fact]
+    public void Simon_grows_by_one_until_you_miss()
+    {
+        var time = new FakeTimeProvider();
+        var simon = new Simon(new Random(1), time, () => { });
+        _ = simon.Start();
+        Run(time, 2000);
+        _ = simon.Press(simon.Sequence[0]);
+        Assert.Equal(2, simon.Sequence.Count);
+        Run(time, 3000);
+        _ = simon.Press((simon.Sequence[0] + 1) % 4);
+        Assert.Equal((false, "no. you managed 1"), (simon.Playing, simon.Says));
     }
 }

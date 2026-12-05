@@ -14,6 +14,9 @@ that section into the next version.
 - **Night mini games** (web, One night): when it isn't your turn, the phone says "Stare at your phone it's night
   time" and offers hand cricket, rock-paper-scissors-lizard-Spock, a card trick, an impossible hangman and a tap
   counter, so everyone has a reason to be tapping. They run only on your phone.
+- **Eleven more night mini games** (web, One night): a pet rock, a button, a fortune teller, an elevator, a customs
+  officer, sheep counting, stop the clock at 10.00, circle drawing, odd one out, higher or lower, and Simon. Arrows
+  step through the games; tapping the number lists them all.
 
 ## [1.3.0] - 2026-12-04
 

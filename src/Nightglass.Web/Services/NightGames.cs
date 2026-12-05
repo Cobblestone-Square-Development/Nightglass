@@ -350,6 +350,385 @@ public sealed class TapPace(Random random, TimeProvider time)
     }
 }
 
+/// <summary>Almost every pat does nothing. Now and then, something.</summary>
+public sealed class PetRock(Random random)
+{
+    public sealed record Event(string Say, string Move = "patted", string Face = "");
+
+    public static readonly IReadOnlyList<Event> Events =
+    [
+        new("the rock hopped", "hop"),
+        new("it wiggled. you saw that", "wiggle"),
+        new("the rock rolled over", "roll"),
+        new("the rock opened its eyes", Face: "••"),
+        new("the rock is asleep", Face: "––"),
+        new("purring (geologically)"),
+        new("it would like you to stop. it would not like you to stop"),
+    ];
+
+    private int _quiet;
+    private Event? _last;
+
+    public int Pats { get; private set; }
+    public Event? Now { get; private set; }
+
+    public void Pat()
+    {
+        Pats++;
+        // At least 8 quiet pats between happenings, then 1 in 15 on each.
+        if (++_quiet <= 8 || random.Next(15) != 0)
+        {
+            Now = null;
+            return;
+        }
+        _quiet = 0;
+        var choices = Events.Where(e => e != _last).ToArray();
+        Now = _last = choices[random.Next(choices.Length)];
+    }
+}
+
+/// <summary>It asks you not to. The last plea leads back round to the first.</summary>
+public sealed class TheButton
+{
+    public static readonly IReadOnlyList<string> Pleas =
+    [
+        "don't", "I said don't", "please", "that was the second please. implied", "you have a family", "it does nothing. so stop",
+        "fine. it does something", "it did it. you missed it", "I'm telling everyone", "ok. we can be friends", "friends don't press",
+        "who are you",
+    ];
+
+    private int _presses;
+
+    public string Plea => Pleas[_presses % Pleas.Count];
+
+    public void Press() => _presses++;
+}
+
+/// <summary>Hold your thumb down long enough for a prophecy. Letting go early gets you nothing.</summary>
+public sealed class FortuneTeller(Random random, TimeProvider time, Action changed)
+{
+    private static readonly string[] When =
+        ["on a tuesday", "before lunch", "within the fortnight", "at 4:12", "during a long pause", "when you least expect soup"];
+    private static readonly string[] What =
+    [
+        "a goose will recognise you", "you will find one (1) sock", "a man called Derek will disagree",
+        "your left shoe will know something", "you will wave back at someone who was not waving at you", "a spoon will let you down",
+    ];
+
+    private int _hold;
+
+    public bool Reading { get; private set; }
+    public string Says { get; private set; } = "hold your thumb here to learn your fate";
+
+    public async Task Press()
+    {
+        var hold = ++_hold;
+        (Reading, Says) = (true, "reading your thumb");
+        await Task.Delay(TimeSpan.FromMilliseconds(1500), time);
+        if (hold != _hold || !Reading) return;
+        (Reading, Says) = (false, $"{When[random.Next(When.Length)]}, {What[random.Next(What.Length)]}");
+        changed();
+    }
+
+    public void Release()
+    {
+        if (!Reading) return;
+        _hold++;
+        (Reading, Says) = (false, "the spirits require more thumb");
+    }
+}
+
+/// <summary>One floor at a time. Floor 7 gets no remark.</summary>
+public sealed class Elevator(TimeProvider time, Action changed)
+{
+    private static readonly string[] Arrivals =
+    [
+        "lobby. there is a plant", "all accountants", "it smells of toast", "a horse is waiting. not for you",
+        "the same as floor 4, but sorry", "carpet. only carpet", "", "someone gets in, sighs, gets out", "the roof. it is indoors",
+    ];
+
+    public int Floor { get; private set; } = 1;
+    public bool Moving { get; private set; }
+    public string Says { get; private set; } = "going up? or down. whatever";
+
+    public async Task Go(int floor)
+    {
+        if (Moving) return;
+        if (floor == Floor)
+        {
+            Says = floor == 7 ? "" : "you are already there";
+            return;
+        }
+        (Moving, Says) = (true, "");
+        while (Floor != floor)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(900), time);
+            Floor += Math.Sign(floor - Floor);
+            if (Floor == floor) (Moving, Says) = (false, Arrivals[floor - 1]);
+            changed();
+        }
+    }
+}
+
+/// <summary>Your stamp is accepted, and judged. No answer is right.</summary>
+public sealed class Customs
+{
+    private static readonly string[] Travellers =
+    [
+        "a damp wizard", "three ducks in one coat", "a man declaring nothing, loudly", "your own cousin, allegedly",
+        "a ghost with a visa", "a baker carrying one suspicious loaf", "someone who is mostly hat", "a retired pirate, 4 years old",
+    ];
+    private static readonly string[] Admitted = ["bold", "on your head be it", "my mother would have said no", "lovely. terrible, but lovely"];
+    private static readonly string[] Refused = ["cold", "they had a nice face", "finally, some standards", "you will hear from their hat"];
+
+    private readonly Random _random;
+    private int _stamped;
+
+    public Customs(Random random)
+    {
+        _random = random;
+        Traveller = Travellers[random.Next(Travellers.Length)];
+    }
+
+    public string Traveller { get; private set; }
+    public string Officer { get; private set; } = "papers.";
+
+    public void Stamp(bool admit)
+    {
+        var opinions = admit ? Admitted : Refused;
+        Officer = ++_stamped % 10 == 0 ? "I am going on my break. (he does not)" : opinions[_random.Next(opinions.Length)];
+        var next = Travellers.Where(t => t != Traveller).ToArray();
+        Traveller = next[_random.Next(next.Length)];
+    }
+}
+
+/// <summary>Count sheep. Now and then it is not a sheep: tapping that counts nothing, and it leaves.</summary>
+public sealed class SheepCount(Random random)
+{
+    public sealed record Intruder(string Icon, string Says);
+
+    private static readonly Intruder[] NotSheep = [new("🐐", "that is a goat"), new("🐺", "do not count that"), new("🦙", "nice try"), new("🪑", "chair")];
+
+    public int Count { get; private set; }
+    public Intruder? Other { get; private set; }
+    public string Says { get; private set; } = "count them";
+
+    public void Tap()
+    {
+        if (Other is not null)
+        {
+            (Says, Other) = (Other.Says, null);
+            return;
+        }
+        Count++;
+        Says = "";
+        if (random.Next(12) == 0) Other = NotSheep[random.Next(NotSheep.Length)];
+    }
+}
+
+/// <summary>Stop the clock at 10.00. It shows for 3 seconds, then you're on your own.</summary>
+public sealed class StopAtTen(TimeProvider time, Action changed)
+{
+    private long _from;
+    private int _run;
+
+    public bool Running { get; private set; }
+    public double? Stopped { get; private set; }
+    public string Says { get; private set; } = "stop it at 10.00";
+
+    private double Elapsed => time.GetElapsedTime(_from).TotalSeconds;
+
+    public string Clock =>
+        Running ? Elapsed < 3 ? Seconds(Elapsed) : "?.??"
+        : Seconds(Stopped ?? 0);
+
+    private static string Seconds(double s) => s.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+
+    public async Task Press()
+    {
+        if (Running)
+        {
+            var seconds = Elapsed;
+            var off = Math.Abs(seconds - 10);
+            (Running, Stopped) = (false, seconds);
+            Says = off < 0.005 ? "witchcraft" : off < 0.25 ? "annoyingly good" : off < 1 ? "close" : "were you asleep?";
+            return;
+        }
+        var run = ++_run;
+        (_from, Running, Says) = (time.GetTimestamp(), true, "");
+        // Redraw only while the clock is showing.
+        while (Running && run == _run && Elapsed < 3)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(100), time);
+            changed();
+        }
+    }
+}
+
+/// <summary>Draw a circle in one stroke: scored on how round it is, and on going all the way round.</summary>
+public sealed class CircleTrace
+{
+    private readonly List<(double X, double Y)> _points = [];
+    private bool _drawing;
+
+    public IReadOnlyList<(double X, double Y)> Points => _points;
+    public string Says { get; private set; } = "draw a circle. one go, no lifting";
+
+    public void Down(double x, double y)
+    {
+        _points.Clear();
+        _points.Add((x, y));
+        (_drawing, Says) = (true, "");
+    }
+
+    public void Move(double x, double y)
+    {
+        if (_drawing) _points.Add((x, y));
+    }
+
+    public void Up()
+    {
+        if (!_drawing) return;
+        _drawing = false;
+        Says = Score(_points) is not { } score ? "that is not a circle. that is a gesture"
+            : $"{score}% round. {(score > 90 ? "suspicious" : score > 70 ? "respectable" : score > 40 ? "a potato, but a nice one" : "who hurt you")}";
+    }
+
+    public static int? Score(IReadOnlyList<(double X, double Y)> points)
+    {
+        if (points.Count < 12) return null;
+        var cx = (points.Min(p => p.X) + points.Max(p => p.X)) / 2;
+        var cy = (points.Min(p => p.Y) + points.Max(p => p.Y)) / 2;
+        var radii = points.Select(p => Math.Sqrt((p.X - cx) * (p.X - cx) + (p.Y - cy) * (p.Y - cy))).ToArray();
+        var mean = radii.Average();
+        if (mean < 20) return null;
+        var spread = Math.Sqrt(radii.Average(r => (r - mean) * (r - mean))) / mean;
+        var turned = 0.0;
+        for (var i = 1; i < points.Count; i++)
+        {
+            var d = Math.Atan2(points[i].Y - cy, points[i].X - cx) - Math.Atan2(points[i - 1].Y - cy, points[i - 1].X - cx);
+            if (d > Math.PI) d -= 2 * Math.PI;
+            if (d < -Math.PI) d += 2 * Math.PI;
+            turned += d;
+        }
+        return (int)Math.Round(Math.Max(0, 1 - spread * 5) * Math.Min(1, Math.Abs(turned) / (2 * Math.PI)) * 100);
+    }
+}
+
+/// <summary>25 copies of one letter, one of them tilted. The tilt shrinks as you go.</summary>
+public sealed class OddOneOut
+{
+    private static readonly string[] Glyphs = ["R", "F", "7", "k", "4"];
+    private readonly Random _random;
+
+    public OddOneOut(Random random)
+    {
+        _random = random;
+        Plant();
+    }
+
+    public int Found { get; private set; }
+    public string Glyph { get; private set; } = "";
+    public int Odd { get; private set; }
+    public int Tilt => Math.Max(8, 30 - Found * 2);
+    public string Says { get; private set; } = "one of these is not like the others";
+
+    public void Pick(int cell)
+    {
+        if (cell != Odd)
+        {
+            Says = "that one is perfectly normal. apologise";
+            return;
+        }
+        Found++;
+        Says = "";
+        Plant();
+    }
+
+    private void Plant() => (Glyph, Odd) = (Glyphs[_random.Next(Glyphs.Length)], _random.Next(25));
+}
+
+/// <summary>Is the next number, 1 to 100, higher or lower? It is never the same one again.</summary>
+public sealed class HigherLower
+{
+    private readonly Random _random;
+
+    public HigherLower(Random random)
+    {
+        _random = random;
+        Number = random.Next(1, 101);
+    }
+
+    public int Number { get; private set; }
+    public int Streak { get; private set; }
+    public int Best { get; private set; }
+    public string Says { get; private set; } = "1 to 100. what comes next?";
+
+    public void Guess(bool higher)
+    {
+        // One of the other 99.
+        var next = _random.Next(1, 100);
+        if (next >= Number) next++;
+        var right = next > Number == higher;
+        Number = next;
+        Streak = right ? Streak + 1 : 0;
+        Best = Math.Max(Best, Streak);
+        Says = right ? "yes" : "no";
+    }
+}
+
+/// <summary>Watch, then copy. No sound; the sequence grows by one each round.</summary>
+public sealed class Simon(Random random, TimeProvider time, Action changed)
+{
+    private readonly List<int> _sequence = [];
+    private int _at;
+
+    public IReadOnlyList<int> Sequence => _sequence;
+    public int? Lit { get; private set; }
+    public bool Playing { get; private set; }
+    public bool Listening { get; private set; }
+    public string Says { get; private set; } = "watch, then copy";
+
+    public Task Start()
+    {
+        if (Playing) return Task.CompletedTask;
+        _sequence.Clear();
+        Playing = true;
+        return Round();
+    }
+
+    public Task Press(int pad)
+    {
+        if (!Listening) return Task.CompletedTask;
+        if (pad != _sequence[_at])
+        {
+            (Listening, Playing, Says) = (false, false, $"no. you managed {_sequence.Count - 1}");
+            return Task.CompletedTask;
+        }
+        return ++_at == _sequence.Count ? Round() : Task.CompletedTask;
+    }
+
+    private async Task Round()
+    {
+        (Listening, _at, Says) = (false, 0, "watch");
+        _sequence.Add(random.Next(4));
+        await Wait(600);
+        foreach (var pad in _sequence)
+        {
+            Lit = pad;
+            changed();
+            await Wait(350);
+            Lit = null;
+            changed();
+            await Wait(200);
+        }
+        (Listening, Says) = (true, "your turn");
+        changed();
+    }
+
+    private Task Wait(int ms) => Task.Delay(TimeSpan.FromMilliseconds(ms), time);
+}
+
 /// <summary>All the mini games, and which one is open.</summary>
 public sealed class NightGamesState
 {
@@ -362,9 +741,22 @@ public sealed class NightGamesState
         Trick = new(random, time, () => Changed?.Invoke());
         Hangman = new(random);
         Pace = new(random, time);
+        Rock = new(random);
+        Button = new();
+        Fortune = new(random, time, () => Changed?.Invoke());
+        Elevator = new(time, () => Changed?.Invoke());
+        Customs = new(random);
+        Sheep = new(random);
+        Ten = new(time, () => Changed?.Invoke());
+        Circle = new();
+        Odd = new(random);
+        HigherLower = new(random);
+        Simon = new(random, time, () => Changed?.Invoke());
     }
 
-    /// <summary>Something moved without a tap (the card trick playing out).</summary>
+    public const int Count = 16;
+
+    /// <summary>Something moved without a tap (the card trick playing out, the elevator arriving).</summary>
     public event Action? Changed;
 
     public int Open { get; set; }
@@ -373,4 +765,17 @@ public sealed class NightGamesState
     public CardTrick Trick { get; }
     public Hangman Hangman { get; }
     public TapPace Pace { get; }
+    public PetRock Rock { get; }
+    public TheButton Button { get; }
+    public FortuneTeller Fortune { get; }
+    public Elevator Elevator { get; }
+    public Customs Customs { get; }
+    public SheepCount Sheep { get; }
+    public StopAtTen Ten { get; }
+    public CircleTrace Circle { get; }
+    public OddOneOut Odd { get; }
+    public HigherLower HigherLower { get; }
+    public Simon Simon { get; }
+    /// <summary>The list of games is showing instead of the open one.</summary>
+    public bool Picking { get; set; }
 }
