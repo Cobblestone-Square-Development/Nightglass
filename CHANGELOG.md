@@ -9,6 +9,8 @@ that section into the next version.
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-05
+
 ### Fixed
 
 - **The 3D table shows in rooms again on deployed servers.** The security header blocked the room page from
@@ -236,7 +238,8 @@ that section into the next version.
 - **Releases:** this changelog, versioned releases with GitHub Release notes, CI on every push and pull request,
   and Dependabot updates. The running version shows on the home screen and at `/health`.
 
-[Unreleased]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.0.1...v1.1.0
