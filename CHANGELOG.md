@@ -9,6 +9,8 @@ that section into the next version.
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-05
+
 ### Fixed
 
 - **The role figures are coloured in again on deployed servers.** The security header stopped Chrome and Firefox
@@ -244,7 +246,8 @@ that section into the next version.
 - **Releases:** this changelog, versioned releases with GitHub Release notes, CI on every push and pull request,
   and Dependabot updates. The running version shows on the home screen and at `/health`.
 
-[Unreleased]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.3.2...HEAD
+[1.3.2]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.1.0...v1.2.0
