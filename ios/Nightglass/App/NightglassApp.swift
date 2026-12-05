@@ -144,13 +144,22 @@ struct GameScreen: View {
         .animation(.easeInOut(duration: 0.3), value: open)
     }
 
-    /// The most of the screen the tray may take.
+    /// The most of the screen the tray may take, as a share of its height (0.46 = 46%).
     private var trayShare: CGFloat {
-        if open || cardFirst { return 0.86 }
+        // Slid up, or showing your card: nearly the whole screen.
+        let expanded: CGFloat = 0.86
+        // The usual closed tray, leaving the table in view.
+        let closed: CGFloat = 0.46
+        // The mini games don't fit in that without scrolling on a small phone (375×667).
+        let withGames: CGFloat = 0.64
+        // More again for a night result above the games, or the host's Skip button below them.
+        let withGamesAndMore: CGFloat = 0.76
+
+        if open || cardFirst { return expanded }
         switch gamesRoom {
-        case .none: return 0.46
-        case .games: return 0.64
-        case .tall: return 0.76
+        case .none: return closed
+        case .games: return withGames
+        case .tall: return withGamesAndMore
         }
     }
 
