@@ -922,3 +922,101 @@ body.table-ready .table-loading { opacity: 0; pointer-events: none; }
   .menu-item + .menu-item { border-radius: 12px; }
   .menu-scrim { background: rgba(4, 5, 10, 0.35); }
 }
+
+/* Night mini games: something to tap at when it isn't your turn. Quiet on purpose. The tray grows to fit them. */
+.table-tray:has(.night-games) { max-height: 64dvh; }
+.table-tray.open:has(.night-games) { max-height: 86dvh; }
+/* With a night result above them, the games draw in a little and the tray grows, so nothing has to scroll. */
+.table-tray:has(.reveal-line):has(.night-games) { max-height: 76dvh; }
+.screen:has(.reveal-line) :is(.night-games, .ng-box) { gap: 8px; }
+.screen:has(.reveal-line) :is(.ng-ring, .ng-box) { width: min(270px, 100%, 36dvh); min-height: min(270px, 36dvh); }
+.night-games { display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--text-dim); text-align: center; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.night-games button { font-family: var(--sans); color: var(--text); background: transparent; border: 1px solid var(--line-strong); cursor: pointer; }
+.ng-ring, .ng-box { width: min(300px, 100%, 40dvh); min-width: 240px; min-height: min(300px, 40dvh); }
+.ng-ring { position: relative; aspect-ratio: 1; }
+.ng-box { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.ng-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; pointer-events: none; }
+.ng-spot { position: absolute; width: 15%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center; padding: 0; font-size: 1.1rem; border: 1px solid var(--line-strong); }
+.ng-spot.theirs { color: var(--text-faint); border-color: var(--line); }
+.night-games .ng-spot.picked, .ng-spot.picked { border-color: var(--village); color: var(--village); background: var(--village-soft); }
+/* A pale disc behind each hand, or the darker ones (rock, lizard) vanish into the night. */
+.night-games .ng-spot.ng-hand, .ng-spot.ng-hand { font-size: 1.4rem; background: rgba(232, 230, 223, 0.2); }
+.ng-spot.ng-hand.theirs { background: rgba(232, 230, 223, 0.12); }
+.night-games .ng-spot.ng-hand.picked, .ng-spot.ng-hand.picked { background: rgba(232, 168, 79, 0.4); }
+.ng-tabs { display: flex; gap: 10px; }
+.night-games .ng-tabs button, .night-games .ng-pill { border-radius: 999px; padding: 8px 16px; color: var(--text-faint); }
+.night-games .ng-pill { color: var(--text); padding: 8px 28px; }
+.night-games .ng-tabs button[aria-pressed="true"] { color: var(--text); border-color: var(--text-dim); }
+.ng-word { font: 600 1.8rem ui-monospace, Menlo, monospace; letter-spacing: 0.3em; padding-left: 0.3em; color: var(--text); }
+.ng-keys { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; width: 100%; }
+.night-games .ng-keys button { border-radius: 8px; padding: 6px 0; }
+.night-games .ng-keys button:disabled { opacity: 0.25; cursor: default; }
+.night-games .ng-pad { width: 110px; height: 110px; border-radius: 50%; font-size: 1.8rem; }
+.ng-say { min-height: 2.8em; max-width: 260px; }
+/* Five slots, three over two; gathering moves them all to the middle. */
+.ng-cards { position: relative; width: 200px; height: 172px; flex: none; }
+.night-games .ng-card { position: absolute; width: 56px; height: 80px; padding: 0; border: 0; border-radius: 8px; background: #cfccc2; color: #15182a; font: 600 1.25rem var(--serif); transition: left .35s, top .35s; }
+.ng-card:nth-child(1) { left: 4px; top: 0; }
+.ng-card:nth-child(2) { left: 72px; top: 0; }
+.ng-card:nth-child(3) { left: 140px; top: 0; }
+.ng-card:nth-child(4) { left: 38px; top: 90px; }
+.ng-card:nth-child(5) { left: 106px; top: 90px; }
+.night-games .ng-card.red { color: #a8283a; }
+.night-games .ng-card.down { background: repeating-linear-gradient(45deg, #1c2140 0 6px, #252b52 6px 12px); border: 1px solid #4a5080; }
+.ng-cards.gathered .ng-card { left: 72px; top: 45px; }
+.ng-cards.shuffling .ng-card { animation: ng-riffle .6s ease-in-out 4; }
+.ng-cards.shuffling .ng-card:nth-child(odd) { --side: -1; }
+.ng-cards.shuffling .ng-card:nth-child(even) { --side: 1; animation-delay: .08s; }
+.ng-cards.shuffling .ng-card:nth-child(3n) { animation-delay: .14s; }
+@keyframes ng-riffle {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  45% { translate: calc(var(--side) * 44px) -6px; rotate: calc(var(--side) * 7deg); }
+  70% { translate: calc(var(--side) * 14px) -20px; rotate: calc(var(--side) * 2deg); }
+}
+.ng-card.burning { animation: ng-burn 1.8s ease-in forwards; }
+@keyframes ng-burn {
+  25% { filter: sepia(1) saturate(2) hue-rotate(-20deg) brightness(.45); box-shadow: 0 0 5px rgba(232, 121, 47, .35); }
+  70% { clip-path: inset(0 0 55% 0); filter: sepia(1) saturate(2) brightness(.25); }
+  100% { clip-path: inset(0 0 100% 0); filter: brightness(0); opacity: 0; }
+}
+.ng-card.thrown { animation: ng-thrown .5s var(--ease) backwards; }
+.ng-card.thrown:nth-child(2) { animation-delay: .12s; }
+.ng-card.thrown:nth-child(3) { animation-delay: .24s; }
+.ng-card.thrown:nth-child(4) { animation-delay: .36s; }
+.ng-cards .ng-card.thrown:nth-child(4):last-child { left: 72px; top: 90px; }
+@keyframes ng-thrown { from { transform: translateY(60px) scale(.5) rotate(-20deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ng-cards.shuffling .ng-card, .ng-card.thrown { animation: none; } }
+.night-games .ng-tabs .ng-which { min-width: 6rem; }
+.ng-menu { display: grid; grid-template-columns: repeat(4, 52px); gap: 8px; }
+.night-games .ng-menu button { height: 44px; padding: 0; border-radius: 8px; color: var(--text-faint); }
+.night-games .ng-menu button[aria-pressed="true"] { color: var(--text); border-color: var(--text-dim); }
+.ng-big { font: 600 2.4rem var(--serif); color: var(--text); font-variant-numeric: tabular-nums; }
+.ng-row { display: flex; gap: 10px; }
+.night-games .ng-rock { width: 150px; height: 108px; padding: 0; border: 0; border-radius: 48% 52% 42% 45% / 62% 66% 36% 38%; background: radial-gradient(circle at 35% 30%, #6a6b72, #34353d 75%); color: #0b0e1a; font-size: 1.4rem; letter-spacing: 1.4em; text-indent: 1.4em; }
+.ng-rock.patted { animation: ng-pat .25s ease-out; }
+.ng-rock.hop { animation: ng-hop .6s ease-out; }
+.ng-rock.wiggle { animation: ng-wiggle .5s ease-in-out 2; }
+.ng-rock.roll { animation: ng-roll 1.4s ease-in-out; }
+@keyframes ng-pat { 50% { scale: 1.03 .95; } }
+@keyframes ng-hop { 40% { translate: 0 -34px; } }
+@keyframes ng-wiggle { 25% { rotate: -7deg; } 75% { rotate: 7deg; } }
+@keyframes ng-roll { to { rotate: 360deg; } }
+.night-games .ng-red { width: 110px; height: 110px; border-radius: 50%; background: #4a1a22; border-color: #6a2a34; }
+.night-games .ng-thumb { width: 100px; height: 126px; border-radius: 50%; color: var(--text-faint); touch-action: none; -webkit-touch-callout: none; }
+.night-games .ng-thumb.reading { border-color: var(--text-dim); background: rgba(220, 226, 255, .07); }
+.ng-floors { display: grid; grid-template-columns: repeat(3, 52px); gap: 6px; }
+.night-games .ng-floors button { border-radius: 8px; padding: 5px 0; }
+.ng-traveller { color: var(--text); max-width: 260px; min-height: 2.8em; }
+.night-games .ng-beast { border: 0; font-size: 4.5rem; line-height: 1.2; filter: brightness(.6); }
+.night-games .ng-paper { width: 180px; height: 180px; flex: none; border: 1px dashed var(--line-strong); border-radius: 12px; touch-action: none; cursor: crosshair; }
+.ng-paper polyline { fill: none; stroke: var(--text-dim); stroke-width: 2; pointer-events: none; }
+.ng-grid { display: grid; grid-template-columns: repeat(5, 34px); gap: 4px; }
+.night-games .ng-grid button { height: 32px; padding: 0; border-radius: 6px; }
+.ng-grid span { display: inline-block; }
+.ng-pads { display: grid; grid-template-columns: repeat(2, 76px); gap: 8px; }
+.night-games .ng-pads button { height: 70px; border-radius: 14px; background: hsl(0 30% 14%); }
+.night-games .ng-pads button:nth-child(2) { background: hsl(130 30% 14%); }
+.night-games .ng-pads button:nth-child(3) { background: hsl(45 30% 14%); }
+.night-games .ng-pads button:nth-child(4) { background: hsl(220 30% 14%); }
+.night-games .ng-pads button.lit { filter: brightness(2.6); }
+@media (prefers-reduced-motion: reduce) { .ng-rock { animation: none !important; } }

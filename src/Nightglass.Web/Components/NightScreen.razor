@@ -21,7 +21,7 @@
     }
     else
     {
-        @* Not your turn: the bar stays empty (the line over the table says so), except for what you just saw. *@
+        @* Not your turn: what you just saw, then the mini games, so a tapping phone gives nothing away. *@
         @if (prompt.IsDecoy)
         {
             @if (fresh.Count > 0 || _blindTapped)
@@ -38,6 +38,7 @@
                     }
                 </div>
             }
+            <NightGames />
         }
         else
         {

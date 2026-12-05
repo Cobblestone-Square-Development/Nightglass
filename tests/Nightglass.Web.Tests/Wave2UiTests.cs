@@ -96,7 +96,7 @@ public class Wave2UiTests
         t.Start();
         t.SkipTo(Matchmaker);
         var cut = t.Render();
-        Assert.Equal("Not your turn", cut.HudTitle());
+        Assert.Equal("Stare at your phone it's night time", cut.HudTitle());
         Assert.Empty(cut.Choices());
     }
 
