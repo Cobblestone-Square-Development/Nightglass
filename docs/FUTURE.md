@@ -7,8 +7,9 @@ Ideas that came up during design and are deliberately out of v1. See
 - **Configurable center card count** (fixed at 3 in v1).
 - **Dropped wave 2 ideas**, if they come back: Guardian (ward a card from looks and moves), Hermit (wins
   alive with no votes; needs a harder condition).
-- **Wave 3 roles**: Mimic, and seating-dependent roles (neighbour swaps,
-  neighbour-based teams).
+- **More wave 3 roles**: seating-dependent roles beyond the Weathervane
+  (neighbour swaps, neighbour-based teams). See DESIGN.md §3.
+- **Weathervane art**: its card picture and 3D figure (it shows its icon until then).
 - **Themes**: alternate settings beyond the classic village (role names,
   flavour text, palette).
 - **Custom / house-rule roles** via config or an in-app editor.

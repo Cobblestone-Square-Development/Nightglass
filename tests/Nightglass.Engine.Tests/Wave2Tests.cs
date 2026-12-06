@@ -11,7 +11,7 @@ public class Wave2Tests
     {
         Assert.Equal(
             [Mimic, Werewolf, WolfShaman, Henchman, ApprenticeJester, Sibling, Matchmaker, Seer, Gravedigger, Pickpocket,
-             Meddler, Sleepwalker, NightWatch],
+             Meddler, Weathervane, Sleepwalker, NightWatch],
             Roles.NightPlan(Enum.GetValues<RoleId>()));
         Assert.Equal(Werewolf, Roles.StepOf(Spy));
         Assert.Null(Roles.StepOf(Protector));

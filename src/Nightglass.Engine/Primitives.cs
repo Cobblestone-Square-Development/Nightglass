@@ -23,6 +23,28 @@ public sealed record CardBond(int CardA, int CardB)
     public int Other(int cardId) => cardId == CardA ? CardB : CardA;
 }
 
+/// <summary>The seating ring: seats in order, clockwise around the table, as the host arranged them in the lobby.</summary>
+public static class Seating
+{
+    /// <summary>
+    /// Where each card goes when the Weathervane turns the wind: every player's card but <paramref name="still"/>'s
+    /// moves one seat around the ring of the others (skipping <paramref name="still"/>). Pairs are (from, to) seats.
+    /// </summary>
+    public static IReadOnlyList<(int From, int To)> WindMoves(int players, int still, bool clockwise)
+    {
+        var ring = Enumerable.Range(0, players).Where(s => s != still).ToArray();
+        var step = clockwise ? 1 : ring.Length - 1;
+        return ring.Select((from, i) => (from, ring[(i + step) % ring.Length])).ToArray();
+    }
+
+    /// <summary>Move cards along <paramref name="moves"/>: each "from" seat's item lands on its "to" seat.</summary>
+    public static void Apply<T>(T[] seats, IReadOnlyList<(int From, int To)> moves)
+    {
+        var before = seats.ToArray();
+        foreach (var (from, to) in moves) seats[to] = before[from];
+    }
+}
+
 public enum VoteKind { Abstain, NoOne, Player }
 
 public readonly record struct VoteChoice(VoteKind Kind, int Seat = -1)

@@ -34,6 +34,7 @@ public sealed record Visibility(VisibilityKind Kind, IReadOnlyList<int> Seats)
 [JsonDerivedType(typeof(PlayersBound), "playersBound")]
 [JsonDerivedType(typeof(CardViewed), "cardViewed")]
 [JsonDerivedType(typeof(CardsSwapped), "cardsSwapped")]
+[JsonDerivedType(typeof(WindTurned), "windTurned")]
 [JsonDerivedType(typeof(Sleepwalked), "sleepwalked")]
 [JsonDerivedType(typeof(PickpocketKept), "pickpocketKept")]
 [JsonDerivedType(typeof(ActionSkipped), "actionSkipped")]
@@ -86,6 +87,9 @@ public sealed record PlayersBound(int Seat, RoleId ActingAs, int A, int B) : Gam
 public sealed record CardViewed(int Seat, RoleId ActingAs, SlotRef Slot, RoleId Seen) : GameEvent;
 
 public sealed record CardsSwapped(int Seat, RoleId ActingAs, SlotRef A, SlotRef B) : GameEvent;
+
+/// <summary>The Weathervane turned the wind: every player's card but theirs moved one seat that way.</summary>
+public sealed record WindTurned(int Seat, RoleId ActingAs, bool Clockwise) : GameEvent;
 
 /// <summary>What the Sleepwalker learns: that they moved, not where to.</summary>
 public sealed record Sleepwalked(int Seat, RoleId ActingAs) : GameEvent;

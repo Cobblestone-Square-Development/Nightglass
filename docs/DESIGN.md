@@ -153,9 +153,16 @@ action) and **Hermit** (wins if alive with no votes; too easy at larger tables).
 
 ### Wave 3 — complex and seating-dependent
 
-| Role | Ability | Why it waits |
-|---|---|---|
-| **Seating roles** (e.g. "swap with a neighbour", "your team is your left neighbour's final team") | — | Needs the seating ring, which the lobby will already collect (see §5). |
+Roles that use the seating ring (see §5). Seats run clockwise in the order the host set in the lobby, as the table
+screen draws them. Wake order with wave 3: … Pickpocket → Meddler → **Weathervane** → Sleepwalker → Night Watch.
+
+| Role | Team | Ability | Engine feature it adds |
+|---|---|---|---|
+| **Weathervane** (built) | Village | Wakes after the Meddler. May turn the wind clockwise or counter-clockwise: every other player's card moves one seat that way around the ring of the others, skipping the Weathervane, whose own card stays put. Nobody looks. Only the Weathervane learns the direction. Bonds ride with the cards; the Sleepwalker and Night Watch still come after. | Moves every card at once; first use of the seating ring |
+| **More seating roles** (e.g. "your team is your left neighbour's final team") | — | — | Still to come. |
+
+Balance: at small tables the wind moves nearly every card, so the Weathervane isn't in any preset yet; hosts add it
+with Custom. Its picture and 3D figure are still to come: until then it shows its icon.
 
 ### Setup help
 
@@ -203,8 +210,9 @@ action) and **Hermit** (wins if alive with no votes; too easy at larger tables).
   actions.
 - **Actor prompts** show results inline after acting ("Card 2 is the Seer").
 - **Seating ring**: the host arranges players in a circle in the lobby
-  (drag-and-drop on the host's phone or on the table screen). In wave 1 it's
-  only used for the table-screen layout; it's there for wave 3 roles.
+  (drag-and-drop on the host's phone or on the table screen). It sets the
+  table-screen layout and the direction the Weathervane's wind moves cards.
+  Seat order is clockwise.
 - **Disconnects during the night**: the step waits. After the minimum time the
   host can force the step ("No action taken" goes in the log).
 
@@ -373,4 +381,4 @@ Dockerfile
 6. ✅ **Polish** _(built: Docker image (multi-stage, non-root, ~80 MB RAM at runtime) + `docker-compose.yml` with a Cloudflare Tunnel to your own domain; `docs/DEPLOY.md` and a README. Verified by building the image and playing full games, the review and TV pairing against the container. Fixed a production-only bug: the published `index.html` kept its unfilled build placeholders, so the page never started; it now loads the plain `blazor.webassembly.js`. Security headers incl. a CSP (Blazor needs `'wasm-unsafe-eval'`). Optional `Site:PublicUrl` for the join QR. Small-phone (iPhone SE) pass: result tabs no longer wrap; on phones with 7+ players the replay shows role icons with a key instead of cramped names. Setup presets and validation were already in place from milestone 1.)_
 7. ✅ **Wave 2 roles** _(built: Spy, Wolf Shaman, Apprentice Jester, Matchmaker, Protector, with rules
    panels, icons, 3D models, replay captions, and the dawn reveal showing bond deaths and Protector saves)_.
-8. **Wave 3**.
+8. **Wave 3** _(started: the Weathervane)_.

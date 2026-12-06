@@ -36,6 +36,7 @@ public class MimicMatrixTests
             PromptKind.ChoosePlayers => new ChoosePlayers(seat, others.Skip(1).Take(p.Count).ToArray()),
             PromptKind.ChooseCenter => new ChooseCenter(seat, Enumerable.Range(0, p.Count).ToArray()),
             PromptKind.PickpocketDecide => new PickpocketDecide(seat, true),
+            PromptKind.ChooseDirection => new TurnWind(seat, true),
             _ => new Acknowledge(seat),
         };
     }

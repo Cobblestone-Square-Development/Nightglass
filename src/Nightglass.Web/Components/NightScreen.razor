@@ -81,6 +81,18 @@
                         <button class="choice" @onclick="() => Send(HubMethods.PickpocketDecide, false)">Keep mine</button>
                     </div>
                     break;
+
+                case PromptKind.ChooseDirection:
+                    @* Clockwise as the table screen draws the seats: the next seat in the order the host set. *@
+                    <div class="choices">
+                        <button class="choice" disabled="@_busy" @onclick="() => Send(HubMethods.TurnWind, true)">↻ Clockwise</button>
+                        <button class="choice" disabled="@_busy" @onclick="() => Send(HubMethods.TurnWind, false)">↺ Counter-clockwise</button>
+                    </div>
+                    @if (prompt.CanPass)
+                    {
+                        <button class="btn btn-ghost btn-small" @onclick="() => Send(HubMethods.Pass)">Skip my action</button>
+                    }
+                    break;
             }
 
             @if (prompt.Kind is PromptKind.ChoosePlayers or PromptKind.ChooseCenter)

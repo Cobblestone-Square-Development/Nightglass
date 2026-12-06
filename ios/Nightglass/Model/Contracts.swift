@@ -11,7 +11,7 @@ enum RoleId: String, Codable, CaseIterable, Hashable {
     case gravedigger = "Gravedigger", pickpocket = "Pickpocket", meddler = "Meddler", sleepwalker = "Sleepwalker"
     case nightWatch = "NightWatch", hunter = "Hunter", jester = "Jester", villager = "Villager"
     case spy = "Spy", wolfShaman = "WolfShaman", apprenticeJester = "ApprenticeJester", matchmaker = "Matchmaker"
-    case protector = "Protector"
+    case protector = "Protector", weathervane = "Weathervane"
     case unknown
 
     init(from decoder: Decoder) throws {
@@ -36,7 +36,7 @@ enum RoomPhase: String, Codable {
 
 enum PromptKind: String, Codable {
     case wait = "Wait", choosePlayers = "ChoosePlayers", chooseCenter = "ChooseCenter"
-    case pickpocketDecide = "PickpocketDecide", acknowledge = "Acknowledge", unknown
+    case pickpocketDecide = "PickpocketDecide", acknowledge = "Acknowledge", chooseDirection = "ChooseDirection", unknown
     init(from decoder: Decoder) throws {
         self = PromptKind(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
     }
@@ -276,6 +276,7 @@ enum GameEvent: Decodable {
     case playersBound(a: Int, b: Int)
     case cardViewed(slot: SlotRef, seen: RoleId)
     case cardsSwapped(a: SlotRef, b: SlotRef)
+    case windTurned(clockwise: Bool)
     case sleepwalked
     case pickpocketKept
     case actionSkipped(forced: Bool)
@@ -283,7 +284,7 @@ enum GameEvent: Decodable {
 
     private enum K: String, CodingKey {
         case type, seat, role, target, copied, otherWolves, wolves, otherSiblings, slot, seen, a, b, forced
-        case spies, jesters
+        case spies, jesters, clockwise
     }
 
     init(from decoder: Decoder) throws {
@@ -301,6 +302,7 @@ enum GameEvent: Decodable {
         case "playersBound": self = .playersBound(a: try c.decode(Int.self, forKey: .a), b: try c.decode(Int.self, forKey: .b))
         case "cardViewed": self = .cardViewed(slot: try c.decode(SlotRef.self, forKey: .slot), seen: try c.decode(RoleId.self, forKey: .seen))
         case "cardsSwapped": self = .cardsSwapped(a: try c.decode(SlotRef.self, forKey: .a), b: try c.decode(SlotRef.self, forKey: .b))
+        case "windTurned": self = .windTurned(clockwise: try c.decode(Bool.self, forKey: .clockwise))
         case "sleepwalked": self = .sleepwalked
         case "pickpocketKept": self = .pickpocketKept
         case "actionSkipped": self = .actionSkipped(forced: try c.decodeIfPresent(Bool.self, forKey: .forced) ?? false)

@@ -85,6 +85,17 @@ struct NightView: View {
                 ChoiceButton(title: "Take it", selected: false) { Task { await act("PickpocketDecide", AnyEncodable(true)) } }
                 ChoiceButton(title: "Keep mine", selected: false) { Task { await act("PickpocketDecide", AnyEncodable(false)) } }
             }
+        case .chooseDirection:
+            // Clockwise as the table screen draws the seats: the next seat in the order the host set.
+            HStack(spacing: 10) {
+                ChoiceButton(title: "↻ Clockwise", selected: false) { Task { await act("TurnWind", AnyEncodable(true)) } }
+                ChoiceButton(title: "↺ Counter-clockwise", selected: false) { Task { await act("TurnWind", AnyEncodable(false)) } }
+            }
+            .disabled(busy)
+            if p.canPass {
+                Button("Skip my action") { Task { await act("Pass") } }
+                    .font(.footnote.weight(.semibold)).tint(Color.textDim).frame(maxWidth: .infinity)
+            }
         default:
             EmptyView()
         }

@@ -31,7 +31,7 @@ public class MimicUiTests
     private static void ActThroughUi(IRenderedComponent<RoomPage> cut)
     {
         if (cut.HasButton("Take it")) { cut.Press("Keep mine"); return; }
-        foreach (var label in new[] { "Got it", "Sleepwalk" })
+        foreach (var label in new[] { "Got it", "Sleepwalk", "↻ Clockwise" })
             if (cut.HasButton(label)) { cut.Press(label); return; }
         var confirm = cut.Button("Confirm");
         foreach (var choice in cut.FindAll(".panel .choice").Select(c => c.TextContent.Trim()).ToList())
@@ -91,6 +91,9 @@ public class MimicUiTests
                     break;
                 case Meddler:
                     t.Act(1, s => new ChoosePlayers(s, [3, 4]));
+                    break;
+                case Weathervane:
+                    t.Act(1, s => new TurnWind(s, true));
                     break;
                 default:
                     t.Act(1, s => new Acknowledge(s));

@@ -1,7 +1,17 @@
 @* A role's character, as drawn for its card (wwwroot/cards). Decorative: the card names the role beside it. *@
 @* The box takes the space the card's words leave; the picture fits inside it. Sizing the picture straight off the grid
    row let Safari make it as tall as the image itself, so it spilled over the words. *@
-<div class="role-art-box"><img class="role-art @Class" src="@CardArt.Path(Role, Seat)" alt="" draggable="false" decoding="async" /></div>
+@* A role whose picture isn't drawn yet shows its icon in the same box. *@
+<div class="role-art-box">
+    @if (CardArt.Has(Role))
+    {
+        <img class="role-art @Class" src="@CardArt.Path(Role, Seat)" alt="" draggable="false" decoding="async" />
+    }
+    else
+    {
+        <RoleIcon Role="Role" Class="@($"role-art role-art-icon {Class}")" />
+    }
+</div>
 
 @code {
     [Parameter, EditorRequired] public RoleId Role { get; set; }

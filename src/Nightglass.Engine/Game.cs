@@ -153,6 +153,7 @@ public sealed class Game
                     PickpocketSeen: CardAt(SlotRef.Player(step.PickpocketTargets[seat])).Effective),
             RoleId.Pickpocket => new Prompt(PromptKind.ChoosePlayers, false, role, role, Count: 1, CanPass: true),
             RoleId.Meddler => new Prompt(PromptKind.ChoosePlayers, false, role, role, Count: 2, CanPass: true),
+            RoleId.Weathervane => new Prompt(PromptKind.ChooseDirection, false, role, role, CanPass: true),
             RoleId.NightWatch =>
                 new Prompt(PromptKind.ChoosePlayers, false, role, role, Count: 1, AllowSelf: true, CanPass: true),
             _ => throw new InvalidOperationException($"{role} has no night step."),
@@ -164,6 +165,7 @@ public sealed class Game
         RoleId.Werewolf => new Prompt(PromptKind.ChooseCenter, true, stepRole, Count: 1),
         RoleId.Gravedigger => new Prompt(PromptKind.ChooseCenter, true, stepRole, Count: 2),
         RoleId.Meddler => new Prompt(PromptKind.ChoosePlayers, true, stepRole, Count: 2),
+        RoleId.Weathervane => new Prompt(PromptKind.ChooseDirection, true, stepRole),
         RoleId.NightWatch => new Prompt(PromptKind.ChoosePlayers, true, stepRole, Count: 1, AllowSelf: true),
         RoleId.Matchmaker => new Prompt(PromptKind.ChoosePlayers, true, stepRole, Count: 2, AllowSelf: true),
         RoleId.Henchman or RoleId.Sibling or RoleId.Sleepwalker or RoleId.WolfShaman or RoleId.ApprenticeJester =>
@@ -274,6 +276,12 @@ public sealed class Game
                 Swap(SlotRef.Player(a), SlotRef.Player(b));
                 Emit(new CardsSwapped(seat, role, SlotRef.Player(a), SlotRef.Player(b)) { Visibility = Visibility.To(seat) });
                 return Done(step, seat);
+            case (RoleId.Weathervane, TurnWind t):
+            {
+                Seating.Apply(_playerCards, Seating.WindMoves(PlayerCount, seat, t.Clockwise));
+                Emit(new WindTurned(seat, role, t.Clockwise) { Visibility = Visibility.To(seat) });
+                return Done(step, seat);
+            }
             case (RoleId.Sleepwalker, Acknowledge):
             {
                 var choices = Enumerable.Range(0, PlayerCount).Where(s => s != seat).ToArray();

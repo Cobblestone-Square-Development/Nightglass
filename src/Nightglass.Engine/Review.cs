@@ -37,6 +37,9 @@ public static class Review
                 case PlayersBound p:
                     bonds.Add(new CardBond(playerSlots[p.A].Id, playerSlots[p.B].Id));
                     break;
+                case WindTurned w:
+                    Seating.Apply(playerSlots, Seating.WindMoves(playerSlots.Length, w.Seat, w.Clockwise));
+                    break;
                 case CardsSwapped s:
                     ref var a = ref Cell(s.A);
                     ref var b = ref Cell(s.B);

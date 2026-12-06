@@ -45,6 +45,7 @@ public class RoomTests
             PromptKind.ChoosePlayers => new ChoosePlayers(seat, seats.Take(p.Count).ToArray()),
             PromptKind.ChooseCenter => new ChooseCenter(seat, Enumerable.Range(0, p.Count).ToArray()),
             PromptKind.PickpocketDecide => new PickpocketDecide(seat, false),
+            PromptKind.ChooseDirection => new TurnWind(seat, true),
             _ => new Acknowledge(seat),
         }));
     }

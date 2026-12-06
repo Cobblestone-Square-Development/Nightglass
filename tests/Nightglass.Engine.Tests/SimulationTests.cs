@@ -10,7 +10,7 @@ public class SimulationTests
     [
         Mimic, Werewolf, Werewolf, Henchman, Sibling, Sibling, Seer, Gravedigger, Pickpocket, Meddler,
         Sleepwalker, NightWatch, Hunter, Jester, Villager, Villager, Villager,
-        Spy, WolfShaman, ApprenticeJester, Matchmaker, Protector,
+        Spy, WolfShaman, ApprenticeJester, Matchmaker, Protector, Weathervane,
     ];
 
     /// <summary>A random valid setup: random player count, random subset of the role pool.</summary>

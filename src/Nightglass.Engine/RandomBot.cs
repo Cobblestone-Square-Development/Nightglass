@@ -17,6 +17,7 @@ public static class RandomBot
                 Enumerable.Range(0, SetupRules.CenterCards).ToList(), prompt.Count, rng)),
             PromptKind.PickpocketDecide => new PickpocketDecide(seat, rng.Next(2) == 0),
             PromptKind.Acknowledge => new Acknowledge(seat),
+            PromptKind.ChooseDirection => new TurnWind(seat, rng.Next(2) == 0),
             _ => null,
         };
     }

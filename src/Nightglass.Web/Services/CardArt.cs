@@ -14,7 +14,10 @@ public static class CardArt
         return $"cards/{role.ToString().ToLowerInvariant()}{(look == 0 ? "" : $"-{look + 1}")}.webp";
     }
 
-    /// <summary>Every picture for a role, one per look.</summary>
+    /// <summary>Whether the role has a card picture yet (see <see cref="RoleModels.AwaitingArt"/>).</summary>
+    public static bool Has(RoleId role) => !RoleModels.AwaitingArt.Contains(role);
+
+    /// <summary>Every picture for a role, one per look (none while its art is still to come).</summary>
     public static IEnumerable<string> Paths(RoleId role) =>
-        Enumerable.Range(0, RoleModels.LookCount(role)).Select(k => Path(role, k));
+        Has(role) ? Enumerable.Range(0, RoleModels.LookCount(role)).Select(k => Path(role, k)) : [];
 }

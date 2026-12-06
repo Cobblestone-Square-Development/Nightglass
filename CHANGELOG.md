@@ -9,6 +9,14 @@ that section into the next version.
 
 ## [Unreleased]
 
+### Added
+
+- **The Weathervane (Village)**, the first role that uses the seating order. It wakes after the Meddler and may turn
+  the wind clockwise or counter-clockwise: every other player's card moves one seat that way around the table,
+  skipping the Weathervane. Nobody sees the cards move. The replay, What happened and Who knew what all follow
+  the wind, and the iOS app has the two direction buttons. It isn't in any preset yet (add it with Custom), and it
+  shows its icon until its picture and 3D figure are made.
+
 ## [1.3.2] - 2026-12-05
 
 ### Fixed

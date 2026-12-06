@@ -134,6 +134,10 @@ public static class Replay
             case CardsSwapped c:
                 return new($"{Who(c.Seat, c.ActingAs)} swapped {Card(c.A, c.Seat)} and {Card(c.B, c.Seat)}.", none, Set(c.A, c.B), c.Seat);
 
+            case WindTurned w:
+                return new($"{Who(w.Seat, w.ActingAs)} turned the wind {Text.Direction(w.Clockwise)}: every other player's card moved one seat.",
+                    none, Set(Enumerable.Range(0, starting.Count).Where(s => s != w.Seat).Select(SlotRef.Player).ToArray()), w.Seat);
+
             case PickpocketKept p:
                 return new($"{Who(p.Seat, p.ActingAs)} kept their own card.", none, none, p.Seat);
 

@@ -8,6 +8,8 @@ public enum PromptKind
     ChooseCenter,
     PickpocketDecide,
     Acknowledge,
+    /// <summary>Turn the wind clockwise or counter-clockwise (the Weathervane).</summary>
+    ChooseDirection,
 }
 
 /// <summary>
