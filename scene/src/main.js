@@ -1,5 +1,8 @@
 // Entry for /scene/table.html: the 3D table for a room. Watches the room as a table screen (public
-// information only) and draws it. Query: ?room=CODE[&you=SEAT][&embed=1][&server=URL] or ?demo=1 for a scripted game.
+// information only) and draws it. Query: ?room=CODE[&you=SEAT][&embed=1][&server=URL][&mode=tv][&shadows=on|off] or
+// ?demo=1 for a scripted game.
+// mode=tv: drawn for a TV, whose graphics are usually far weaker than its screen is big: no shadows. shadows=on|off
+// overrides that either way.
 // server=URL: the page was loaded from somewhere else (the iOS app's bundle), so connect to that game server.
 import { HubConnectionBuilder, HttpTransportType, LogLevel } from '@microsoft/signalr';
 import { mountTable } from './table.js';
@@ -12,6 +15,8 @@ const embed = q.get('embed') === '1';
 const demo = q.get('demo') === '1' || !room;
 const youParam = q.get('you');
 const server = (q.get('server') || '').replace(/\/+$/, '');
+const tv = q.get('mode') === 'tv';
+const shadows = q.has('shadows') ? q.get('shadows') !== 'off' : !tv;
 document.body.classList.toggle('embed', embed);
 
 const $ = (id) => document.getElementById(id);
@@ -151,7 +156,7 @@ function flatTable() {
 function mount() {
   if (!hasWebGL2()) return flatTable();
   try {
-    return mountTable($('stage'), { overlay: $('labels'), hud, onReady: ready, you: youParam != null ? Number(youParam) : null,
+    return mountTable($('stage'), { overlay: $('labels'), hud, onReady: ready, shadows, you: youParam != null ? Number(youParam) : null,
       zoom: embed ? 0.75 : 1,
       insetTop: Number(q.get('top')) || 0, insetBottom: Number(q.get('bottom')) || 0, insetRight: Number(q.get('right')) || 0 });
   } catch (e) {
