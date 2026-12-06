@@ -24,6 +24,8 @@ public class NightGamesTests
         t.Start();
         var cut = t.Render();
 
+        cut.Find(".ng-which").Click();
+        cut.FindAll(".ng-menu .ng-name")[0].Click();
         cut.FindAll("button.ng-spot")[3].Click();
         Assert.Contains("turn:", cut.Find(".ng-mid").TextContent);
         for (var game = 1; game < NightGamesState.Count; game++)
@@ -32,10 +34,63 @@ public class NightGamesTests
             Assert.NotNull(cut.Find(".ng-ring, .ng-box"));
         }
         cut.Find(".ng-which").Click();
-        Assert.Equal(NightGamesState.Count, cut.FindAll(".ng-menu button").Count);
-        cut.FindAll(".ng-menu button")[4].Click();
+        Assert.Equal(NightGamesState.Count, cut.FindAll(".ng-menu .ng-name").Count);
+        cut.FindAll(".ng-menu .ng-name")[4].Click();
         cut.Find(".ng-pad").Click();
         Assert.Empty(t.Client.Calls);
+    }
+
+    [Fact]
+    public void Random_and_the_arrows_stay_inside_the_ticked_games()
+    {
+        var games = new NightGamesState(new Loaded());
+        Assert.Equal(1, games.Random());   // nothing ticked: any game but this one
+        games.Toggle(2);
+        games.Toggle(9);
+        Assert.Equal(new[] { 2, 9 }, games.Pool.Order());
+        Assert.Equal(2, games.Step(1));
+        games.Open = 2;
+        Assert.Equal(9, games.Step(1));
+        Assert.Equal(9, games.Step(-1));
+        Assert.Equal(9, games.Random());
+        games.Toggle(2);
+        games.Toggle(9);
+        Assert.Empty(games.Pool);
+        Assert.Equal(3, games.Step(1));
+    }
+
+    [Fact]
+    public void You_start_on_a_random_game_and_the_dice_button_rolls_another()
+    {
+        using var t = new Table(1, Werewolf, Villager, Werewolf, Seer, Villager, Villager);
+        t.Start();
+        var cut = t.Render();
+
+        cut.Find(".ng-which").Click();
+        cut.FindAll(".ng-tick")[7].Click();      // shortlist of one: Fortune teller
+        cut.FindAll(".ng-tick")[8].Click();      // and Elevator
+        string Shown() => cut.Find(".ng-which").TextContent.Trim();
+        cut.Find(".ng-roll").Click();
+        var first = Shown();
+        Assert.Contains(first, new[] { "8 / 16", "9 / 16" });
+        cut.Find(".ng-roll").Click();
+        Assert.NotEqual(first, Shown());
+    }
+
+    [Fact]
+    public void The_menu_ticks_games_and_plays_one()
+    {
+        using var t = new Table(1, Werewolf, Villager, Werewolf, Seer, Villager, Villager);
+        t.Start();
+        var cut = t.Render();
+
+        cut.Find(".ng-which").Click();
+        cut.FindAll(".ng-tick")[5].Click();
+        Assert.Equal("true", cut.FindAll(".ng-tick")[5].GetAttribute("aria-checked"));
+        Assert.Contains("random of 1", cut.Find(".ng-box .ng-pill").TextContent);
+        cut.Find(".ng-box .ng-pill").Click();
+        Assert.Empty(cut.FindAll(".ng-menu"));
+        Assert.Equal("6 / 16", cut.Find(".ng-which").TextContent.Trim());
     }
 
     [Fact]

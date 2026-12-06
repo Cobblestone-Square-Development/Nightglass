@@ -987,9 +987,15 @@ body.table-ready .table-loading { opacity: 0; pointer-events: none; }
 @keyframes ng-thrown { from { transform: translateY(60px) scale(.5) rotate(-20deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ng-cards.shuffling .ng-card, .ng-card.thrown { animation: none; } }
 .night-games .ng-tabs .ng-which { min-width: 6rem; }
-.ng-menu { display: grid; grid-template-columns: repeat(4, 52px); gap: 8px; }
-.night-games .ng-menu button { height: 44px; padding: 0; border-radius: 8px; color: var(--text-faint); }
-.night-games .ng-menu button[aria-pressed="true"] { color: var(--text); border-color: var(--text-dim); }
+.ng-box:has(.ng-menu) { min-width: 308px; }
+.ng-menu { display: grid; grid-template-columns: repeat(2, 150px); grid-auto-rows: 44px; gap: 6px 8px; max-height: 218px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.ng-item { display: flex; gap: 4px; }
+.night-games .ng-menu button { height: 44px; padding: 0; border-radius: 8px; color: var(--text-faint); font-size: .78rem; line-height: 1.15; }
+.night-games .ng-menu .ng-tick { width: 40px; flex: none; color: var(--text); font-size: 1rem; }
+.night-games .ng-menu .ng-tick[aria-checked="true"] { border-color: var(--text-dim); background: rgba(220, 226, 255, .07); }
+.night-games .ng-menu .ng-name { flex: 1; min-width: 0; padding: 0 6px; }
+.night-games .ng-menu .ng-name[aria-current="true"] { color: var(--text); border-color: var(--text-dim); }
+.night-games .ng-box .ng-pill { padding: 6px 24px; }
 .ng-big { font: 600 2.4rem var(--serif); color: var(--text); font-variant-numeric: tabular-nums; }
 .ng-row { display: flex; gap: 10px; }
 .night-games .ng-rock { width: 150px; height: 108px; padding: 0; border: 0; border-radius: 48% 52% 42% 45% / 62% 66% 36% 38%; background: radial-gradient(circle at 35% 30%, #6a6b72, #34353d 75%); color: #0b0e1a; font-size: 1.4rem; letter-spacing: 1.4em; text-indent: 1.4em; }

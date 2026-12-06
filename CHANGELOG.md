@@ -17,6 +17,9 @@ that section into the next version.
 - **Eleven more night mini games** (web, One night): a pet rock, a button, a fortune teller, an elevator, a customs
   officer, sheep counting, stop the clock at 10.00, circle drawing, odd one out, higher or lower, and Simon. Arrows
   step through the games; tapping the number lists them all.
+- **Night games menu** (web, One night): tapping the number opens a menu of named games. Tap a name to play it, tick
+  boxes to make a shortlist, and "random" picks from the shortlist (or any game if none are ticked). The arrows
+  stay inside the shortlist too. Each time the games appear you start on a random one, and 🎲 rolls another.
 
 ## [1.3.0] - 2026-12-04
 

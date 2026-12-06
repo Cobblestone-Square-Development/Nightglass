@@ -10,9 +10,13 @@
                 @for (var i = 0; i < NightGamesState.Count; i++)
                 {
                     var game = i;
-                    <button aria-pressed="@(Games.Open == game ? "true" : "false")" @onclick="() => Open(game)">@(game + 1)</button>
+                    <div class="ng-item">
+                        <button class="ng-tick" role="checkbox" aria-checked="@(Games.InPool(game) ? "true" : "false")" aria-label="include @NightGamesState.Names[game]" @onclick="() => Games.Toggle(game)">@(Games.InPool(game) ? "✓" : "")</button>
+                        <button class="ng-name" aria-current="@(Games.Open == game ? "true" : "false")" @onclick="() => Open(game)">@NightGamesState.Names[game]</button>
+                    </div>
                 }
             </div>
+            <button class="ng-pill" @onclick="() => Open(Games.Random())">random@(Games.Pool.Count > 0 ? $" of {Games.Pool.Count}" : "")</button>
         </div>
     }
     else
@@ -240,9 +244,10 @@
     }
 
     <nav class="ng-tabs">
-        <button aria-label="previous game" @onclick="() => Open(Games.Open - 1)">‹</button>
+        <button aria-label="previous game" @onclick="() => Open(Games.Step(-1))">‹</button>
         <button class="ng-which" aria-label="all games" aria-expanded="@(Games.Picking ? "true" : "false")" @onclick="() => Games.Picking = !Games.Picking">@(Games.Open + 1) / @NightGamesState.Count</button>
-        <button aria-label="next game" @onclick="() => Open(Games.Open + 1)">›</button>
+        <button aria-label="next game" @onclick="() => Open(Games.Step(1))">›</button>
+        <button class="ng-roll" aria-label="another random game" @onclick="() => Open(Games.Random())">🎲</button>
     </nav>
 </div>
 
@@ -253,6 +258,9 @@
     protected override void OnInitialized()
     {
         Games.Changed += Refresh;
+        // Whatever you were last playing, you start on something new.
+        Games.Open = Games.Random();
+        Games.Picking = false;
         _tick = new PeriodicTimer(TimeSpan.FromSeconds(1));
         _ = Tick(_tick);
     }

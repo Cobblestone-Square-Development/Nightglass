@@ -734,7 +734,8 @@ public sealed class NightGamesState
 {
     public NightGamesState(Random? random = null, TimeProvider? time = null)
     {
-        random ??= Random.Shared;
+        random ??= System.Random.Shared;
+        _dice = random;
         time ??= TimeProvider.System;
         Cricket = new(random, time);
         Hands = new(random);
@@ -755,6 +756,40 @@ public sealed class NightGamesState
     }
 
     public const int Count = 16;
+
+    /// <summary>What the menu calls each game, in the same order as <see cref="Open"/>.</summary>
+    public static readonly IReadOnlyList<string> Names =
+    [
+        "Hand cricket", "RPSLS", "Card trick", "Hangman", "Tap counter", "Pet rock", "The button", "Fortune teller",
+        "Elevator", "Customs", "Sheep", "Stop at 10.00", "Circle", "Odd one out", "Higher or lower", "Simon",
+    ];
+
+    private readonly HashSet<int> _pool = [];
+    private readonly Random _dice;
+
+    /// <summary>The games ticked in the menu. Random and ‹ › stay inside them; with none ticked, every game is in.</summary>
+    public IReadOnlyCollection<int> Pool => _pool;
+    public bool InPool(int game) => _pool.Contains(game);
+    public void Toggle(int game) { if (!_pool.Remove(game)) _pool.Add(game); }
+    private bool Allowed(int game) => _pool.Count == 0 || _pool.Contains(game);
+
+    /// <summary>A game from the pool other than the one open (unless it's the only one).</summary>
+    public int Random()
+    {
+        var options = Enumerable.Range(0, Count).Where(g => Allowed(g) && g != Open).ToList();
+        return options.Count == 0 ? Open : options[_dice.Next(options.Count)];
+    }
+
+    /// <summary>The next game in the pool going forwards (+1) or back (-1), wrapping round.</summary>
+    public int Step(int direction)
+    {
+        for (var i = 1; i <= Count; i++)
+        {
+            var game = ((Open + direction * i) % Count + Count) % Count;
+            if (Allowed(game)) return game;
+        }
+        return Open;
+    }
 
     /// <summary>Something moved without a tap (the card trick playing out, the elevator arriving).</summary>
     public event Action? Changed;
