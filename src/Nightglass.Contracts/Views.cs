@@ -166,6 +166,7 @@ public static class HubMethods
     public const string ChooseCenter = nameof(ChooseCenter);
     public const string PickpocketDecide = nameof(PickpocketDecide);
     public const string Acknowledge = nameof(Acknowledge);
+    public const string TurnWind = nameof(TurnWind);
     public const string Pass = nameof(Pass);
     public const string SelectVote = nameof(SelectVote);
     public const string LockVote = nameof(LockVote);

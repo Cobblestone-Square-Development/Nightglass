@@ -13,6 +13,9 @@ public sealed record ChooseCenter(int Seat, IReadOnlyList<int> Indices) : Player
 
 public sealed record PickpocketDecide(int Seat, bool Swap) : PlayerCommand(Seat);
 
+/// <summary>The Weathervane turns the wind: every other player's card moves one seat that way.</summary>
+public sealed record TurnWind(int Seat, bool Clockwise) : PlayerCommand(Seat);
+
 /// <summary>Confirm an info-only step (wolves, Henchman, Siblings) or trigger the Sleepwalker.</summary>
 public sealed record Acknowledge(int Seat) : PlayerCommand(Seat);
 

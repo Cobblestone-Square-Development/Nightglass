@@ -71,8 +71,21 @@ public class RoleModelTests
     }
 
     [Fact]
-    public void Every_role_has_a_model()
+    public void Every_role_has_a_model_unless_its_art_is_still_to_come()
     {
-        Assert.Empty(Enum.GetValues<RoleId>().Where(r => !RoleModels.Has(r)));
+        Assert.DoesNotContain(Enum.GetValues<RoleId>(), r => !RoleModels.Has(r) && !RoleModels.AwaitingArt.Contains(r));
+        Assert.DoesNotContain(RoleModels.AwaitingArt, RoleModels.Has);
+    }
+
+    [Fact]
+    public void A_role_still_waiting_for_its_picture_shows_its_icon_on_the_card()
+    {
+        using var ctx = new BunitContext();
+        var cut = ctx.Render<RoleArt>(p => p.Add(x => x.Role, RoleId.Weathervane));
+        Assert.Empty(cut.FindAll("img"));
+        Assert.NotNull(cut.Find("svg.role-icon.role-art-icon"));
+
+        var drawn = ctx.Render<RoleArt>(p => p.Add(x => x.Role, RoleId.Seer));
+        Assert.Equal("cards/seer.webp", drawn.Find("img").GetAttribute("src"));
     }
 }

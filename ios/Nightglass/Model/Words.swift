@@ -42,6 +42,7 @@ extension RoleId {
         case .apprenticeJester: return "See the Jester; win if they do."
         case .matchmaker: return "Bind two cards: if one's holder dies, so does the other's."
         case .protector: return "The player you vote for can't die."
+        case .weathervane: return "Every other player's card moves one seat around the table."
         case .unknown: return ""
         }
     }
@@ -64,8 +65,8 @@ extension RoleId {
 
     /// Every role, in the order the web app lists them.
     static let everyRole: [RoleId] = [
-        .werewolf, .henchman, .wolfShaman, .mimic, .sibling, .seer, .gravedigger, .pickpocket, .meddler, .sleepwalker,
-        .nightWatch, .spy, .matchmaker, .hunter, .protector, .villager, .jester, .apprenticeJester,
+        .werewolf, .henchman, .wolfShaman, .mimic, .sibling, .seer, .gravedigger, .pickpocket, .meddler, .weathervane,
+        .sleepwalker, .nightWatch, .spy, .matchmaker, .hunter, .protector, .villager, .jester, .apprenticeJester,
     ]
 
     var withArticle: String {
@@ -155,6 +156,7 @@ enum Words {
         case .gravedigger: return "Choose two center cards to look at."
         case .pickpocket: return "Choose a player. You'll see their card, then decide whether to take it."
         case .meddler: return "Choose two other players to swap."
+        case .weathervane: return "Turn the wind: every other player's card moves one seat that way around the table. Yours stays put."
         case .sleepwalker: return "Tap to sleepwalk. Your card will swap with someone's."
         case .nightWatch: return "Choose any card to look at, yours included."
         default: return ""
@@ -192,6 +194,8 @@ enum Words {
                 return "You swapped cards with \(n(a.index == me ? b.index : a.index))."
             }
             return "You swapped \(names[safe: a.index] ?? "someone")'s and \(names[safe: b.index] ?? "someone")'s cards."
+        case .windTurned(let clockwise):
+            return "You turned the wind \(clockwise ? "clockwise" : "counter-clockwise"). Every other player's card moved one seat."
         case .sleepwalked: return "You sleepwalked. Your card swapped with someone's."
         case .pickpocketKept: return "You kept your own card."
         case .actionSkipped(let forced): return forced ? "You ran out of time." : "You chose not to act."

@@ -13,6 +13,10 @@ public static class RoleModels
         RoleId.Villager, RoleId.Spy, RoleId.WolfShaman, RoleId.ApprenticeJester, RoleId.Matchmaker, RoleId.Protector,
     ];
 
+    /// <summary>Roles whose character art (card picture and model) isn't made yet. They show their icon instead, on
+    /// cards and at the table.</summary>
+    public static readonly IReadOnlySet<RoleId> AwaitingArt = new HashSet<RoleId> { RoleId.Weathervane };
+
     /// <summary>Roles with more than one look: "villager.glb" (a girl), "villager-2.glb" (a bearded villager), and so
     /// on. A seat always gets the same look (see <see cref="Path"/>), so two Villagers at a table don't look alike.
     /// The table scene (scene/src/table.js, LOOKS) keeps the same list.</summary>

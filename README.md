@@ -13,7 +13,8 @@ the shared table. One night, one vote, someone is lying.
 - No accounts. Reconnects after a phone locks. Self-hosted.
 
 Roles: Mimic, Werewolf, Henchman, Sibling, Seer, Gravedigger, Pickpocket, Meddler, Sleepwalker, Night Watch,
-Hunter, Jester, Villager. More are planned (see `docs/FUTURE.md`).
+Hunter, Jester, Villager, Spy, Wolf Shaman, Apprentice Jester, Matchmaker, Protector, Weathervane. More are planned
+(see `docs/FUTURE.md`).
 
 ## Run it locally
 

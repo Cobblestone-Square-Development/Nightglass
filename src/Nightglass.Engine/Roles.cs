@@ -20,6 +20,7 @@ public enum RoleId
     ApprenticeJester,
     Matchmaker,
     Protector,
+    Weathervane,
 }
 
 public enum Team
@@ -83,11 +84,16 @@ public static class Roles
             "Swap two other players' cards.",
             "You may swap the cards of two other players without looking at them.",
             "Village wins if a Werewolf dies, or if no player is a Werewolf and nobody dies."),
-        new(RoleId.Sleepwalker, "Sleepwalker", Team.Village, 11, 1, true,
+        new(RoleId.Weathervane, "Weathervane", Team.Village, 11, 1, true,
+            "Every other player's card moves one seat around the table.",
+            "You may turn the wind: every other player's card moves one seat clockwise or counter-clockwise around " +
+            "the table, skipping you. Nobody sees the cards move, you included. Your own card stays where it is.",
+            "Village wins if a Werewolf dies, or if no player is a Werewolf and nobody dies."),
+        new(RoleId.Sleepwalker, "Sleepwalker", Team.Village, 12, 1, true,
             "Your card swaps with a random player's.",
             "Your card is swapped with a random other player's card. You don't learn whose, or what you are now.",
             "Depends on the card you end with."),
-        new(RoleId.NightWatch, "Night Watch", Team.Village, 12, 1, false,
+        new(RoleId.NightWatch, "Night Watch", Team.Village, 13, 1, false,
             "Last to wake: look at any one card.",
             "Wake last. You may look at any one player's card, including your own, after every swap has happened.",
             "Village wins if a Werewolf dies, or if no player is a Werewolf and nobody dies."),

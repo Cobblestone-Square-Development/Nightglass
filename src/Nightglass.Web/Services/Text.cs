@@ -104,6 +104,8 @@ public static class Text
         : slot.Index == me ? "Your card"
         : $"{names[slot.Index]}'s card";
 
+    public static string Direction(bool clockwise) => clockwise ? "clockwise" : "counter-clockwise";
+
     public static string StepTitle(RoleId role) => role switch
     {
         RoleId.Werewolf => "The Werewolves wake",
@@ -130,6 +132,7 @@ public static class Text
             RoleId.Gravedigger => "Choose two center cards to look at.",
             RoleId.Pickpocket => "Choose a player. You'll see their card, then decide whether to take it.",
             RoleId.Meddler => "Choose two other players to swap.",
+            RoleId.Weathervane => "Turn the wind: every other player's card moves one seat that way around the table. Yours stays put.",
             RoleId.Sleepwalker => "Tap to sleepwalk. Your card will swap with someone's.",
             RoleId.NightWatch => "Choose any card to look at, yours included.",
             _ => "",
@@ -166,6 +169,7 @@ public static class Text
             CardsSwapped { A.Kind: SlotKind.Player, B.Kind: SlotKind.Player } c when c.A.Index == me || c.B.Index == me =>
                 $"You swapped cards with {N(c.A.Index == me ? c.B.Index : c.A.Index)}.",
             CardsSwapped c => $"You swapped {names[c.A.Index]}'s and {names[c.B.Index]}'s cards.",
+            WindTurned w => $"You turned the wind {Direction(w.Clockwise)}. Every other player's card moved one seat.",
             Sleepwalked => "You sleepwalked. Your card swapped with someone's.",
             PickpocketKept => "You kept your own card.",
             ActionSkipped { Forced: true } => "You ran out of time.",

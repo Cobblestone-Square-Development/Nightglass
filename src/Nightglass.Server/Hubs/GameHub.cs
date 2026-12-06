@@ -140,6 +140,7 @@ public sealed class GameHub(RoomManager rooms, RoomNotifier notifier, ScreenRegi
     /// <summary>Classic games: answer the night question "Who do you suspect?".</summary>
     public Task<string?> Suspect(int target) => Act(seat => new NameSuspect(seat, target));
     public Task<string?> Acknowledge() => Act(seat => new Acknowledge(seat));
+    public Task<string?> TurnWind(bool clockwise) => Act(seat => new TurnWind(seat, clockwise));
     public Task<string?> Pass() => Act(seat => new Pass(seat));
 
     // ── Vote ─────────────────────────────────────────────────────────────

@@ -73,6 +73,7 @@ public sealed class RoomClient(Room room, string playerId, NavigationManager nav
             HubMethods.ChooseCenter => room.Act(me, s => new ChooseCenter(s, (int[])args[0]!)),
             HubMethods.PickpocketDecide => room.Act(me, s => new PickpocketDecide(s, (bool)args[0]!)),
             HubMethods.Acknowledge => room.Act(me, s => new Acknowledge(s)),
+            HubMethods.TurnWind => room.Act(me, s => new TurnWind(s, (bool)args[0]!)),
             HubMethods.Pass => room.Act(me, s => new Pass(s)),
             HubMethods.SelectVote => room.Act(me, s => new SelectVote(s, (VoteChoice)args[0]!)),
             HubMethods.LockVote => room.Act(me, s => new LockVote(s)),
