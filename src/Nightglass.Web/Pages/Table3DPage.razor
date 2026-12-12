@@ -1,12 +1,42 @@
 @page "/table/{Code}/3d"
-@inject NavigationManager Nav
+@layout TableLayout
+@implements IDisposable
+@inject GameClient Client
 
-@* A short link to the 3D table (/scene/table.html, built from scene/). It's a static page, so leave the app. *@
-<div class="boot"><div class="boot-moon"></div><div class="boot-sub">Opening the 3D table…</div></div>
+@* The 3D table (/scene/table.html, built from scene/) for a TV or laptop, with the build-up after the last vote played
+   over it, the same as on the phones: the vote is over → the tally → each card turned → who won. It's drawn in TV
+   mode (mode=tv: no shadows), because a TV's graphics are usually much weaker than its screen is big. *@
+<iframe class="table-3d-frame" src="@($"/scene/table.html?room={Uri.EscapeDataString(Code.ToUpperInvariant())}&mode=tv")"
+        title="The table, with every player" allow="fullscreen"></iframe>
+
+@if (View is { Phase: RoomPhase.Results, Result: { } result } v && _shownRound != v.Round)
+{
+    <RevealShow Beats="EndBeats(v, result)" Autoplay OnDone="() => _shownRound = v.Round" />
+}
 
 @code {
     [Parameter] public string Code { get; set; } = "";
 
-    protected override void OnInitialized() =>
-        Nav.NavigateTo($"/scene/table.html?room={Uri.EscapeDataString(Code.ToUpperInvariant())}", forceLoad: true);
+    private int? _shownRound;
+    private (int Round, IReadOnlyList<RevealBeat> Beats)? _endBeats;
+
+    private TableView? View => Client.Table is { } v && v.RoomCode.Equals(Code, StringComparison.OrdinalIgnoreCase) ? v : null;
+
+    /// <summary>One list per game, so the build-up doesn't restart each time the view updates.</summary>
+    private IReadOnlyList<RevealBeat> EndBeats(TableView v, ResultInfo result)
+    {
+        if (_endBeats is not { } b || b.Round != v.Round)
+            _endBeats = (v.Round, Reveal.ForResult(result, v.SeatNames, v.Classic));
+        return _endBeats.Value.Beats;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Client.Changed += Refresh;
+        await Client.WatchTable(Code.ToUpperInvariant());
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Client.Changed -= Refresh;
 }

@@ -51,7 +51,6 @@ public class TableUiTests
         }
 
         var cut = t.RenderTable();
-        cut.Find(".skip").Click();
 
         Assert.Equal(4, cut.FindAll(".vote-line.shown").Count);
         Assert.Equal("P1 → P0", Normalize(cut.FindAll(".vote-line")[1].TextContent));
@@ -65,7 +64,7 @@ public class TableUiTests
     }
 
     [Fact]
-    public void Dawn_reveal_plays_beat_by_beat()
+    public void Results_play_the_build_up_by_themselves_then_the_verdict()
     {
         using var t = new Table(0, Seer, Werewolf, Villager, Villager, Villager, Meddler);
         t.Start();
@@ -73,11 +72,14 @@ public class TableUiTests
         Assert.Null(t.Room.StartVotingNow(t.Host));
         Assert.Null(t.Room.Act(t.Ids[0], s => new SelectVote(s, VoteChoice.NoOne)));
         t.Advance(20); // vote timer closes
-        var cut = t.RenderTable();
+        var cut = t.RenderTable(buildUp: true);
 
-        Assert.Empty(cut.FindAll(".vote-line.shown"));
-        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".vote-line.shown")), TimeSpan.FromSeconds(3));
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".table-verdict")), TimeSpan.FromSeconds(10));
+        Assert.Equal("The vote is over", cut.Find(".reveal-show h2").TextContent.Trim());
+        Assert.Empty(cut.FindAll(".reveal-next"));             // nothing to tap: it moves on by itself
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".reveal-show .reveal-tally, .reveal-show .reveal-card")), TimeSpan.FromSeconds(5));
+        cut.Find(".reveal-show [aria-label='Skip to the table']").Click();
+        Assert.Empty(cut.FindAll(".reveal-show"));
+        Assert.NotEmpty(cut.FindAll(".table-verdict"));
         Assert.Contains("Nobody dies.", cut.Markup);
     }
 

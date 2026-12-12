@@ -57,6 +57,12 @@ file with a rigged glTF that uses the same bone names (`hips`, `spine`, `chest`,
 `upper_arm.L/R`, `forearm.L/R`, `hand.L/R`, `thigh.L/R`, `shin.L/R`, `foot.L/R`), stands on the origin facing −Y
 in Blender, and is about 1.9 units tall.
 
+## Without WebGL 2
+
+three.js needs WebGL 2. Where it's off (Mullvad and Tor Browser turn it off; some old phone web views lack it) the page
+shows the words on a plain night backdrop with a note. Opened on its own (not inside a room or the iOS app) it also links to the 2D table
+(`/table/CODE`). Preview it in Chrome started with `--disable-webgl`.
+
 ## Performance
 
 On phones the scene drops the candle's shadow and multisampling, renders bloom at half

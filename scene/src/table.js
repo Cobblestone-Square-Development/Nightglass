@@ -39,8 +39,11 @@ export function mountTable(canvas, opts = {}) {
   const low = (opts.quality || quality()) === 'low';
   let dprCap = low ? 1.5 : 2;
 
+  // Shadows on unless asked not to (opts.shadows === false, as for a TV): off, nothing is drawn into a shadow map,
+  // which on a weak TV is most of each frame's work.
+  const shadows = opts.shadows !== false;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = shadows;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.95;

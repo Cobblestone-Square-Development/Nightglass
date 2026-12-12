@@ -132,9 +132,9 @@ public class ReviewTests
     {
         var (t, _) = SeerAndMeddlerGame();
         using var __ = t;
-        var cut = t.RenderTable();
-        Assert.Empty(cut.FindAll(".table-replay-actions"));
-        cut.Find(".skip").Click();
+        var cut = t.RenderTable(buildUp: true);
+        Assert.Empty(cut.FindAll(".table-replay-actions"));     // not during the build-up
+        cut.Find(".reveal-show [aria-label='Skip to the table']").Click();
         cut.FindAll(".table-replay-actions button").Single(b => b.TextContent == "Replay the night").Click();
 
         Assert.NotNull(cut.Find(".replay.large"));

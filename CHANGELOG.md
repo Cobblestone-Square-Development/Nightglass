@@ -28,6 +28,37 @@ that section into the next version.
   theirs in violet; rock paper scissors lizard Spock is now you-versus-them with five labelled buttons and says who beat
   whom; the games menu has more room between its rows.
 
+## [1.4.0] - 2026-12-06
+
+### Added
+
+- **The TV plays the end of the game too:** the build-up the phones get after the last vote (the vote is over, the
+  tally, each card turned, who won) plays by itself on the table screen and over the 3D table, larger for reading
+  across the room, then the results. » skips it on a laptop.
+
+### Changed
+
+- **The 3D table has a TV mode with no shadows** (`mode=tv`, or `shadows=on|off` either way). The TV's 3D table uses
+  it: a third of the drawing work per frame, for a TV's weaker graphics.
+
+## [1.3.2] - 2026-12-05
+
+### Fixed
+
+- **The role figures are coloured in again on deployed servers.** The security header stopped Chrome and Firefox
+  from loading the pictures inside the role models, so they showed as plain grey shapes. It allows them now
+  (`connect-src 'self' blob:`).
+
+## [1.3.1] - 2026-12-05
+
+### Fixed
+
+- **The 3D table shows in rooms again on deployed servers.** The security header blocked the room page from
+  showing its own table (`frame-ancestors 'none'`), so phones saw an empty background. It's `'self'` now.
+- **Browsers without WebGL 2 get a message, not a blank screen.** Mullvad, Tor Browser and some phone web views
+  can't draw the 3D table: they now see a night backdrop that says so, with the words on top, and the table
+  screen links to the 2D table. The game itself was never affected.
+
 ## [1.3.0] - 2026-12-04
 
 ### Added
@@ -247,7 +278,10 @@ that section into the next version.
 - **Releases:** this changelog, versioned releases with GitHub Release notes, CI on every push and pull request,
   and Dependabot updates. The running version shows on the home screen and at `/health`.
 
-[Unreleased]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.3.2...v1.4.0
+[1.3.2]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.3.1...v1.3.2
+[1.3.1]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.0.1...v1.1.0
