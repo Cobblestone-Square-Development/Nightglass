@@ -1,5 +1,7 @@
 @inject GameClient Client
+@implements IDisposable
 @inject UiState Ui
+@inject TimeProvider Time
 
 @{
     var step = View.Step;
@@ -14,49 +16,63 @@
 <div class="screen">
     @if (held.Count > 0)
     {
-        <HeldResults Lines="held" OnRead="Ui.ReadResults" />
+        <HeldResults Lines="held" OnRead="Read" />
     }
     else if (View.Paused || prompt is null)
     {
     }
     else
     {
-        @* Not your turn: the bar stays empty (the line over the table says so), except for what you just saw. *@
-        @if (prompt.IsDecoy)
+        var blindNote = _blindTapped && prompt.IsDecoy;
+        @if (fresh.Count > 0 || blindNote)
         {
-            @if (fresh.Count > 0 || _blindTapped)
-            {
-                <div class="panel stack">
-                    @foreach (var line in fresh)
-                    {
-                        <div class="reveal-line">@line</div>
-                    }
-                    @if (_blindTapped)
-                    {
-                        @* Paired Werewolves tap a center card without seeing it: say so, so nobody waits for a card. *@
-                        <p class="blind-note dim">No center card for you: there's more than one wolf.</p>
-                    }
-                </div>
-            }
+            <div class="panel stack">
+                @foreach (var line in fresh)
+                {
+                    <div class="reveal-line">@line</div>
+                }
+                @if (blindNote)
+                {
+                    @* Paired Werewolves tap a center card without seeing it: say so, so nobody waits for a card. *@
+                    <p class="blind-note dim">No center card for you: there's more than one wolf.</p>
+                }
+            </div>
         }
-        else
-        {
-        <div class="panel stack">
-            @* What to do is written over the table; the bar holds the choices. *@
-            @foreach (var line in fresh)
-            {
-                <div class="reveal-line">@line</div>
-            }
 
-            @switch (prompt.Kind)
+        @* Not your turn: the mini games, so a tapping phone gives nothing away. When your turn comes they stay a
+           moment under "It's your turn", then slide shut as the choices slide open. *@
+        if (_stage == Stage.Play && prompt.IsDecoy || _stage == Stage.Calling || _gamesLeaving)
+        {
+            <div class="slot @(_gamesLeaving ? "shut" : "open")" @key='"games"'>
+                <div class="@(_stage == Stage.Calling ? "has-banner" : "")" inert="@(_locked || _gamesLeaving)">
+                    @if (_stage == Stage.Calling)
+                    {
+                        <div class="turn-banner" role="status">It's your turn</div>
+                    }
+                    <NightGames Night="View.Round" />
+                </div>
+            </div>
+        }
+
+        if (_turn is { } turn && (_stage is Stage.Act or Stage.Done || _turnLeaving))
+        {
+        <div class="slot @(_turnLeaving ? "shut" : "open")" @key='"turn"'>
+        <div class="panel stack turn-panel @(_stage == Stage.Done ? "has-banner" : "")" inert="@(_locked || _stage == Stage.Done || _turnLeaving)">
+            @if (_stage == Stage.Done)
+            {
+                <div class="turn-banner" role="status" aria-label="Done">✓</div>
+            }
+            @* What to do is written over the table; the bar holds the choices. *@
+
+            @switch (turn.Kind)
             {
                 case PromptKind.ChoosePlayers:
                     <div class="choices">
                         @for (var seat = 0; seat < names.Count; seat++)
                         {
                             var s = seat;
-                            if (s == me && !prompt.AllowSelf) continue;
-                            <button class="choice @(_selected.Contains(s) ? "selected" : "")" @onclick="() => Toggle(s, prompt.Count)">
+                            if (s == me && !turn.AllowSelf) continue;
+                            <button class="choice @(_selected.Contains(s) ? "selected" : "")" @onclick="() => Toggle(s, turn.Count)">
                                 @(s == me ? "You" : names[s])
                             </button>
                         }
@@ -68,7 +84,7 @@
                         @for (var i = 0; i < SetupRules.CenterCards; i++)
                         {
                             var c = i;
-                            <button class="choice @(_selected.Contains(c) ? "selected" : "")" @onclick="() => Toggle(c, prompt.Count)"
+                            <button class="choice @(_selected.Contains(c) ? "selected" : "")" @onclick="() => Toggle(c, turn.Count)"
                                     aria-label="Center card @(c + 1)">@(c + 1)</button>
                         }
                     </div>
@@ -83,22 +99,23 @@
                     break;
             }
 
-            @if (prompt.Kind is PromptKind.ChoosePlayers or PromptKind.ChooseCenter)
+            @if (turn.Kind is PromptKind.ChoosePlayers or PromptKind.ChooseCenter)
             {
-                <button class="btn btn-primary btn-block" disabled="@(_selected.Count != prompt.Count || _busy)" @onclick="() => Confirm(prompt)">
+                <button class="btn btn-primary btn-block" disabled="@(_selected.Count != turn.Count || _busy)" @onclick="() => Confirm(turn)">
                     @(_decoyTapped ? "✓" : "Confirm")
                 </button>
-                @if (prompt.CanPass)
+                @if (turn.CanPass)
                 {
                     <button class="btn btn-ghost btn-small" @onclick="() => Send(HubMethods.Pass)">Skip my action</button>
                 }
             }
-            else if (prompt.Kind == PromptKind.Acknowledge)
+            else if (turn.Kind == PromptKind.Acknowledge)
             {
-                <button class="btn btn-primary btn-block" disabled="@_busy" @onclick="() => Confirm(prompt)">
-                    @(_decoyTapped ? "✓" : prompt.ActingAs == RoleId.Sleepwalker ? "Sleepwalk" : "Got it")
+                <button class="btn btn-primary btn-block" disabled="@_busy" @onclick="() => Confirm(turn)">
+                    @(_decoyTapped ? "✓" : turn.ActingAs == RoleId.Sleepwalker ? "Sleepwalk" : "Got it")
                 </button>
             }
+        </div>
         </div>
         }
     }
@@ -119,6 +136,20 @@
     private int _lastSeq = -1;
     private bool _busy;
     private bool _decoyTapped;
+    /// <summary>Playing the games; told it's your turn; choosing; your choice just went in.</summary>
+    private enum Stage { Play, Calling, Act, Done }
+    private Stage _stage;
+    /// <summary>The choices on screen: kept while they show the tick and slide away.</summary>
+    private Prompt? _turn;
+    private bool _gamesLeaving, _turnLeaving;
+    /// <summary>Taps are ignored while things are moving under your thumb.</summary>
+    private bool _locked;
+    private bool _playing, _wasHeld, _acted;
+    private CancellationTokenSource? _move;
+    private static readonly TimeSpan CallFor = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan Slide = TimeSpan.FromMilliseconds(350);
+    private static readonly TimeSpan TickFor = TimeSpan.FromMilliseconds(600);
+    private static readonly TimeSpan GuardFor = TimeSpan.FromMilliseconds(500);
     /// <summary>This step, you tapped a center card blind (paired Werewolves don't see it).</summary>
     private bool _blindTapped;
 
@@ -132,12 +163,113 @@
             var newStep = _key.Split(':') is var old && old.Length > 1 && old[1] != View.Step?.Index.ToString();
             if (newStep || _key == "") { _seenSeq = _lastSeq; _blindTapped = false; }
             _key = key;
-            _selected.Clear();
+            // (A choice just sent stays highlighted while its tick shows.)
+            if (View.Prompt is not { IsDecoy: true }) _selected.Clear();
             _decoyTapped = false;
         }
         _lastSeq = maxSeq;
         if (View.Step is { } step) Ui.Saw(View.Round, step.Index, maxSeq);
+        Move();
     }
+
+    /// <summary>Works out what should be moving, from what the server says and what's on screen.</summary>
+    private void Move()
+    {
+        var held = HeldLines().Count > 0;
+        var prompt = View.Paused || held ? null : View.Prompt;
+
+        if (prompt is null)
+        {
+            Still(Stage.Play);
+            _turn = null;
+        }
+        else if (!prompt.IsDecoy)
+        {
+            _turn = prompt;
+            if (_stage == Stage.Play && _playing)
+            {
+                Still(Stage.Calling);
+                Ui.Games.Interrupt();
+                _ = Animate(CallThenChoose);
+            }
+            else if (_stage is Stage.Play or Stage.Done)
+            {
+                Still(Stage.Act);
+            }
+        }
+        else if (_stage == Stage.Act)
+        {
+            _ = Animate(_acted ? TickThenPlay : BackToPlay);
+        }
+        else if (_stage == Stage.Calling)
+        {
+            Still(Stage.Play);      // the turn went before the choices showed
+        }
+        else if (_wasHeld)
+        {
+            _ = Animate(Guard);     // "Got it" was just under that thumb
+        }
+
+        _wasHeld = held;
+        _playing = prompt is { IsDecoy: true };
+    }
+
+    private void Still(Stage stage)
+    {
+        _move?.Cancel();
+        _stage = stage;
+        (_gamesLeaving, _turnLeaving, _locked, _acted) = (false, false, false, false);
+    }
+
+    private async Task Animate(Func<CancellationToken, Task> steps)
+    {
+        _move?.Cancel();
+        var source = _move = new CancellationTokenSource();
+        try { await steps(source.Token); }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task After(TimeSpan wait, CancellationToken token, Action then)
+    {
+        await Task.Delay(wait, Time, token);
+        then();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task CallThenChoose(CancellationToken token)
+    {
+        _locked = true;
+        await After(CallFor, token, () => (_stage, _gamesLeaving) = (Stage.Act, true));
+        await After(Slide, token, () => (_gamesLeaving, _locked) = (false, false));
+    }
+
+    private async Task TickThenPlay(CancellationToken token)
+    {
+        (_stage, _acted) = (Stage.Done, false);
+        await After(TickFor, token, () => (_stage, _turnLeaving, _locked) = (Stage.Play, true, true));
+        await After(GuardFor, token, () => (_turnLeaving, _locked) = (false, false));
+    }
+
+    /// <summary>Your turn ended without you: no tick, straight back.</summary>
+    private async Task BackToPlay(CancellationToken token)
+    {
+        (_stage, _turnLeaving, _locked) = (Stage.Play, true, true);
+        await After(GuardFor, token, () => (_turnLeaving, _locked) = (false, false));
+    }
+
+    private async Task Guard(CancellationToken token)
+    {
+        _locked = true;
+        await After(GuardFor, token, () => _locked = false);
+    }
+
+    private void Read()
+    {
+        Ui.ReadResults();
+        Move();
+    }
+
+    public void Dispose() => _move?.Cancel();
 
     /// <summary>What your action revealed in an earlier step, if the night moved on before you tapped "Got it".</summary>
     private List<string> HeldLines() =>
@@ -180,6 +312,7 @@
             return;
         }
         _busy = true;
+        _acted = true;
         if (View.Step is { } step) Ui.Acted(View.Round, step.Index, _lastSeq);
         await Client.Do(method, args);
         _busy = false;

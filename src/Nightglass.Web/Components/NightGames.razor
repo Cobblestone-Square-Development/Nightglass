@@ -1,0 +1,378 @@
+@implements IDisposable
+@inject UiState Ui
+
+@* Something to tap at when it isn't your turn. Deliberately unexplained. Taps here never leave the phone. *@
+<div class="night-games">
+    @if (Games.Picking)
+    {
+        <div class="ng-box">
+            <div class="ng-menu">
+                @for (var i = 0; i < NightGamesState.Count; i++)
+                {
+                    var game = i;
+                    <div class="ng-item">
+                        <button class="ng-tick" role="checkbox" aria-checked="@(Games.InPool(game) ? "true" : "false")" aria-label="include @NightGamesState.Names[game]" @onclick="() => Games.Toggle(game)">@(Games.InPool(game) ? "✓" : "")</button>
+                        <button class="ng-name" aria-current="@(Games.Open == game ? "true" : "false")" @onclick="() => Open(game)">@NightGamesState.Names[game]</button>
+                    </div>
+                }
+            </div>
+            <button class="ng-pill" @onclick="() => Open(Games.Random())">random@(Games.Pool.Count > 0 ? $" of {Games.Pool.Count}" : "")</button>
+        </div>
+    }
+    else
+    {
+    <button class="ng-title" aria-haspopup="true" @onclick="() => Games.Picking = true">@NightGamesState.Names[Games.Open]</button>
+    @switch (Games.Open)
+    {
+        case 0:
+            var cricket = Games.Cricket;
+            <div class="ng-ring">
+                <div class="ng-mid" aria-live="polite">
+                    <div>score: @cricket.Score</div>
+                    <div>turn: @(cricket.YourInnings ? "yours" : "theirs")</div>
+                    @if (cricket.Target is { } target)
+                    {
+                        <div>target: @target</div>
+                    }
+                    @if (cricket.Yours is { } you && cricket.Theirs is { } them)
+                    {
+                        <div><span class="ng-you">you @you</span> · <span class="ng-them">them @them</span></div>
+                    }
+                    <div>@cricket.Result</div>
+                </div>
+                @for (var i = 1; i <= 6; i++)
+                {
+                    var n = i;
+                    var angle = 165 - 30 * (n - 1);
+                    <button class="ng-spot @(cricket.Yours == n ? "picked" : "")" style="@At(angle)" @onclick="() => cricket.Play(n)">@n</button>
+                    <div class="ng-spot theirs @(cricket.Theirs == n ? "picked" : "")" style="@At(angle + 180)">@n</div>
+                }
+            </div>
+            break;
+
+        case 1:
+            var hands = Games.Hands;
+            <div class="ng-box ng-rps">
+                <div aria-live="polite">score: @hands.Wins – @hands.Losses</div>
+                <div class="ng-versus">
+                    <div class="ng-side ng-you">
+                        <span class="ng-big-icon">@(hands.Yours is { } y ? HandShapes.All[y].Icon : "·")</span>
+                        <span>you</span>
+                    </div>
+                    <span class="ng-vs">vs</span>
+                    <div class="ng-side ng-them">
+                        <span class="ng-big-icon">@(hands.Theirs is { } t ? HandShapes.All[t].Icon : "·")</span>
+                        <span>them</span>
+                    </div>
+                </div>
+                <div class="ng-verdict" aria-live="polite">@(hands.Result is null ? "pick one" : hands.Why is null ? hands.Result : $"{hands.Result}: {hands.Why}")</div>
+                <div class="ng-throws">
+                    @for (var i = 0; i < HandShapes.All.Count; i++)
+                    {
+                        var h = i;
+                        var hand = HandShapes.All[h];
+                        <button class="ng-throw @(hands.Yours == h ? "picked" : "")" aria-label="@hand.Name" @onclick="() => hands.Throw(h)">
+                            <span class="ng-ico">@hand.Icon</span><span class="ng-nm">@hand.Name</span>
+                        </button>
+                    }
+                </div>
+            </div>
+            break;
+
+        case 2:
+            var trick = Games.Trick;
+            <div class="ng-box">
+                <div class="ng-say" aria-live="polite">@trick.Say</div>
+                <div class="ng-cards @(trick.Gathered ? "gathered" : "") @(trick.Shuffling ? "shuffling" : "")">
+                    @for (var i = 0; i < trick.Cards.Length; i++)
+                    {
+                        var c = i;
+                        var up = trick.FaceUp[c];
+                        var face = !up ? "down" : trick.Cards[c][1] is '♥' or '♦' ? "red" : "";
+                        <button @key="(trick.Round, c)" class="ng-card @face @(trick.Burning == c ? "burning" : "") @(trick.Revealed ? "thrown" : "")"
+                                aria-label="@(up ? trick.Cards[c] : "face-down card")" @onclick="() => trick.Flip(c)">@(up ? trick.Cards[c] : "")</button>
+                    }
+                </div>
+                @if (!trick.Performing)
+                {
+                    <button class="ng-pill" @onclick="Trick">@(trick.Revealed ? "again" : "ok")</button>
+                }
+            </div>
+            break;
+
+        case 3:
+            var hang = Games.Hangman;
+            <div class="ng-box">
+                <div class="ng-word" aria-live="polite">@hang.Shown</div>
+                <div aria-live="polite">@(hang.Taunt ?? $"lives: {hang.Lives} {hang.Result}")</div>
+                <div class="ng-keys">
+                    @for (var c = 'a'; c <= 'z'; c++)
+                    {
+                        var letter = c;
+                        <button disabled="@(hang.Result is not null || hang.Guessed.Contains(letter))" @onclick="() => hang.Guess(letter)">@letter</button>
+                    }
+                </div>
+                @if (hang.Result is not null)
+                {
+                    <button class="ng-pill" @onclick="hang.NewGame">again</button>
+                }
+            </div>
+            break;
+
+        case 4:
+            var pace = Games.Pace;
+            <div class="ng-box">
+                <div>non playing players tap their phone <span class="ng-average">@pace.Average.ToString("0.0")</span> times a minute on average (citation needed)</div>
+                <button class="ng-pad" aria-label="tap" @onclick="pace.Tap">@pace.Count</button>
+                <div>you: @pace.Rate.ToString("0.0") a minute</div>
+                <div aria-live="polite">@pace.Nudge</div>
+            </div>
+            break;
+
+        case 5:
+            var rock = Games.Rock;
+            <div class="ng-box">
+                <div class="ng-rocks">
+                    <button @key="rock.Pats" class="ng-rock @(rock.Pats > 0 ? rock.Now?.Move ?? "patted" : "")" aria-label="pat the rock" @onclick="rock.Pat">@rock.Now?.Face</button>
+                    @if (rock.Friend)
+                    {
+                        <span class="ng-friend" role="img" aria-label="the friend">••</span>
+                    }
+                </div>
+                <div class="ng-say" aria-live="polite">@(rock.Pats == 0 ? "this is your rock" : rock.Now?.Say)</div>
+            </div>
+            break;
+
+        case 6:
+            var button = Games.Button;
+            <div class="ng-box">
+                <div class="ng-say" aria-live="polite">@button.Plea</div>
+                <button class="ng-red" aria-label="the button" @onclick="button.Press"></button>
+            </div>
+            break;
+
+        case 7:
+            var fortune = Games.Fortune;
+            <div class="ng-box">
+                <div class="ng-say" aria-live="polite">@fortune.Says</div>
+                <button class="ng-thumb @(fortune.Reading ? "reading" : "")" @onpointerdown="() => fortune.Press()" @onpointerup="fortune.Release"
+                        @onpointerleave="fortune.Release" @onpointercancel="fortune.Release" @oncontextmenu:preventDefault>thumb</button>
+            </div>
+            break;
+
+        case 8:
+            var customs = Games.Customs;
+            <div class="ng-box">
+                <div class="ng-traveller">@customs.Traveller</div>
+                <div class="ng-row">
+                    <button class="ng-pill ng-admit" @onclick="() => customs.Stamp(true)">in</button>
+                    <button class="ng-pill ng-deny" @onclick="() => customs.Stamp(false)">out</button>
+                </div>
+                <div class="ng-say" aria-live="polite">@customs.Officer</div>
+            </div>
+            break;
+
+        case 9:
+            var sheep = Games.Sheep;
+            <div class="ng-box">
+                <div>sheep: @sheep.Count</div>
+                <button class="ng-beast" aria-label="@(sheep.Other is null ? "a sheep" : "not a sheep")" @onclick="sheep.Tap">@(sheep.Other?.Icon ?? "🐑")</button>
+                <div class="ng-say" aria-live="polite">@sheep.Says</div>
+            </div>
+            break;
+
+        case 10:
+            var ten = Games.Ten;
+            <div class="ng-box">
+                <div class="ng-big">@ten.Clock</div>
+                <div class="ng-say" aria-live="polite">@ten.Says</div>
+                <button class="ng-pill" @onclick="() => { _ = ten.Press(); }">@(ten.Running ? "stop" : ten.Stopped is null ? "start" : "again")</button>
+            </div>
+            break;
+
+        case 11:
+            var circle = Games.Circle;
+            <div class="ng-box">
+                <svg class="ng-paper" viewBox="0 0 180 180" role="img" aria-label="drawing area"
+                     @onpointerdown="e => circle.Down(e.OffsetX, e.OffsetY)" @onpointermove="e => circle.Move(e.OffsetX, e.OffsetY)"
+                     @onpointerup="circle.Up" @onpointercancel="circle.Up" @onpointerleave="circle.Up">
+                    <polyline points="@Line(circle.Points)" />
+                </svg>
+                <div class="ng-say" aria-live="polite">@circle.Says</div>
+            </div>
+            break;
+
+        case 12:
+            var odd = Games.Odd;
+            <div class="ng-box">
+                <div>found: @odd.Found</div>
+                <div class="ng-grid">
+                    @for (var i = 0; i < 25; i++)
+                    {
+                        var cell = i;
+                        <button @onclick="() => odd.Pick(cell)"><span style="@(cell == odd.Odd ? $"rotate: {odd.Tilt}deg" : null)">@odd.Glyph</span></button>
+                    }
+                </div>
+                <div class="ng-say" aria-live="polite">@odd.Says</div>
+            </div>
+            break;
+
+        case 13:
+            var hilo = Games.HigherLower;
+            <div class="ng-box">
+                <div>streak: @hilo.Streak · best: @hilo.Best</div>
+                <div class="ng-big">@hilo.Number</div>
+                <div class="ng-row">
+                    <button class="ng-pill" @onclick="() => hilo.Guess(true)">higher</button>
+                    <button class="ng-pill" @onclick="() => hilo.Guess(false)">lower</button>
+                </div>
+                <div class="ng-say" aria-live="polite">@hilo.Says</div>
+            </div>
+            break;
+
+        case 14:
+            var simon = Games.Simon;
+            <div class="ng-box">
+                <div class="ng-pads">
+                    @for (var i = 0; i < 4; i++)
+                    {
+                        var pad = i;
+                        <button class="@(simon.Lit == pad ? "lit" : "")" aria-label="@PadNames[pad] pad" @onclick="() => { _ = simon.Press(pad); }"></button>
+                    }
+                </div>
+                <div aria-live="polite">@simon.Says</div>
+                @if (!simon.Playing)
+                {
+                    <button class="ng-pill" @onclick="() => { _ = simon.Start(); }">start</button>
+                }
+            </div>
+            break;
+
+        case 15:
+            var nim = Games.Nim;
+            <div class="ng-box">
+                <div>you @nim.Wins – @nim.Losses</div>
+                <div class="ng-flags" role="img" aria-label="@nim.Left flags left">
+                    @for (var i = 0; i < Nim.Start; i++)
+                    {
+                        <span class="@(i < nim.Left ? "" : "gone")">🚩</span>
+                    }
+                </div>
+                <div class="ng-say" aria-live="polite">@nim.Says</div>
+                @if (nim.Over)
+                {
+                    <button class="ng-pill" @onclick="nim.NewGame">again</button>
+                }
+                else
+                {
+                    <div class="ng-takes">
+                        @for (var i = 1; i <= 3; i++)
+                        {
+                            var take = i;
+                            <button class="ng-pill" disabled="@(take > nim.Left)" @onclick="() => nim.Take(take)">take @take</button>
+                        }
+                    </div>
+                }
+            </div>
+            break;
+
+        case 16:
+            var wrap = Games.Bubbles;
+            <div class="ng-box">
+                <div class="ng-wrap">
+                    @for (var i = 0; i < BubbleWrap.Size; i++)
+                    {
+                        var bubble = i;
+                        <button class="ng-bubble @(wrap.Popped(bubble) ? "popped" : wrap.Refused(bubble) ? "refused" : "")" aria-label="@($"bubble {bubble + 1}{(wrap.Popped(bubble) ? ", popped" : "")}")" @onclick="() => wrap.Pop(bubble)"></button>
+                    }
+                </div>
+                <div aria-live="polite">@wrap.Says</div>
+                @if (wrap.Done)
+                {
+                    <button class="ng-pill" @onclick="wrap.NewSheet">more</button>
+                }
+            </div>
+            break;
+
+        case 17:
+            var stare = Games.Stare;
+            <div class="ng-box">
+                <div class="ng-eyes" aria-hidden="true">👁️ 👁️</div>
+                <div class="ng-say" aria-live="polite">@stare.Says</div>
+                @if (!stare.Staring)
+                {
+                    <button class="ng-pill" @onclick="() => { _ = stare.Start(); }">stare</button>
+                }
+            </div>
+            break;
+
+        case 18:
+            var terms = Games.Terms;
+            <div class="ng-box">
+                <div>clause @terms.Number</div>
+                <div class="ng-say ng-clause" aria-live="polite">@terms.Clause</div>
+                <button class="ng-pill" @onclick="terms.Accept">accept</button>
+            </div>
+            break;
+    }
+    }
+
+    <nav class="ng-tabs">
+        <button aria-label="previous game" @onclick="() => Open(Games.Step(-1))">‹</button>
+        <button class="ng-which" aria-label="all games" aria-expanded="@(Games.Picking ? "true" : "false")" @onclick="() => Games.Picking = !Games.Picking">@(Games.Open + 1) / @NightGamesState.Count</button>
+        <button aria-label="next game" @onclick="() => Open(Games.Step(1))">›</button>
+        <button class="ng-roll" aria-label="another random game" @onclick="() => Open(Games.Random())">🎲</button>
+    </nav>
+</div>
+
+@code {
+    [Parameter] public int Night { get; set; }
+
+    private NightGamesState Games => Ui.Games;
+    private PeriodicTimer? _tick;
+
+    protected override void OnInitialized()
+    {
+        Games.Changed += Refresh;
+        // Something new each night; after your turn you're back where you were.
+        Games.StartNight(Night);
+        _tick = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        _ = Tick(_tick);
+    }
+
+    // Your tapping speed falls while you aren't tapping.
+    private async Task Tick(PeriodicTimer timer)
+    {
+        while (await timer.WaitForNextTickAsync())
+            if (Games.Open == 4 && !Games.Picking) await InvokeAsync(StateHasChanged);
+    }
+
+    private void Trick()
+    {
+        if (Games.Trick.Revealed) Games.Trick.Deal();
+        else _ = Games.Trick.Perform();
+    }
+
+    private static readonly string[] PadNames = ["red", "green", "yellow", "blue"];
+
+    private void Open(int game) => (Games.Open, Games.Picking) = ((game + NightGamesState.Count) % NightGamesState.Count, false);
+
+    private static string Line(IReadOnlyList<(double X, double Y)> points) =>
+        string.Join(' ', points.Select(p => FormattableString.Invariant($"{p.X:0.#},{p.Y:0.#}")));
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    /// <summary>A place on the ring: yours along the bottom, each of theirs straight across from the same one.</summary>
+    private static string At(int degrees)
+    {
+        var a = degrees * Math.PI / 180;
+        return FormattableString.Invariant($"left: {50 + 42 * Math.Cos(a):0.##}%; top: {50 + 42 * Math.Sin(a):0.##}%");
+    }
+
+    public void Dispose()
+    {
+        Games.Interrupt();
+        Games.Changed -= Refresh;
+        _tick?.Dispose();
+    }
+}
