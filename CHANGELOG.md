@@ -9,6 +9,8 @@ that section into the next version.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-12
+
 ### Added
 
 - **Night mini games** (web, One night): when it isn't your turn, the phone says "Stare at your phone it's night
@@ -278,7 +280,8 @@ that section into the next version.
 - **Releases:** this changelog, versioned releases with GitHub Release notes, CI on every push and pull request,
   and Dependabot updates. The running version shows on the home screen and at `/health`.
 
-[Unreleased]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.3.2...v1.4.0
 [1.3.2]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/Cobblestone-Square-Development/Nightglass/compare/v1.3.0...v1.3.1
