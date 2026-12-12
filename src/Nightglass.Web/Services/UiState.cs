@@ -20,6 +20,9 @@ public sealed class UiState
 
     public UnreadResults? Unread { get; private set; }
 
+    /// <summary>The night mini games: kept here so they carry on from step to step.</summary>
+    public NightGamesState Games { get; } = new();
+
     public void Inspect(RoleId role)
     {
         InspectedRole = role;

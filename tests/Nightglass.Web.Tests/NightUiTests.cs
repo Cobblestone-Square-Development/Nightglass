@@ -45,13 +45,13 @@ public class NightUiTests
     }
 
     [Fact]
-    public void Not_your_turn_says_so_over_the_table_and_leaves_the_bar_empty()
+    public void Not_your_turn_says_so_over_the_table_and_offers_no_night_action()
     {
         using var t = new Table(1, Werewolf, Villager, Werewolf, Seer, Villager, Villager);
         t.Start();
         var cut = t.Render();
 
-        Assert.Equal("Not your turn", cut.HudTitle());
+        Assert.Equal("Stare at your phone it's night time", cut.HudTitle());
         Assert.Equal("", cut.Instruction());               // just the title
         Assert.Empty(cut.FindAll(".table-hud .steps"));
         Assert.DoesNotContain("your-turn", cut.Find(".table-tray").ClassName);
@@ -219,8 +219,8 @@ public class NightUiTests
         Assert.Empty(cut.Choices()); // the Meddler step's decoy waits behind it
 
         cut.Press("Got it");
-        Assert.Empty(cut.RevealLines());
-        Assert.Contains("Not your turn", cut.Eyebrow());
+        cut.WaitForAssertion(() => Assert.Empty(cut.RevealLines()));   // the tap can render a moment later
+        Assert.Contains("Stare at your phone", cut.Eyebrow());
         Assert.Single(t.Client.Calls);
     }
 
@@ -240,17 +240,17 @@ public class NightUiTests
 
         Assert.Equal(["P1's card: Werewolf."], cut.RevealLines());
         cut.Press("Got it");
-        Assert.Empty(cut.RevealLines());
+        cut.WaitForAssertion(() => Assert.Empty(cut.RevealLines()));   // the tap can render a moment later
     }
 
     [Fact]
-    public void Not_your_turn_stays_empty_step_after_step()
+    public void Not_your_turn_has_no_night_action_step_after_step()
     {
         using var t = new Table(1, Werewolf, Villager, Seer, Villager, Meddler, Villager);
         t.Start();
         var cut = t.Render();
         t.SkipTo(Seer);
-        Assert.Equal("Not your turn", cut.HudTitle());
+        Assert.Equal("Stare at your phone it's night time", cut.HudTitle());
         Assert.Empty(cut.Choices());
         Assert.Empty(cut.RevealLines());
         Assert.Empty(t.Client.Calls);
