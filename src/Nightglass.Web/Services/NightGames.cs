@@ -60,12 +60,15 @@ public sealed class HandShapes(Random random)
     public int? Yours { get; private set; }
     public int? Theirs { get; private set; }
     public string? Result { get; private set; }
+    /// <summary>Who beat whom, for the last throw ("rock beats lizard"); nothing on a tie.</summary>
+    public string? Why { get; private set; }
 
     public void Throw(int hand)
     {
         var theirs = random.Next(All.Count);
         (Yours, Theirs) = (hand, theirs);
         Result = hand == theirs ? "tie" : All[hand].Beats.Contains(All[theirs].Name) ? "you win" : "you lose";
+        Why = hand == theirs ? null : Result == "you win" ? $"{All[hand].Name} beats {All[theirs].Name}" : $"{All[theirs].Name} beats {All[hand].Name}";
         if (Result == "you win") Wins++;
         if (Result == "you lose") Losses++;
     }
@@ -84,6 +87,7 @@ public sealed class CardTrick
     private readonly TimeProvider _time;
     private readonly Action _changed;
     private string[] _four = [];
+    private CancellationTokenSource _stop = new();
 
     public CardTrick(Random random, TimeProvider time, Action changed)
     {
@@ -125,6 +129,23 @@ public sealed class CardTrick
         if (Performing || Revealed) return;
         Performing = true;
         Array.Clear(FaceUp);
+        var stop = _stop.Token;
+        try { await Show(stop); }
+        catch (OperationCanceledException) { }
+    }
+
+    public void Interrupt()
+    {
+        if (!Performing) return;
+        _stop.Cancel();
+        _stop = new();
+        (Performing, Gathered, Shuffling, Burning) = (false, false, false, null);
+        Say = "memorise a card. don't forget it";
+    }
+
+    private async Task Show(CancellationToken stop)
+    {
+        Task Step(int afterMs, Action apply) => After(afterMs, apply, stop);
 
         await Step(0, () => Say = "don't forget your card");
         await Step(1400, () => Gathered = true);
@@ -142,9 +163,9 @@ public sealed class CardTrick
         });
     }
 
-    private async Task Step(int afterMs, Action apply)
+    private async Task After(int afterMs, Action apply, CancellationToken stop)
     {
-        if (afterMs > 0) await Task.Delay(TimeSpan.FromMilliseconds(afterMs), _time);
+        if (afterMs > 0) await Task.Delay(TimeSpan.FromMilliseconds(afterMs), _time, stop);
         apply();
         _changed();
     }
@@ -181,6 +202,13 @@ public sealed class Hangman
 {
     public const int StartingLives = 3;
 
+    private static readonly string[] Taunts =
+    [
+        "it was right there", "a child would have got that", "have you tried knowing words?",
+        "I believed in you. briefly", "so close. no, not close", "my condolences to your vocabulary",
+        "there were only 26 to choose from", "funny how that keeps happening",
+    ];
+
     private readonly Random _random;
     private string[] _words = [];
     private char[] _pattern = [];
@@ -196,6 +224,8 @@ public sealed class Hangman
     /// <summary>The blanks, or the "answer" once you've lost.</summary>
     public string Shown { get; private set; } = "";
     public string? Result { get; private set; }
+    /// <summary>One remark, once you've lost.</summary>
+    public string? Taunt { get; private set; }
     public IReadOnlyList<string> Candidates => _words;
 
     public void NewGame()
@@ -205,6 +235,7 @@ public sealed class Hangman
         Lives = StartingLives;
         Guessed.Clear();
         Result = null;
+        Taunt = null;
         Shown = new string(_pattern);
     }
 
@@ -226,6 +257,7 @@ public sealed class Hangman
         // Only now is a word picked: any one that agrees with everything said so far.
         if (!won) Shown = _words[_random.Next(_words.Length)];
         Result = won ? "you win" : "you lose";
+        if (!won) Taunt = Taunts[_random.Next(Taunts.Length)];
     }
 
     /// <summary>Could a perfect player still pin the word down from here without running out of lives?</summary>
@@ -371,10 +403,19 @@ public sealed class PetRock(Random random)
 
     public int Pats { get; private set; }
     public Event? Now { get; private set; }
+    /// <summary>A second, smaller rock has turned up. It stays.</summary>
+    public bool Friend { get; private set; }
 
     public void Pat()
     {
         Pats++;
+        // 1 in 100 on any pat, until there is one.
+        if (!Friend && random.Next(100) == 99)
+        {
+            Friend = true;
+            Now = new("i hope u don't mind i invited a friend");
+            return;
+        }
         // At least 8 quiet pats between happenings, then 1 in 15 on each.
         if (++_quiet <= 8 || random.Next(15) != 0)
         {
@@ -407,12 +448,44 @@ public sealed class TheButton
 /// <summary>Hold your thumb down long enough for a prophecy. Letting go early gets you nothing.</summary>
 public sealed class FortuneTeller(Random random, TimeProvider time, Action changed)
 {
+    // Any "when" has to read well in front of any "what".
     private static readonly string[] When =
-        ["on a tuesday", "before lunch", "within the fortnight", "at 4:12", "during a long pause", "when you least expect soup"];
+    [
+        "on a tuesday", "before lunch", "within the fortnight", "at 4:12", "during a long pause", "when you least expect soup",
+        "by thursday, probably", "the moment you sit down", "halfway up the stairs", "at a stranger's wedding",
+        "in a car park", "after the third biscuit", "at the next full moon", "while pretending to listen",
+        "just as the kettle clicks", "some time in march", "in front of your in-laws", "mid-sneeze",
+        "at 3am, for no reason", "on a video call, unmuted", "on the number 42 bus", "while holding too many things",
+        "right after you say 'trust me'", "between two meetings",
+    ];
     private static readonly string[] What =
     [
         "a goose will recognise you", "you will find one (1) sock", "a man called Derek will disagree",
         "your left shoe will know something", "you will wave back at someone who was not waving at you", "a spoon will let you down",
+        "a pigeon will follow you with clear intent", "you will be made mayor of a very small roundabout",
+        "a stranger will hand you a melon and leave", "your chair will make the noise and you will be blamed",
+        "you will say 'you too' to a waiter", "a cheese will change your mind", "you will be the only one in costume",
+        "an owl will raise concerns", "you will open the fridge and forget your own name", "your fitted sheet will win",
+        "a child will ask what happened to your face", "you will push a pull door before a live audience",
+        "a man with a ferret will offer sound advice", "you will inherit a canoe, with conditions",
+        "autocorrect will cause a scandal", "you will be trapped in a talk about parking", "a duck will return what you lost",
+        "you will laugh in a library and never recover", "your knees will announce your arrival",
+        "a wizard will ask to borrow your charger", "you will find a crisp shaped like your enemy",
+        "someone will describe you as 'fine'", "a jar will open for you and you alone",
+        "a cat who dislikes you will choose your lap", "your dentist will remember everything",
+        "you will step in something wet, wearing socks", "a goat will eat an important document",
+        "you will clap first and clap alone", "your good dish will never be returned", "you will be asked to help move a piano",
+        "a seagull will take your chips and your confidence", "the perfect comeback will arrive, eleven years late",
+        "your houseplant will forgive you", "a fax will arrive. do not read it", "you will be mistaken for a Kevin, to great success",
+        "the printer will sense your fear", "a moth will take a personal interest", "you will call your boss 'mum'",
+        "a distant aunt will post you a ham", "your shadow will take a day off", "you will discover a third sock drawer",
+        "a spider you trusted will move into the bedroom", "you will win a raffle and regret the prize",
+        "a vending machine will give you two, then judge you", "you will hold a door for someone much too far away",
+        "your pillow will have no cool side", "a swan will bring up what you did", "you will attend a party by mistake and thrive",
+        "a baby will find you deeply suspicious", "the trolley with the bad wheel will find you",
+        "you will be right and nobody will be there", "a llama will share your opinion",
+        "you will send a voice note that is mostly wind", "a neighbour will want to discuss bins",
+        "you will sneeze eleven times and lose all respect", "it will be carrot cake", "a squirrel will bury something of yours",
     ];
 
     private int _hold;
@@ -435,38 +508,6 @@ public sealed class FortuneTeller(Random random, TimeProvider time, Action chang
         if (!Reading) return;
         _hold++;
         (Reading, Says) = (false, "the spirits require more thumb");
-    }
-}
-
-/// <summary>One floor at a time. Floor 7 gets no remark.</summary>
-public sealed class Elevator(TimeProvider time, Action changed)
-{
-    private static readonly string[] Arrivals =
-    [
-        "lobby. there is a plant", "all accountants", "it smells of toast", "a horse is waiting. not for you",
-        "the same as floor 4, but sorry", "carpet. only carpet", "", "someone gets in, sighs, gets out", "the roof. it is indoors",
-    ];
-
-    public int Floor { get; private set; } = 1;
-    public bool Moving { get; private set; }
-    public string Says { get; private set; } = "going up? or down. whatever";
-
-    public async Task Go(int floor)
-    {
-        if (Moving) return;
-        if (floor == Floor)
-        {
-            Says = floor == 7 ? "" : "you are already there";
-            return;
-        }
-        (Moving, Says) = (true, "");
-        while (Floor != floor)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(900), time);
-            Floor += Math.Sign(floor - Floor);
-            if (Floor == floor) (Moving, Says) = (false, Arrivals[floor - 1]);
-            changed();
-        }
     }
 }
 
@@ -544,6 +585,13 @@ public sealed class StopAtTen(TimeProvider time, Action changed)
 
     private static string Seconds(double s) => s.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
 
+    public void Interrupt()
+    {
+        if (!Running) return;
+        _run++;
+        (Running, Stopped, Says) = (false, null, "stop it at 10.00");
+    }
+
     public async Task Press()
     {
         if (Running)
@@ -584,6 +632,14 @@ public sealed class CircleTrace
     public void Move(double x, double y)
     {
         if (_drawing) _points.Add((x, y));
+    }
+
+    public void Interrupt()
+    {
+        if (!_drawing) return;
+        _drawing = false;
+        _points.Clear();
+        Says = "draw a circle. one go, no lifting";
     }
 
     public void Up()
@@ -682,6 +738,8 @@ public sealed class Simon(Random random, TimeProvider time, Action changed)
 {
     private readonly List<int> _sequence = [];
     private int _at;
+    private int _flash;
+    private CancellationTokenSource _stop = new();
 
     public IReadOnlyList<int> Sequence => _sequence;
     public int? Lit { get; private set; }
@@ -700,6 +758,7 @@ public sealed class Simon(Random random, TimeProvider time, Action changed)
     public Task Press(int pad)
     {
         if (!Listening) return Task.CompletedTask;
+        _ = Flash(pad);
         if (pad != _sequence[_at])
         {
             (Listening, Playing, Says) = (false, false, $"no. you managed {_sequence.Count - 1}");
@@ -708,25 +767,181 @@ public sealed class Simon(Random random, TimeProvider time, Action changed)
         return ++_at == _sequence.Count ? Round() : Task.CompletedTask;
     }
 
+    /// <summary>The pad you touched lights up for a moment, right or wrong. A quick second touch keeps its own light.</summary>
+    private async Task Flash(int pad)
+    {
+        Lit = pad;
+        changed();
+        var mine = ++_flash;
+        await Wait(220);
+        if (_flash != mine) return;
+        Lit = null;
+        changed();
+    }
+
+    public void Interrupt()
+    {
+        if (!Playing) return;
+        _stop.Cancel();
+        _stop = new();
+        (Playing, Listening, Lit, Says) = (false, false, null, "watch, then copy");
+    }
+
     private async Task Round()
     {
+        var stop = _stop.Token;
+        try { await Pattern(stop); }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task Pattern(CancellationToken stop)
+    {
+        Task Pause(int ms) => Task.Delay(TimeSpan.FromMilliseconds(ms), time, stop);
         (Listening, _at, Says) = (false, 0, "watch");
         _sequence.Add(random.Next(4));
-        await Wait(600);
+        await Pause(600);
         foreach (var pad in _sequence)
         {
             Lit = pad;
             changed();
-            await Wait(350);
+            await Pause(350);
             Lit = null;
             changed();
-            await Wait(200);
+            await Pause(200);
         }
         (Listening, Says) = (true, "your turn");
         changed();
     }
 
     private Task Wait(int ms) => Task.Delay(TimeSpan.FromMilliseconds(ms), time);
+}
+
+/// <summary>Nim with one row of flags: take one, two or three, and whoever takes the last one wins. You go first, so
+/// it can be beaten; the phone plays perfectly whenever it gets the chance.</summary>
+public sealed class Nim(Random random)
+{
+    public const int Start = 21;
+    private const string Rules = "take 1, 2 or 3. last flag wins";
+
+    private static readonly string[] Smug = ["predictable", "interesting choice", "are you sure", "I have seen how this ends"];
+
+    public int Left { get; private set; } = Start;
+    public string Says { get; private set; } = Rules;
+    public bool Over => Left == 0;
+    public int Wins { get; private set; }
+    public int Losses { get; private set; }
+
+    public void Take(int flags)
+    {
+        if (flags < 1 || flags > 3 || flags > Left) return;
+        Left -= flags;
+        if (Left == 0)
+        {
+            Wins++;
+            Says = "you win. I allowed it";
+            return;
+        }
+        // Leaving a multiple of four wins. When it can't, it takes anything and hopes.
+        var mine = Left % 4 != 0 ? Left % 4 : random.Next(1, 4);
+        Left -= mine;
+        if (Left == 0)
+        {
+            Losses++;
+            Says = $"I took {mine}. the last one. obviously";
+            return;
+        }
+        Says = $"I took {mine}. {(Left % 4 == 0 ? Smug[random.Next(Smug.Length)] : "hm.")}";
+    }
+
+    public void NewGame() => (Left, Says) = (Start, Rules);
+}
+
+/// <summary>A sheet of bubbles. Now and then one refuses the first time, or sighs as it goes.</summary>
+public sealed class BubbleWrap(Random random)
+{
+    public const int Size = 24;
+
+    private static readonly string[] Refusals = ["no", "not that one", "it would rather not", "this bubble has plans"];
+    private static readonly string[] Sighs = ["it sighed", "*sigh*", "that one had plans for thursday", "it went quietly. too quietly"];
+
+    private readonly bool[] _popped = new bool[Size];
+    private readonly bool[] _refused = new bool[Size];
+
+    public string Says { get; private set; } = "go on";
+    public bool Popped(int bubble) => _popped[bubble];
+    public bool Refused(int bubble) => _refused[bubble] && !_popped[bubble];
+    public bool Done => _popped.All(p => p);
+
+    public void Pop(int bubble)
+    {
+        if (_popped[bubble]) return;
+        if (!_refused[bubble] && random.Next(12) == 3)
+        {
+            _refused[bubble] = true;
+            Says = Refusals[random.Next(Refusals.Length)];
+            return;
+        }
+        _popped[bubble] = true;
+        Says = random.Next(8) == 3 ? Sighs[random.Next(Sighs.Length)] : "pop";
+        if (Done) Says = "all gone. was it worth it";
+    }
+
+    public void NewSheet()
+    {
+        Array.Clear(_popped);
+        Array.Clear(_refused);
+        Says = "go on";
+    }
+}
+
+/// <summary>It stares for five to ten seconds, then gives up and pays you a compliment.</summary>
+public sealed class StaringContest(Random random, TimeProvider time, Action changed)
+{
+    private int _round;
+
+    public bool Staring { get; private set; }
+    public string Says { get; private set; } = "a staring contest";
+
+    public async Task Start()
+    {
+        if (Staring) return;
+        var round = ++_round;
+        (Staring, Says) = (true, "...");
+        await Task.Delay(TimeSpan.FromMilliseconds(random.Next(5000, 10001)), time);
+        if (round != _round) return;
+        (Staring, Says) = (false, "you have pretty eyes");
+        changed();
+    }
+
+    public void Interrupt()
+    {
+        if (!Staring) return;
+        _round++;
+        (Staring, Says) = (false, "a staring contest");
+    }
+}
+
+/// <summary>One clause after another. The only button is accept.</summary>
+public sealed class Terms
+{
+    public static readonly IReadOnlyList<string> Clauses =
+    [
+        "you agree to be perceived", "you will not look directly at the moon", "all snacks brought to this game are communal",
+        "the phone may, at its discretion, be tired", "you waive the right to say 'I was asleep'",
+        "if a goose asks, you never saw us", "we may collect your vibes. we will not give them back",
+        "in the event of wolves, remain seated", "you accept that soup is not a drink", "you agree to act surprised",
+        "'just a feeling' is not admissible", "you will not sue the pet rock, or its friends",
+        "clauses may be added while you are not looking", "you have read these terms. we both know you have not",
+        "you consent to one (1) mysterious noise a night", "should you win, you must be normal about it",
+        "your spare socks now belong to the dryer", "a man called Derek may review your choices",
+        "you agree that you agreed", "these terms have changed. please accept them again",
+    ];
+
+    private int _accepted;
+
+    public int Number => _accepted + 1;
+    public string Clause => Clauses[_accepted % Clauses.Count];
+    public void Accept() => _accepted++;
 }
 
 /// <summary>All the mini games, and which one is open.</summary>
@@ -745,7 +960,6 @@ public sealed class NightGamesState
         Rock = new(random);
         Button = new();
         Fortune = new(random, time, () => Changed?.Invoke());
-        Elevator = new(time, () => Changed?.Invoke());
         Customs = new(random);
         Sheep = new(random);
         Ten = new(time, () => Changed?.Invoke());
@@ -753,15 +967,20 @@ public sealed class NightGamesState
         Odd = new(random);
         HigherLower = new(random);
         Simon = new(random, time, () => Changed?.Invoke());
+        Nim = new(random);
+        Bubbles = new(random);
+        Stare = new(random, time, () => Changed?.Invoke());
+        Terms = new();
     }
 
-    public const int Count = 16;
+    public const int Count = 19;
 
     /// <summary>What the menu calls each game, in the same order as <see cref="Open"/>.</summary>
     public static readonly IReadOnlyList<string> Names =
     [
         "Hand cricket", "RPSLS", "Card trick", "Hangman", "Tap counter", "Pet rock", "The button", "Fortune teller",
-        "Elevator", "Customs", "Sheep", "Stop at 10.00", "Circle", "Odd one out", "Higher or lower", "Simon",
+        "Customs", "Sheep", "Stop at 10.00", "Circle", "Odd one out", "Higher or lower", "Simon",
+        "Nim", "Bubble wrap", "Staring contest", "Terms and conditions",
     ];
 
     private readonly HashSet<int> _pool = [];
@@ -791,7 +1010,7 @@ public sealed class NightGamesState
         return Open;
     }
 
-    /// <summary>Something moved without a tap (the card trick playing out, the elevator arriving).</summary>
+    /// <summary>Something moved without a tap (the card trick playing out).</summary>
     public event Action? Changed;
 
     public int Open { get; set; }
@@ -803,7 +1022,6 @@ public sealed class NightGamesState
     public PetRock Rock { get; }
     public TheButton Button { get; }
     public FortuneTeller Fortune { get; }
-    public Elevator Elevator { get; }
     public Customs Customs { get; }
     public SheepCount Sheep { get; }
     public StopAtTen Ten { get; }
@@ -811,6 +1029,30 @@ public sealed class NightGamesState
     public OddOneOut Odd { get; }
     public HigherLower HigherLower { get; }
     public Simon Simon { get; }
+    public Nim Nim { get; }
+    public BubbleWrap Bubbles { get; }
+    public StaringContest Stare { get; }
+    public Terms Terms { get; }
+    private int _night = -1;
+
+    /// <summary>A new night starts you on a random game.</summary>
+    public void StartNight(int night)
+    {
+        if (night == _night) return;
+        (_night, Open, Picking) = (night, Random(), false);
+    }
+
+    /// <summary>You've been called away: anything running against the clock stops, ready to start again.</summary>
+    public void Interrupt()
+    {
+        Trick.Interrupt();
+        Fortune.Release();
+        Ten.Interrupt();
+        Circle.Interrupt();
+        Simon.Interrupt();
+        Stare.Interrupt();
+    }
+
     /// <summary>The list of games is showing instead of the open one.</summary>
     public bool Picking { get; set; }
 }

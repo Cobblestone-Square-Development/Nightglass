@@ -14,12 +14,19 @@ that section into the next version.
 - **Night mini games** (web, One night): when it isn't your turn, the phone says "Stare at your phone it's night
   time" and offers hand cricket, rock-paper-scissors-lizard-Spock, a card trick, an impossible hangman and a tap
   counter, so everyone has a reason to be tapping. They run only on your phone.
-- **Eleven more night mini games** (web, One night): a pet rock, a button, a fortune teller, an elevator, a customs
+- **Ten more night mini games** (web, One night): a pet rock, a button, a fortune teller, a customs
   officer, sheep counting, stop the clock at 10.00, circle drawing, odd one out, higher or lower, and Simon. Arrows
   step through the games; tapping the number lists them all.
+- **Four more night mini games** (web, One night): Nim, bubble wrap, a staring contest, and terms and conditions. The
+  pet rock may also invite a friend.
 - **Night games menu** (web, One night): tapping the number opens a menu of named games. Tap a name to play it, tick
   boxes to make a shortlist, and "random" picks from the shortlist (or any game if none are ticked). The arrows
-  stay inside the shortlist too. Each time the games appear you start on a random one, and 🎲 rolls another.
+  stay inside the shortlist too. Each game has a name card that opens the menu too. Each night you start on a random one, and 🎲 rolls another. When your
+  turn comes, "It's your turn" shows over your game before your choices slide in; after you act you slide back to
+  the same game. Taps are ignored while things move, and anything running against the clock starts over.
+- **Night games fixes** (web, One night): Simon's pads light when you touch them; hand cricket shows your number in amber and
+  theirs in violet; rock paper scissors lizard Spock is now you-versus-them with five labelled buttons and says who beat
+  whom; the games menu has more room between its rows.
 
 ## [1.3.0] - 2026-12-04
 

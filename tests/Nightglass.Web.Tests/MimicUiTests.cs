@@ -100,6 +100,9 @@ public class MimicUiTests
 
         cut.WaitForAssertion(() => Assert.Contains($"You wake as {Text.WithArticle(copied)} (Mimic)", cut.Eyebrow()));
         var atWake = cut.RevealLines();
+        // If this phone was on the mini games, the choices follow "It's your turn".
+        if (cut.FindAll(".turn-banner").Count > 0) t.Advance(1.5);
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".turn-panel")));
         ActThroughUi(cut);
         cut.WaitForAssertion(() => Assert.Contains("Done", cut.Eyebrow()));
         cut.AssertNoDuplicateLines();

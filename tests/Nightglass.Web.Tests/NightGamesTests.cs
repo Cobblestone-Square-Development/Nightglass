@@ -32,6 +32,7 @@ public class NightGamesTests
         {
             cut.Find("[aria-label='next game']").Click();
             Assert.NotNull(cut.Find(".ng-ring, .ng-box"));
+            Assert.Equal(NightGamesState.Names[game], cut.Find(".ng-title").TextContent);
         }
         cut.Find(".ng-which").Click();
         Assert.Equal(NightGamesState.Count, cut.FindAll(".ng-menu .ng-name").Count);
@@ -68,13 +69,58 @@ public class NightGamesTests
 
         cut.Find(".ng-which").Click();
         cut.FindAll(".ng-tick")[7].Click();      // shortlist of one: Fortune teller
-        cut.FindAll(".ng-tick")[8].Click();      // and Elevator
+        cut.FindAll(".ng-tick")[8].Click();      // and Customs
         string Shown() => cut.Find(".ng-which").TextContent.Trim();
         cut.Find(".ng-roll").Click();
         var first = Shown();
-        Assert.Contains(first, new[] { "8 / 16", "9 / 16" });
+        Assert.Contains(first, new[] { "8 / 19", "9 / 19" });
         cut.Find(".ng-roll").Click();
         Assert.NotEqual(first, Shown());
+    }
+
+    [Fact]
+    public void Your_turn_is_announced_over_your_game_and_you_come_back_to_it()
+    {
+        using var t = new Table(1, Werewolf, Henchman, Werewolf, Villager, Seer, Villager);
+        t.Start();
+        var cut = t.Render();
+        string Shown() => cut.Find(".ng-title").TextContent;
+        var game = Shown();                                   // not up yet: playing
+
+        t.SkipTo(Henchman);
+        cut.WaitForAssertion(() => Assert.Contains("your turn", cut.Find(".turn-banner").TextContent));
+        Assert.Empty(cut.FindAll(".turn-panel"));             // the game is still there, under the banner
+        Assert.NotEmpty(cut.FindAll(".night-games"));
+
+        t.Advance(1.1);
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".turn-panel")));
+        Assert.True(cut.Find(".turn-panel").HasAttribute("inert"));
+        t.Advance(0.5);
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".night-games")));
+        Assert.False(cut.Find(".turn-panel").HasAttribute("inert"));
+
+        t.SkipTo(Seer);                                       // your turn passes
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".night-games")));
+        Assert.Equal(game, Shown());
+        t.Advance(0.6);
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".turn-panel")));
+    }
+
+    [Fact]
+    public void Being_called_away_stops_the_timed_games()
+    {
+        var time = new FakeTimeProvider();
+        var games = new NightGamesState(new Random(1), time);
+        _ = games.Trick.Perform();
+        _ = games.Ten.Press();
+        _ = games.Simon.Start();
+        _ = games.Stare.Start();
+        games.Interrupt();
+        Run(time, 15000);
+        Assert.Equal((false, false, false, false),
+            (games.Trick.Performing, games.Ten.Running, games.Simon.Playing, games.Stare.Staring));
+        Assert.False(games.Trick.Revealed);
+        Assert.Equal("a staring contest", games.Stare.Says);
     }
 
     [Fact]
@@ -90,7 +136,10 @@ public class NightGamesTests
         Assert.Contains("random of 1", cut.Find(".ng-box .ng-pill").TextContent);
         cut.Find(".ng-box .ng-pill").Click();
         Assert.Empty(cut.FindAll(".ng-menu"));
-        Assert.Equal("6 / 16", cut.Find(".ng-which").TextContent.Trim());
+        Assert.Equal("6 / 19", cut.Find(".ng-which").TextContent.Trim());
+
+        cut.Find(".ng-title").Click();                    // the name card opens the menu too
+        Assert.Equal(NightGamesState.Count, cut.FindAll(".ng-menu .ng-name").Count);
     }
 
     [Fact]
@@ -144,6 +193,22 @@ public class NightGamesTests
                 Assert.Equal(you == them, game.Result == "tie");
             }
         Assert.Equal((10, 10), (game.Wins, game.Losses));
+    }
+
+    [Fact]
+    public void Hands_say_who_beat_whom()
+    {
+        var dice = new Loaded();
+        var game = new HandShapes(dice);
+        Assert.Null(game.Why);
+        dice.Roll = 3;                       // lizard
+        game.Throw(0);                       // rock
+        Assert.Equal(("you win", "rock beats lizard"), (game.Result, game.Why));
+        dice.Roll = 1;                       // paper
+        game.Throw(0);
+        Assert.Equal(("you lose", "paper beats rock"), (game.Result, game.Why));
+        game.Throw(1);
+        Assert.Equal(("tie", null), (game.Result, game.Why));
     }
 
     [Fact]
@@ -220,11 +285,14 @@ public class NightGamesTests
                 if (game.Result is null) blanks = game.Shown;
             }
             Assert.Equal("you lose", game.Result);
+            Assert.NotNull(game.Taunt);
             Assert.Contains(game.Shown, game.Candidates);
             // The "answer" has each guessed letter exactly where it was shown, and nowhere else.
             for (var i = 0; i < game.Shown.Length; i++)
                 if (blanks[i] != '_') Assert.Equal(blanks[i], game.Shown[i]);
             if (blanks.Any(c => c != '_')) hopeful++;
+            game.NewGame();
+            Assert.Null(game.Taunt);
         }
         Assert.True(hopeful > 150, $"Only {hopeful} games showed a letter.");
     }
@@ -266,6 +334,76 @@ public class NightGamesTests
     }
 
     [Fact]
+    public void The_rock_invites_a_friend_once_and_the_friend_stays()
+    {
+        var dice = new Loaded { Roll = 99 };
+        var rock = new PetRock(dice);
+        rock.Pat();
+        Assert.Equal((true, "i hope u don't mind i invited a friend"), (rock.Friend, rock.Now?.Say));
+        dice.Roll = 1;
+        rock.Pat();
+        Assert.Equal((true, (PetRock.Event?)null), (rock.Friend, rock.Now));
+    }
+
+    [Fact]
+    public void Nim_can_be_beaten_by_leaving_fours()
+    {
+        var nim = new Nim(new Loaded { Roll = 3 });
+        nim.Take(1);                                  // 20 left, so whatever it takes can be made up to four
+        while (!nim.Over) nim.Take(nim.Left % 4);
+        Assert.Equal((1, 0, "you win. I allowed it"), (nim.Wins, nim.Losses, nim.Says));
+    }
+
+    [Fact]
+    public void Nim_punishes_a_slip()
+    {
+        var nim = new Nim(new Loaded { Roll = 1 });
+        nim.Take(3);                                  // 18 left: it takes 2 and has you
+        Assert.Equal(16, nim.Left);
+        while (!nim.Over) nim.Take(1);
+        Assert.Equal((0, 1), (nim.Wins, nim.Losses));
+        nim.NewGame();
+        Assert.Equal((Nim.Start, false), (nim.Left, nim.Over));
+    }
+
+    [Fact]
+    public void A_stubborn_bubble_takes_two_goes()
+    {
+        var dice = new Loaded { Roll = 3 };           // the roll that makes a bubble refuse
+        var wrap = new BubbleWrap(dice);
+        wrap.Pop(0);
+        Assert.Equal((false, true), (wrap.Popped(0), wrap.Refused(0)));
+        wrap.Pop(0);
+        Assert.Equal((true, false), (wrap.Popped(0), wrap.Refused(0)));
+
+        dice.Roll = 0;
+        for (var i = 1; i < BubbleWrap.Size; i++) wrap.Pop(i);
+        Assert.Equal((true, "all gone. was it worth it"), (wrap.Done, wrap.Says));
+        wrap.NewSheet();
+        Assert.Equal((false, false), (wrap.Done, wrap.Popped(0)));
+    }
+
+    [Fact]
+    public void The_stare_gives_up_and_compliments_you()
+    {
+        var time = new FakeTimeProvider();
+        var stare = new StaringContest(new Loaded { Roll = 7000 }, time, () => { });
+        _ = stare.Start();
+        Run(time, 6900);
+        Assert.True(stare.Staring);
+        Run(time, 200);
+        Assert.Equal((false, "you have pretty eyes"), (stare.Staring, stare.Says));
+    }
+
+    [Fact]
+    public void The_terms_go_on_for_ever()
+    {
+        var terms = new Terms();
+        foreach (var clause in Terms.Clauses) { Assert.Equal(clause, terms.Clause); terms.Accept(); }
+        Assert.Equal((Terms.Clauses.Count + 1, Terms.Clauses[0]), (terms.Number, terms.Clause));
+    }
+
+    [Fact]
     public void The_pleas_go_round()
     {
         var button = new TheButton();
@@ -286,18 +424,6 @@ public class NightGamesTests
         _ = fortune.Press();
         Run(time, 1600);
         Assert.Equal("on a tuesday, a goose will recognise you", fortune.Says);
-    }
-
-    [Fact]
-    public void The_elevator_crawls_and_says_nothing_about_seven()
-    {
-        var time = new FakeTimeProvider();
-        var lift = new Elevator(time, () => { });
-        _ = lift.Go(7);
-        Run(time, 900);
-        Assert.Equal((2, true), (lift.Floor, lift.Moving));
-        Run(time, 6000);
-        Assert.Equal((7, false, ""), (lift.Floor, lift.Moving, lift.Says));
     }
 
     [Fact]
@@ -361,5 +487,49 @@ public class NightGamesTests
         Run(time, 3000);
         _ = simon.Press((simon.Sequence[0] + 1) % 4);
         Assert.Equal((false, "no. you managed 1"), (simon.Playing, simon.Says));
+    }
+
+    [Fact]
+    public void Simon_lights_the_pad_you_touch_and_only_while_it_is_listening()
+    {
+        var time = new FakeTimeProvider();
+        var simon = new Simon(new Random(1), time, () => { });
+        _ = simon.Start();
+        _ = simon.Press(0);
+        Assert.Null(simon.Lit);                           // still showing the pattern: touches do nothing
+
+        Run(time, 2000);
+        Assert.True(simon.Listening);
+        Assert.Null(simon.Lit);
+        var first = simon.Sequence[0];
+        _ = simon.Press(first);
+        Assert.Equal(first, simon.Lit);                   // lit the moment you touch it
+        Run(time, 300);
+        Assert.Null(simon.Lit);                           // and goes out again
+
+        Run(time, 3000);
+        _ = simon.Press((simon.Sequence[0] + 1) % 4);
+        Assert.NotNull(simon.Lit);                        // a wrong touch lights too
+        Run(time, 300);
+        Assert.Null(simon.Lit);
+    }
+
+    [Fact]
+    public void Simon_a_quick_second_touch_is_not_put_out_by_the_first()
+    {
+        var time = new FakeTimeProvider();
+        var simon = new Simon(new Random(1), time, () => { });
+        _ = simon.Start();
+        Run(time, 2000);
+        _ = simon.Press(simon.Sequence[0]);               // round two starts at once; sequence now has two
+        Run(time, 4000);
+        Assert.True(simon.Listening);
+        _ = simon.Press(simon.Sequence[0]);
+        Run(time, 150);
+        _ = simon.Press(simon.Sequence[1]);
+        Run(time, 100);                                    // the first touch's light would end here
+        Assert.Equal(simon.Sequence[1], simon.Lit);
+        Run(time, 200);
+        Assert.Null(simon.Lit);
     }
 }

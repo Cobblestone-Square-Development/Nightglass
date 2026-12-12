@@ -129,6 +129,7 @@ public sealed class Table : BunitContext
         Assert.Null(Room.SetRoster(Host, deal));
 
         Services.AddSingleton<UiState>();
+        Services.AddSingleton<TimeProvider>(_time);
         var playerId = Ids[me];
         Services.AddSingleton(sp => new Storage(sp.GetRequiredService<IJSRuntime>()));
         Services.AddSingleton<GameClient>(sp =>
@@ -167,6 +168,8 @@ public sealed class Table : BunitContext
             _time.Advance(TimeSpan.FromMilliseconds(250));
             Room.Tick();
         }
+        // Let anything a screen had waiting on the clock finish before the next view arrives.
+        Renderer.Dispatcher.InvokeAsync(() => { }).GetAwaiter().GetResult();
         Client.Sync();
     }
 
